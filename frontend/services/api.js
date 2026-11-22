@@ -56,6 +56,234 @@ export const API_CONFIG = {
 };
 
 /**
+ * CẤU HÌNH CƠ SỞ DỮ LIỆU KÉP SUPABASE POSTGRESQL (DUAL-DATABASE CONFIG)
+ * Ưu tiên đọc siêu tốc (TTFB < 100ms) qua anon key và tự động Fallback về GAS khi mất kết nối.
+ */
+export const SUPABASE_CONFIG = {
+  // ================================================================
+  // CẤU HÌNH SUPABASE TẬP TRUNG (DÁN PROJECT URL & ANON KEY VÀO ĐÂY)
+  // ================================================================
+  DEFAULT_URL: 'https://bsvjxeftapedmkfctqtc.supabase.co',
+  DEFAULT_ANON_KEY: 'sb_publishable_uO_aUdqPEJmVu3lD_JNJEw_2b-K_Xsq',
+  CDN_URL: 'https://esm.sh/@supabase/supabase-js@2',
+
+  // Các Action được phân luồng đọc siêu tốc từ Supabase
+  READ_ACTIONS: [
+    'getAttendanceSessions',
+    'getAllTasks',
+    'getAllDocuments',
+    'getMemberQuizProfile'
+  ]
+};
+
+let supabaseClientInstance = null;
+
+/**
+ * Khởi tạo hoặc lấy kết nối Supabase Client (Lazy-loading qua ESM CDN)
+ */
+export async function getSupabaseClient() {
+  if (supabaseClientInstance) return supabaseClientInstance;
+  if (typeof window === 'undefined') return null; // An toàn cho môi trường test runner Node.js
+
+  const url = safeStorage.getItem('bht_supabase_url') || SUPABASE_CONFIG.DEFAULT_URL;
+  const anonKey = safeStorage.getItem('bht_supabase_anon_key') || SUPABASE_CONFIG.DEFAULT_ANON_KEY;
+
+  if (!url || !anonKey || url.startsWith('YOUR_') || anonKey.startsWith('YOUR_')) return null;
+
+  try {
+    const { createClient } = await import(/* webpackIgnore: true */ SUPABASE_CONFIG.CDN_URL);
+    if (typeof createClient === 'function') {
+      supabaseClientInstance = createClient(url, anonKey, {
+        auth: { persistSession: false }
+      });
+      return supabaseClientInstance;
+    }
+  } catch (err) {
+    console.warn('[Supabase CDN Load Error]:', err);
+  }
+  return null;
+}
+
+/**
+ * Chuẩn hóa phản hồi từ Supabase theo đúng chuẩn BHT API Envelope
+ * @param {any} data Dữ liệu nhận từ Supabase PostgREST
+ * @param {any} [error] Lỗi từ Supabase nếu có
+ * @returns {Object}
+ */
+export function normalizeSupabaseResponse(data, error = null) {
+  if (error) {
+    return {
+      success: false,
+      errorCode: error.code || 'SUPABASE_ERROR',
+      message: error.message || 'Lỗi truy vấn cơ sở dữ liệu Supabase'
+    };
+  }
+  return {
+    success: true,
+    data: data
+  };
+}
+
+/**
+ * Chuyển đổi dữ liệu từ lược đồ PostgreSQL (snake_case) sang Hợp đồng Google Sheets (PascalCase)
+ * Bảo đảm tương thích ngược 100% với các UI templates hiện có.
+ */
+export function mapPgToSheetContract(tableName, data) {
+  if (!data) return data;
+  if (Array.isArray(data)) {
+    return data.map(item => mapPgToSheetContract(tableName, item));
+  }
+
+  // 1. Buổi sinh hoạt & Chuyên đề
+  if (tableName === 'attendance_sessions' || tableName === 'DiemDanh') {
+    return {
+      SessionID: data.session_id || data.SessionID || '',
+      TenBuoiHop: data.title || data.TenBuoiHop || '',
+      MaPin: data.pin_code || data.MaPin || '',
+      TrangThai: data.status || data.TrangThai || 'Closed',
+      DS_CoMat: Array.isArray(data.attendees_json) ? JSON.stringify(data.attendees_json) : (data.DS_CoMat || '[]'),
+      NgayDienRa: data.session_date || data.NgayDienRa || '',
+      NoiDungChuyenDe: data.description || data.NoiDungChuyenDe || '',
+      LinkTaiLieu: data.document_url || data.LinkTaiLieu || '',
+      TagChuyenDe: data.category_tag || data.TagChuyenDe || 'GENERAL',
+      PhongHoc: data.location || data.PhongHoc || ''
+    };
+  }
+
+  // 2. Bài tập & Nhiệm vụ
+  if (tableName === 'tasks' || tableName === 'NhiemVu') {
+    return {
+      TaskID: data.task_id || data.TaskID || '',
+      TieuDe: data.title || data.TieuDe || '',
+      MoTa: data.description || data.MoTa || '',
+      NguoiNhan: data.assignee_type || data.NguoiNhan || 'ALL',
+      Deadline: data.deadline || data.Deadline || '',
+      FolderID: data.folder_id || data.FolderID || '',
+      TrangThai: data.status || data.TrangThai || 'Open',
+      SessionID: data.session_id || data.SessionID || ''
+    };
+  }
+
+  // 3. Kho học liệu số
+  if (tableName === 'documents' || tableName === 'TaiLieu') {
+    return {
+      DocID: data.doc_id || data.DocID || '',
+      TenTaiLieu: data.title || data.TenTaiLieu || '',
+      PhanLoai: data.category || data.PhanLoai || '',
+      LinkDrive: data.drive_url || data.LinkDrive || '',
+      MoTa: data.description || data.MoTa || ''
+    };
+  }
+
+  // 4. Bộ đề trắc nghiệm
+  if (tableName === 'quizzes' || tableName === 'TracNghiem') {
+    return {
+      QuizID: data.quiz_id || data.QuizID || '',
+      SessionID: data.session_id || data.SessionID || '',
+      TieuDe: data.title || data.TieuDe || '',
+      MoTa: data.description || data.MoTa || '',
+      ThoiGianPhut: data.duration_minutes !== undefined ? data.duration_minutes : (data.ThoiGianPhut || 10),
+      TrangThai: data.status || data.TrangThai || 'Draft',
+      NgayTao: data.created_at || data.NgayTao || '',
+      DanhSachCauHoi: Array.isArray(data.questions_json) ? data.questions_json : (data.DanhSachCauHoi || []),
+      SoCauThi: data.exam_question_limit !== undefined ? data.exam_question_limit : (data.SoCauThi || 10)
+    };
+  }
+
+  // 5. Kết quả trắc nghiệm
+  if (tableName === 'quiz_results' || tableName === 'KetQuaTracNghiem') {
+    return {
+      ResultID: data.result_id || data.ResultID || '',
+      QuizID: data.quiz_id || data.QuizID || '',
+      SessionID: data.session_id || data.SessionID || '',
+      MSSV: data.mssv || data.MSSV || '',
+      HoTen: data.student_name || data.HoTen || '',
+      DiemSo: data.score !== undefined ? data.score : (data.DiemSo || 0),
+      SoCauDung: data.correct_count !== undefined ? data.correct_count : (data.SoCauDung || 0),
+      TongSoCau: data.total_count !== undefined ? data.total_count : (data.TongSoCau || 0),
+      ChiTietTraLoi: (data.answers_json && typeof data.answers_json === 'object') ? data.answers_json : (data.ChiTietTraLoi || {}),
+      ThoiGianNop: data.submitted_at || data.ThoiGianNop || '',
+      ThoiGianLamGiay: data.time_spent_seconds !== undefined ? data.time_spent_seconds : (data.ThoiGianLamGiay || 0),
+      IsOfficial: data.is_official !== undefined ? data.is_official : true
+    };
+  }
+
+  // 6. Hồ sơ rèn luyện & Gamification
+  if (tableName === 'quiz_profiles' || tableName === 'HoSoTracNghiem') {
+    return {
+      MSSV: data.mssv || data.MSSV || '',
+      StreakDays: data.streak_days !== undefined ? data.streak_days : (data.StreakDays || 0),
+      LastActiveDate: data.last_active_date || data.LastActiveDate || '',
+      TotalQuestionsAnswered: data.total_answered !== undefined ? data.total_answered : (data.TotalQuestionsAnswered || 0),
+      TotalCorrect: data.total_correct !== undefined ? data.total_correct : (data.TotalCorrect || 0),
+      Badges: Array.isArray(data.badges_json) ? data.badges_json : (data.Badges || []),
+      WrongQuestionIds: Array.isArray(data.wrong_ids_json) ? data.wrong_ids_json : (data.WrongQuestionIds || []),
+      BookmarkedQuestionIds: Array.isArray(data.bookmarked_ids_json) ? data.bookmarked_ids_json : (data.BookmarkedQuestionIds || []),
+      coins: data.coins !== undefined ? data.coins : (data.Coins || 0),
+      unlocked_privileges_json: Array.isArray(data.unlocked_privileges_json) ? data.unlocked_privileges_json : []
+    };
+  }
+
+  return data;
+}
+
+/**
+ * Thực hiện truy vấn đọc nhanh từ Supabase với bộ bảo vệ Circuit Breaker
+ * Nếu thất bại hoặc chưa cấu hình, trả về null để tự động Fallback sang Google Apps Script.
+ */
+export async function tryQuerySupabase(action, payload) {
+  try {
+    const client = await getSupabaseClient();
+    if (!client) return null;
+
+    if (action === 'getAttendanceSessions') {
+      const { data, error } = await client
+        .from('attendance_sessions')
+        .select('*')
+        .order('session_date', { ascending: false });
+      if (error) throw error;
+      return normalizeSupabaseResponse(mapPgToSheetContract('attendance_sessions', data));
+    }
+
+    if (action === 'getAllTasks') {
+      const { data, error } = await client
+        .from('tasks')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return normalizeSupabaseResponse(mapPgToSheetContract('tasks', data));
+    }
+
+    if (action === 'getAllDocuments') {
+      const { data, error } = await client
+        .from('documents')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return normalizeSupabaseResponse(mapPgToSheetContract('documents', data));
+    }
+
+    if (action === 'getMemberQuizProfile') {
+      const mssv = (payload && (payload.mssv || payload.MSSV)) || safeStorage.getItem('bht_mssv');
+      if (!mssv) return null;
+      const { data, error } = await client
+        .from('quiz_profiles')
+        .select('*')
+        .eq('mssv', String(mssv).trim().toUpperCase())
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null; // Fallback sang GAS để trả profile mặc định
+      return normalizeSupabaseResponse(mapPgToSheetContract('quiz_profiles', data));
+    }
+  } catch (err) {
+    console.warn(`[Supabase Fallback Activated] Chuyển mạch sang GAS cho action "${action}":`, err.message || err);
+    return null;
+  }
+
+  return null;
+}
+
+/**
  * Bản đồ liên kết các thao tác ghi dữ liệu (Mutation) và các khóa Cache cần xóa ngay lập tức
  */
 export const MUTATION_INVALIDATION_MAP = {
@@ -284,6 +512,18 @@ export async function callApi(action, payload = {}, options = {}) {
       // Nếu dữ liệu đã cũ (stale) nhưng trong hạn TTL, trả ngay cho UI và revalidate ngầm 1 lần duy nhất
       revalidateCacheInBackground(apiUrl, action, payload, cacheKey);
       return cachedEntry.data;
+    }
+  }
+
+  // 3.5. THỬ TRUY VẤN SIÊU TỐC TỪ SUPABASE (DUAL-DATABASE FAST READ)
+  // Nếu Supabase chưa cấu hình hoặc gặp sự cố mạng, code tự động chuyển mạch (Circuit Breaker Fallback) xuống GAS
+  if (SUPABASE_CONFIG.READ_ACTIONS.includes(action) && !options.skipSupabase) {
+    const supaRes = await tryQuerySupabase(action, payload);
+    if (supaRes && supaRes.success) {
+      if (isCacheable) {
+        setLocalCache(cacheKey, supaRes);
+      }
+      return supaRes;
     }
   }
 

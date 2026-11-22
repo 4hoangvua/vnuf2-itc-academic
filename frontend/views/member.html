@@ -394,6 +394,9 @@
 
     <!-- ==================== TAB 2: LỘ TRÌNH CHUYÊN ĐỀ & BÀI TẬP ==================== -->
     <section id="member-tab-sessions" class="hidden space-y-4">
+      <!-- Gamification Weekly Quest Hub & Xu CLB -->
+      <div id="member-weekly-quest-hub"></div>
+
       <!-- Header & Search Toolbar (Tối ưu responsive: full-width trên mobile, sm:w-72 trên tablet/desktop) -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
         <div>
@@ -404,17 +407,41 @@
           <p class="text-xs text-ink-muted">Toàn bộ chuyên đề chuẩn bị chứng chỉ MOS/IC3, kỹ năng viết luận văn Word, xử lý dữ liệu Excel và ứng dụng AI</p>
         </div>
 
-        <!-- Search Bar -->
-        <div class="relative w-full sm:w-72">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-faint">
-            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <!-- View Mode Toggle: Danh sách thẻ vs Bản đồ 2D -->
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-subtle border border-hairline shrink-0 text-xs">
+            <button 
+              data-action="set-session-view-mode" 
+              data-mode="feed" 
+              id="btn-session-mode-feed"
+              class="px-2.5 py-1 rounded-lg font-semibold text-accent bg-surface border border-hairline shadow-xs transition-all active"
+              title="Xem dạng Danh sách thẻ"
+            >
+              <i class="fa-solid fa-list mr-1"></i> Danh sách
+            </button>
+            <button 
+              data-action="set-session-view-mode" 
+              data-mode="map" 
+              id="btn-session-mode-map"
+              class="px-2.5 py-1 rounded-lg font-medium text-ink-muted hover:text-ink transition-all"
+              title="Xem dạng Bản đồ Hải trình 2D"
+            >
+              <i class="fa-solid fa-map-location-dot mr-1"></i> Bản đồ 2D
+            </button>
           </div>
-          <input 
-            type="text" 
-            id="input-search-sessions" 
-            placeholder="Tìm theo tên chuyên đề, phòng học..." 
-            class="bht-input pl-8 text-xs sm:text-sm"
-          >
+
+          <!-- Search Bar -->
+          <div class="relative flex-1 sm:w-64">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-faint">
+              <i class="fa-solid fa-magnifying-glass text-xs"></i>
+            </div>
+            <input 
+              type="text" 
+              id="input-search-sessions" 
+              placeholder="Tìm tên chuyên đề, phòng..." 
+              class="bht-input pl-8 text-xs sm:text-sm"
+            >
+          </div>
         </div>
       </div>
 
@@ -423,11 +450,16 @@
         <!-- Rendered dynamically via renderTopicFilterBarHtml -->
       </div>
 
-      <!-- Roadmap Timeline Container -->
+      <!-- Chế độ 1: Roadmap Timeline Container (Thẻ dọc) -->
       <div id="member-session-feed" class="bht-timeline space-y-2">
         <!-- Rendered dynamically via renderSessionCard() -->
       </div>
       <div id="member-sessions-pagination"></div>
+
+      <!-- Chế độ 2: Bản đồ Chuyên đề 2D (Interactive Canvas) -->
+      <div id="member-session-map-view" class="hidden">
+        <!-- Rendered dynamically via renderRoadmapMapHtml() -->
+      </div>
     </section>
 
     <!-- ==================== SUB-VIEW CHI TIẾT CHUYÊN ĐỀ CHO THÀNH VIÊN (RỘNG RÃI & TẬP TRUNG HỌC LIỆU) ==================== -->

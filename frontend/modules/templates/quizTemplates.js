@@ -707,6 +707,33 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
         `}
       </div>
 
+      <!-- REALTIME QUIZ ARENA SECTION -->
+      <div id="realtime-arena-container" class="space-y-3">
+        <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-tower-broadcast"></i>
+            </div>
+            <div>
+              <h4 class="font-bold text-sm text-ink flex items-center gap-2">
+                <span>Đấu Trường Trắc Nghiệm Realtime</span>
+                <span class="bht-badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] py-0 px-1.5 font-bold animate-pulse">Trực tiếp</span>
+              </h4>
+              <p class="text-xs text-ink-muted">Thi đấu đồng thời với các thành viên khác trong phòng học qua Supabase Realtime</p>
+            </div>
+          </div>
+          <button 
+            type="button" 
+            data-action="join-realtime-arena" 
+            data-session-id="${sid}"
+            class="bht-btn bht-btn-secondary bht-btn-sm shrink-0 w-full sm:w-auto justify-center"
+          >
+            <i class="fa-solid fa-right-to-bracket text-xs mr-1.5 text-accent"></i>
+            <span>Vào Đấu Trường</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 4. LEADERBOARD BUỔI HỌC -->
       ${leaderboardHtml}
 
@@ -937,6 +964,18 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-hairline">
+          <button 
+            type="button"
+            data-action="open-admin-arena-host"
+            data-session-id="${sid}"
+            data-quiz-id="${qid}"
+            class="bht-btn bht-btn-primary bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold bht-btn-xs sm:bht-btn-sm shadow-md"
+            title="Chiếu màn hình Đấu trường trực tiếp kiểu Kahoot lên máy chiếu phòng học"
+          >
+            <i class="fa-solid fa-tower-broadcast mr-1 text-xs animate-pulse"></i>
+            <span>Đấu Trường Máy Chiếu</span>
+          </button>
+
           ${isOpen ? `
             <button 
               data-action="toggle-admin-quiz-status"

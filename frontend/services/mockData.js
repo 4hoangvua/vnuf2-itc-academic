@@ -2211,6 +2211,44 @@ export async function handleMockAction(action, payload) {
       };
     }
 
+    case 'claimWeeklyQuests': {
+      const mssv = String(data.mssv || data.MSSV || '').trim().toUpperCase();
+      const addedCoins = Number(data.addedCoins) || 0;
+      const claimedQuests = Array.isArray(data.claimedQuests) ? data.claimedQuests : [];
+      if (!state.memberQuizProfiles) state.memberQuizProfiles = [];
+
+      let profile = state.memberQuizProfiles.find(p => String(p.MSSV).toUpperCase() === mssv);
+      if (!profile) {
+        profile = {
+          MSSV: mssv,
+          StreakDays: 1,
+          LastActiveDate: new Date().toLocaleDateString('vi-VN'),
+          TotalQuestionsAnswered: 0,
+          TotalCorrect: 0,
+          Badges: [],
+          WrongQuestionIds: [],
+          BookmarkedQuestionIds: [],
+          Coins: 0,
+          ClaimedQuests: []
+        };
+        state.memberQuizProfiles.push(profile);
+      }
+      profile.Coins = (Number(profile.Coins) || 0) + addedCoins;
+      profile.ClaimedQuests = Array.from(new Set([...(profile.ClaimedQuests || []), ...claimedQuests]));
+      saveLocalMockState(state);
+
+      return {
+        success: true,
+        data: {
+          MSSV: mssv,
+          addedCoins,
+          totalCoins: profile.Coins,
+          claimedQuests: profile.ClaimedQuests
+        },
+        message: `Đã nhận thành công +${addedCoins} Xu CLB!`
+      };
+    }
+
     case 'recordQuizAnswer': {
       const qid = String(data.quizId || data.QuizID || '').trim();
       const questionId = Number(data.questionId !== undefined ? data.questionId : data.id);

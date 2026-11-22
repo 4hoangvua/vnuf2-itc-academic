@@ -1023,3 +1023,14 @@ export async function handlePreviewGift(giftId) {
 
   showToast(`Đã chuyển sang quà: ${newGift.shortTitle || newGift.giftTitle}`, 'info');
 }
+
+// Phân hệ Đấu Trường Trắc Nghiệm Trực Tiếp (Supabase Realtime Arena)
+export {
+  joinRealtimeQuizArena,
+  leaveRealtimeQuizArena,
+  submitRealtimeArenaAnswer,
+  hostBroadcastNextQuestion,
+  hostBroadcastReveal,
+  hostBroadcastFinish
+} from './member/memberQuiz.js';
+

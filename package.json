@@ -5,6 +5,9 @@
   "description": "Cổng Quản Lý Ban Học Thuật - CLB Tin Học VNUF2",
   "main": "frontend/app.js",
   "scripts": {
+    "dev": "python -m http.server 3000",
+    "serve": "npx serve .",
+    "seed:supabase": "node seed_supabase.mjs",
     "test": "node test_core.mjs",
     "push": "clasp push --force",
     "pull": "clasp pull",

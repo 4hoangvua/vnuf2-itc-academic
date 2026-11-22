@@ -83,6 +83,17 @@ import {
   handleApplyQuizBonusVoucher,
   handleRandomMaleWish,
   handleShuffle2010Wish,
+  setMemberSessionViewMode,
+  handleClaimWeeklyQuests,
+  openPrivilegeShopModal,
+  closePrivilegeShopModal,
+  handleRedeemCoinsPrivilege,
+  joinRealtimeQuizArena,
+  leaveRealtimeQuizArena,
+  submitRealtimeArenaAnswer,
+  hostBroadcastNextQuestion,
+  hostBroadcastReveal,
+  hostBroadcastFinish,
   triggerClickBlossom,
   handleReplayGiftUnboxing,
   handleSkipGiftShuffle
@@ -177,6 +188,15 @@ import {
 } from './modules/projector.js';
 
 import {
+  openAdminArenaHost,
+  closeAdminArenaHost,
+  adminStartArenaQuestion,
+  adminRevealArenaAnswer,
+  adminShowLeaderboard,
+  adminShowPodium
+} from './modules/admin/adminArenaHost.js';
+
+import {
   setPaginationPage,
   prevPaginationPage,
   nextPaginationPage,
@@ -234,6 +254,25 @@ const CENTRAL_ACTION_MAP = {
     const input = document.getElementById('file-upload-input');
     if (input) input.click();
   },
+  'set-session-view-mode': (el, ev, ds) => setMemberSessionViewMode(ds.mode),
+  'claim-weekly-quests': (el) => handleClaimWeeklyQuests(el),
+  'open-privilege-shop': () => openPrivilegeShopModal(),
+  'close-privilege-shop': () => closePrivilegeShopModal(),
+  'redeem-coins-privilege': (el, ev, ds) => handleRedeemCoinsPrivilege(ds.giftId, ds.cost),
+  'join-realtime-arena': (el, ev, ds) => joinRealtimeQuizArena(ds.sessionId, ds.quizId),
+  'leave-realtime-arena': () => leaveRealtimeQuizArena(),
+  'select-arena-choice': (el, ev, ds) => submitRealtimeArenaAnswer(Number(ds.choiceIndex)),
+  'open-admin-arena-host': (el, ev, ds) => openAdminArenaHost(ds.sessionId, ds.quizId),
+  'close-admin-arena-host': () => closeAdminArenaHost(),
+  'host-start-first-question': () => adminStartArenaQuestion(0),
+  'host-lock-and-reveal': () => adminRevealArenaAnswer(),
+  'host-view-leaderboard': () => adminShowLeaderboard(),
+  'host-start-next-question': () => adminStartArenaQuestion(null),
+  'host-finish-game': () => adminShowPodium(),
+  'arena-host-start-question': () => hostBroadcastNextQuestion(),
+  'arena-host-reveal': () => hostBroadcastReveal(),
+  'arena-host-finish': () => hostBroadcastFinish(),
+  'view-member-session-detail': (el, ev, ds) => openMemberSessionDetail(ds.id),
   'filter-sessions-category': (el, ev, ds) => filterSessionsByCategory(ds.category || ds.cat),
   'filter-docs-category': (el, ev, ds) => filterDocsByCategory(ds.category || ds.cat),
   'open-quick-pin-modal': (el, ev, ds) => openQuickPinModal(ds.id),

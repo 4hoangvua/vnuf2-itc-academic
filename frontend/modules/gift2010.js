@@ -14,6 +14,167 @@ import { appState, showToast, escapeHtml } from './ui.js';
 import { escapeHTML } from '../utils/dom.js';
 
 /**
+ * Danh mục 3 Thẻ Đặc Quyền Học Thuật trong Tủ Quà đổi bằng Xu CLB
+ */
+export const PRIVILEGE_SHOP_ITEMS = [
+  {
+    id: 'DEADLINE_24H',
+    giftId: 'DEADLINE_24H',
+    title: '🎫 Thẻ Gia Hạn Deadline (+24h)',
+    cost: 200,
+    icon: 'fa-solid fa-clock-rotate-left',
+    iconColor: 'text-emerald-500',
+    badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    description: 'Đặc quyền cộng thêm 24 giờ cho một bài tập thực hành bất kỳ mà không bị tính nộp muộn.'
+  },
+  {
+    id: 'BONUS_10PT',
+    giftId: 'BONUS_10PT',
+    title: '🏅 Thẻ Điểm Thưởng Học Thuật (+10 điểm)',
+    cost: 300,
+    icon: 'fa-solid fa-award',
+    iconColor: 'text-amber-500',
+    badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+    description: 'Cộng trực tiếp 10 điểm vào điểm số của một bài tập thực hành hoặc bài trắc nghiệm Quiz bất kỳ.'
+  },
+  {
+    id: 'VIP_DEBUG',
+    giftId: 'VIP_DEBUG',
+    title: '🛠️ Thẻ VIP Debug 1-1 Ban Chuyên Môn',
+    cost: 500,
+    icon: 'fa-solid fa-wand-magic-sparkles',
+    iconColor: 'text-purple-500',
+    badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+    description: 'Quyền hẹn lịch hỗ trợ kỹ thuật trực tiếp 1-1 cùng Ban Chủ nhiệm để gỡ bug đồ án bài tập lớn.'
+  }
+];
+
+/**
+ * Mở modal Tủ Quà Đặc Quyền đổi bằng Xu CLB
+ */
+export function openPrivilegeShopModal() {
+  let modal = document.getElementById('modal-privilege-shop');
+  if (!modal) {
+    const modalHtml = `
+      <div id="modal-privilege-shop" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div class="bht-card p-5 sm:p-6 w-full max-w-xl rounded-2xl bg-surface border border-hairline shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-hairline">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center text-base">
+                <i class="fa-solid fa-store"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-base text-ink">Tủ Quà Đặc Quyền Học Thuật</h3>
+                <p class="text-xs text-ink-muted">Sử dụng Xu CLB tích lũy từ nhiệm vụ tuần để đổi các thẻ đặc quyền</p>
+              </div>
+            </div>
+            <button data-action="close-privilege-shop" class="bht-btn bht-btn-ghost bht-btn-icon text-xs text-ink-muted hover:text-ink">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div id="privilege-shop-items-container" class="space-y-3"></div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    modal = document.getElementById('modal-privilege-shop');
+  }
+
+  const container = document.getElementById('privilege-shop-items-container');
+  if (container) {
+    const mssv = (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv')) || '';
+    const userCoins = Number((typeof localStorage !== 'undefined' && localStorage.getItem(`bht_coins_${mssv}`)) || 0);
+
+    container.innerHTML = `
+      <div class="p-3 rounded-xl bg-subtle/80 border border-hairline flex items-center justify-between text-xs">
+        <span class="text-ink-muted">Số dư hiện tại của bạn:</span>
+        <div class="flex items-center gap-1.5 font-bold text-ink">
+          <i class="fa-solid fa-coins text-amber-500"></i>
+          <span class="font-mono text-sm">${userCoins}</span> Xu
+        </div>
+      </div>
+      <div class="space-y-2.5 pt-1">
+        ${PRIVILEGE_SHOP_ITEMS.map(item => {
+          const canAfford = userCoins >= item.cost;
+          return `
+            <div class="p-3.5 rounded-xl border border-hairline bg-surface hover:border-accent/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg ${item.badgeClass} flex items-center justify-center text-sm shrink-0 mt-0.5">
+                  <i class="${item.icon} ${item.iconColor}"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-xs sm:text-sm text-ink">${escapeHTML(item.title)}</h4>
+                  <p class="text-xs text-ink-muted mt-0.5 leading-relaxed">${escapeHTML(item.description)}</p>
+                </div>
+              </div>
+              <div class="flex items-center sm:flex-col items-end gap-2 shrink-0">
+                <span class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20 text-xs">
+                  ${item.cost} Xu
+                </span>
+                <button 
+                  data-action="redeem-coins-privilege"
+                  data-gift-id="${item.giftId}"
+                  data-cost="${item.cost}"
+                  class="bht-btn ${canAfford ? 'bht-btn-primary' : 'bht-btn-secondary opacity-60'} bht-btn-xs text-xs font-semibold"
+                  ${!canAfford ? 'disabled title="Chưa đủ Xu tích lũy"' : ''}
+                >
+                  Đổi thẻ
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+}
+
+export function closePrivilegeShopModal() {
+  const modal = document.getElementById('modal-privilege-shop');
+  if (modal) modal.classList.add('hidden');
+}
+
+export async function handleRedeemCoinsPrivilege(giftId, cost) {
+  const mssv = (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv')) || '';
+  if (!mssv) return;
+
+  const currentCoins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
+  const costNum = Number(cost) || 0;
+
+  if (currentCoins < costNum) {
+    showToast('Số dư Xu CLB của bạn không đủ để đổi thẻ đặc quyền này!', 'warn');
+    return;
+  }
+
+  const item = PRIVILEGE_SHOP_ITEMS.find(i => i.giftId === giftId);
+  if (!item) return;
+
+  try {
+    const newTotal = currentCoins - costNum;
+    localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+
+    const claimedData = {
+      giftId: item.giftId,
+      giftTitle: item.title,
+      claimedAt: new Date().toISOString(),
+      used: false,
+      claimCode: 'COINS_' + Math.random().toString(36).substring(2, 8).toUpperCase()
+    };
+    localStorage.setItem(`bht_claimed_gift_${mssv}`, JSON.stringify(claimedData));
+
+    showToast(`Đã đổi thành công thẻ "${item.title}"! Bạn có thể sử dụng khi nộp bài tập hoặc thi trắc nghiệm.`, 'success');
+    closePrivilegeShopModal();
+
+    const coinsBadge = document.getElementById('member-coins-badge');
+    if (coinsBadge) coinsBadge.textContent = String(newTotal);
+  } catch (err) {
+    showToast('Lỗi khi đổi thẻ đặc quyền: ' + (err.message || err.toString()), 'error');
+  }
+}
+
+/**
  * Danh sách 3 phần quà học thuật đặc quyền 20/10
  */
 export const ACADEMIC_GIFTS_2010 = [

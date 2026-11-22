@@ -129,3 +129,24 @@ Trước khi triển khai action mới lên môi trường Google Apps Script th
      ```powershell
      npm run pull      # Tương đương: clasp pull
      ```
+
+---
+
+## 6. NGUYÊN TẮC ĐỒNG BỘ DUAL-DATABASE (SUPABASE POSTGRESQL & GOOGLE SHEETS)
+
+Nhằm nâng cấp hệ thống sang kiến trúc Cơ sở dữ liệu Kép (Dual-Database) phục vụ truy vấn tốc độ cao và Realtime:
+
+1. **Phân chia Trách nhiệm:**
+   - **Supabase PostgreSQL:** Cơ sở dữ liệu chính phục vụ luồng đọc nhiều (`attendance_sessions`, `tasks`, `documents`, `quizzes`, `quiz_results`, `quiz_profiles`) và tính năng Realtime WebSockets.
+   - **Google Apps Script & Sheets:** Xác thực OTP Gmail (`Service_Auth.js`), tải file bài nộp lên Google Drive (`Service_Submit.js`), gửi mail hàng loạt (`Service_Campaign.js`) và lưu trữ Cold Backup dài hạn.
+2. **Quy tắc Bảo mật Khóa API (Key Isolation):**
+   - **`SUPABASE_SERVICE_ROLE_KEY`:** BẮT BUỘC chỉ lưu trong `PropertiesService.getScriptProperties()` của Google Apps Script. TUYỆT ĐỐI CẤM xuất hiện trong mã nguồn Frontend.
+   - **`SUPABASE_ANON_KEY`:** Sử dụng ở Client, bắt buộc bị giới hạn bởi Row Level Security (RLS) trên 100% các bảng.
+3. **Quy tắc Ghi Đồng thời (Safe Dual-Write):**
+   - Frontend gửi mọi thao tác ghi nhạy cảm (điểm danh, nộp bài, nộp quiz, duyệt bài, tạo buổi học) lên GAS để xác thực Token.
+   - GAS ghi Google Sheets bên trong micro-lock `withScriptLock`, sau đó nhả khóa và gọi `Service_SupabaseSync.js` (`UrlFetchApp.fetch`) với `service_role` để đồng bộ sang PostgreSQL.
+4. **Cơ chế Chuyển mạch Dự phòng (Circuit Breaker Fallback):**
+   - Tại `frontend/services/api.js`, mọi truy vấn đọc trực tiếp từ Supabase phải được bọc trong khối `try ... catch`.
+   - Nếu Supabase phát sinh lỗi mạng, lỗi CORS, hoặc CSDL bị tạm dừng, hệ thống tự động fallback sang `sendGasRequest(apiUrl, action, payload)` để đảm bảo giao diện luôn hoạt động thông suốt.
+5. **Cơ chế Giữ Thức CSDL (Anti-Pause Trigger):**
+   - Thiết lập Time-driven Trigger trên GAS định kỳ 3 ngày/lần chạy `pingSupabaseKeepAlive()` nhằm ngăn chặn việc CSDL Supabase Free Tier bị đóng băng sau 7 ngày không hoạt động.

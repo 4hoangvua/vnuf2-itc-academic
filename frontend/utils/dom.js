@@ -620,3 +620,5 @@ export function initHorizontalDragScroll() {
   }, { passive: false });
 }
 
+export const initDragScroll = initHorizontalDragScroll;
+

@@ -3,26 +3,28 @@ name: add-feature-workflow
 description: Quy trình chuẩn 6 bước khi triển khai một tính năng mới trong dự án Ban Học Thuật (từ Backend GAS đến Frontend Event Delegation)
 ---
 
-# QUY TRÌNH 6 BƯỚC PHÁT TRIỂN TÍNH NĂNG MỚI (6-STEP FEATURE WORKFLOW)
+# QUY TRÌNH PHÁT TRIỂN TÍNH NĂNG & ĐỒNG BỘ DUAL-DATABASE (FEATURE & DUAL-DB WORKFLOW)
 > **Dự án:** Cổng Quản Lý Ban Học Thuật - CLB Tin Học VNUF2  
-> **Áp dụng:** Mọi yêu cầu thêm mới màn hình, API, chức năng hay phân hệ nghiệp vụ.
+> **Kiến trúc:** Dual-Database (Supabase PostgreSQL Read/Realtime + Google Apps Script & Sheets Write/Drive/Auth/Backup)
 
 ---
 
 ## TỔNG QUAN LUỒNG PHÁT TRIỂN
 
 ```text
-[Bước 1: Config.js]       ──> Khai báo tên Action, quyền hạn & hằng số hệ thống
+[Bước 1: Config.js]        ──> Khai báo tên Action, quyền hạn & Supabase table mapping
          │
-[Bước 2: Service_*.js]    ──> Xử lý nghiệp vụ, tách Drive/Mail ra ngoài Lock
+[Bước 2: Service_*.js]     ──> Xử lý nghiệp vụ, tách Drive/Mail/UrlFetchApp ra ngoài Lock
          │
-[Bước 3: Router.js]        ──> Middleware kiểm tra Token, Guard Role, tiêm currentUser
+[Bước 3: Router.js]         ──> Middleware kiểm tra Token, Guard Role, tiêm currentUser
          │
-[Bước 4: Mock & Api.js]   ──> Giả lập mockData.js, cấu hình MUTATION_INVALIDATION_MAP
+[Bước 4: Dual-Write GAS]   ──> Service_SupabaseSync: gọi UrlFetchApp đồng bộ Supabase (service_role)
          │
-[Bước 5: Store & Template]──> Cập nhật store.js, viết pure template trong templates.js (escapeHTML)
+[Bước 5: Mock & Api.js]    ──> Giả lập mockData.js, đọc Supabase (anon) + Fallback GAS_URL
          │
-[Bước 6: Controller & App]──> Viết controller, withButtonLock, đăng ký CENTRAL_ACTION_MAP
+[Bước 6: Store & Template] ──> Cập nhật store.js, viết pure template trong templates.js (escapeHTML)
+         │
+[Bước 7: Controller & App] ──> Viết controller, withButtonLock, đăng ký CENTRAL_ACTION_MAP
 ```
 
 ---
@@ -39,10 +41,11 @@ description: Quy trình chuẩn 6 bước khi triển khai một tính năng m�
 
 ---
 
-### BƯỚC 2: XÂY DỰNG LOGIC DỊCH VỤ (`gas-backend/Service_*.js`)
-1. **Quy tắc vàng về ScriptLock:**
+### BƯỚC 2: XÂY DỰNG LOGIC DỊCH VỤ & DUAL-WRITE (`gas-backend/Service_*.js`)
+1. **Quy tắc vàng về ScriptLock & Tác vụ Mạng:**
    - **TUYỆT ĐỐI KHÔNG** gọi `DriveApp.createFile()`, `DriveApp.createFolder()`, `GmailApp.sendEmail()`, `UrlFetchApp.fetch()` nằm bên trong `withScriptLock()`.
    - Phải xử lý file Drive hoặc gửi email trước, khi có link/kết quả mới mở khóa để ghi Sheet.
+   - **Đồng bộ Dual-Write sang Supabase:** Gọi `Service_SupabaseSync.js` (`syncToSupabase(table, op, record)`) **SAU KHI ĐÃ NHẢ KHÓA** `withScriptLock`. Việc này đảm bảo không làm tắc nghẽn hàng đợi Google Sheets nếu kết nối Supabase bị trễ.
 2. **Quy tắc tối ưu I/O Google Sheets:**
    - Dùng `DbHelper.readSheetData(sheetName)` đọc theo lô qua `getDataRange().getValues()`.
    - Tuyệt đối không dùng vòng lặp gọi `getValue()`/`setValue()` từng ô.
@@ -60,12 +63,16 @@ description: Quy trình chuẩn 6 bước khi triển khai một tính năng m�
 
 ---
 
-### BƯỚC 4: ĐỒNG BỘ MOCK DATA & API SERVICE (`frontend/services/`)
+### BƯỚC 4: ĐỒNG BỘ MOCK DATA & API SERVICE VỚI HYBRID DUAL-DB (`frontend/services/`)
 1. **Cập nhật `frontend/services/mockData.js`:**
    - Thêm case xử lý trong hàm `mockCallApi(action, payload)`.
-   - Cấu trúc các trường dữ liệu (Schema) của Mock **phải khớp 100%** với dữ liệu Google Sheets thật.
+   - Cấu trúc các trường dữ liệu (Schema) của Mock **phải khớp 100%** với dữ liệu Google Sheets thật và Supabase PostgreSQL.
    - Cập nhật state nội bộ và ghi vào `localStorage.setItem('bht_mock_store', ...)` để dữ liệu không bị mất khi F5.
 2. **Cập nhật `frontend/services/api.js`:**
+   - **Luồng Đọc (Fast Read):** Đối với các truy vấn đọc nhiều (`getAttendanceSessions`, `getAllTasks`, `getQuizBySession`, `getMemberQuizProfile`), ưu tiên đọc từ Supabase qua `anon` key.
+   - **Cơ chế Fallback (Circuit Breaker):** Luôn bọc truy vấn Supabase trong `try/catch`. Nếu Supabase gặp sự cố mạng hoặc lỗi, tự động gọi fallback sang `sendGasRequest(apiUrl, action, payload)` để đảm bảo giao diện người dùng không bao giờ bị đơ/trắng trang.
+   - **Chuẩn hóa Envelope & Ánh xạ Naming:** Mọi dữ liệu trả về từ Supabase phải được đưa qua `normalizeSupabaseResponse()` và `mapPgToSheetContract()` để duy trì đúng định dạng thuộc tính (`SessionID`, `TenBuoiHop`, `DS_CoMat`...) mà các template và controller đang dùng.
+   - **Luồng Ghi (Safe Mutation):** Các thao tác ghi luôn gửi qua GAS để xác thực Token và Dual-Write.
    - Nếu Action là Mutation (thay đổi dữ liệu): Thêm vào `MUTATION_INVALIDATION_MAP` để tự động xóa cache các danh mục liên quan.
    - Kiểm tra cơ chế Auto-Retry với Jitter hoạt động khi backend phản hồi `LOCK_TIMEOUT`.
 

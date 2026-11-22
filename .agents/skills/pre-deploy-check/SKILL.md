@@ -15,7 +15,10 @@ description: Quy trình kiểm tra toàn diện trước khi deploy hệ thống
 | :--- | :--- | :--- |
 | **Bảo mật XSS** | Mọi biến động đều bọc qua `escapeHTML()` | Rà soát `innerHTML` trong `templates.js` |
 | **Bảo mật Token** | Không tin `payload.mssv`, lấy từ `currentUser` | Rà soát `gas-backend/Router.js` |
-| **Chịu tải GAS** | KHÔNG có `DriveApp`/`MailApp` trong `withScriptLock` | Grep `withScriptLock` trong `gas-backend/` |
+| **Bảo mật Khóa Supabase** | `service_role` key chỉ trên GAS, Frontend chỉ có `anon` key | `git grep -i "service_role" frontend/` |
+| **Chính sách Supabase RLS** | RLS bật trên 100% bảng, cấm anon mutation | Kiểm tra `supabase_schema.sql` và Dashboard |
+| **Circuit Breaker Fallback**| `api.js` tự động fallback về GAS_URL khi Supabase ngắt | Kiểm tra khối `try/catch` trong `api.js` |
+| **Chịu tải GAS** | KHÔNG có `DriveApp`/`MailApp`/`UrlFetchApp` trong `withScriptLock` | Grep `withScriptLock` trong `gas-backend/` |
 | **I/O Google Sheets** | 100% đọc/ghi theo lô (Batch I/O) qua `DbHelper` | Grep `getValue()` / `setValue()` trong code |
 | **Frontend Code** | 0 `window.*`, 0 `onclick` inline, 100% `data-action` | `git grep "onclick"` |
 | **Đối xứng Auth Payload** | 100% trường `user` trong `getAuthStatus` khớp `verifyLoginOtp` | So sánh schema giữa `getAuthStatus` & `verifyLoginOtp` |
@@ -44,7 +47,14 @@ description: Quy trình kiểm tra toàn diện trước khi deploy hệ thống
     - Tên bài nộp (`TenFile`)
     - Tiêu đề & mô tả buổi học (`TenBuoiHop`, `NoiDungChuyenDe`)
     - Nhận xét phản hồi (`Feedback`)
-- [ ] **4. Bảo Toàn Dữ Liệu Định Danh Khi Reload (Symmetric Auth Payload):**
+- [ ] **4. Bảo Mật Khóa API & RLS Supabase:**
+  - Tuyệt đối cấm khai báo `service_role` key trong bất kỳ file nào thuộc `frontend/`. Chỉ khai báo `anon` key.
+  - Khóa `service_role` chỉ lưu trong `PropertiesService` của Google Apps Script.
+  - Đảm bảo 100% các bảng trên Supabase đều đã `ENABLE ROW LEVEL SECURITY` và có policy cấm anon mutation (`WITH CHECK (false)`).
+- [ ] **5. Cơ Chế Chuyển Mạch Fallback & Keep-Alive:**
+  - Kiểm tra `frontend/services/api.js`: Khi Supabase lỗi mạng hoặc lỗi CORS/RLS, hàm `callApi` tự động fallback sang `sendGasRequest(apiUrl, action, payload)` không làm trắng trang.
+  - Kiểm tra GAS có hàm `pingSupabaseKeepAlive()` và trigger định kỳ để giữ CSDL không bị pause sau 7 ngày.
+- [ ] **6. Bảo Toàn Dữ Liệu Định Danh Khi Reload (Symmetric Auth Payload):**
   - Mở `gas-backend/Service_Auth.js` và `frontend/services/mockData.js`:
   - Xác nhận đối tượng `user` trả về từ `getAuthStatus` chứa đầy đủ 100% các thuộc tính định danh cá nhân hoá giống hệt `verifyLoginOtp`: `mssv`, `hoTen`, `email`, `role`, `trangThai`, `sex`, `Sex`, `gift2010`, `lop`, `ban`.
   - Kiểm tra `frontend/modules/auth.js`: Xác nhận `handleAuthSuccess` có lưu `localStorage.setItem('bht_sex', ...)` và `handleLogout` có dọn dẹp sạch `bht_sex`.

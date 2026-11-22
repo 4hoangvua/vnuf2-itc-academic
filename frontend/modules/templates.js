@@ -27,6 +27,11 @@ export {
   renderCampaignTabSkeleton
 } from './skeleton.js';
 
+export {
+  renderRoadmapMapHtml,
+  renderWeeklyQuestHubHtml
+} from './templates/mapTemplates.js';
+
 
 // ====================================================================
 // 1. NHÓM ATOMIC COMPONENTS (THÀNH PHẦN CƠ BẢN DÙNG CHUNG)

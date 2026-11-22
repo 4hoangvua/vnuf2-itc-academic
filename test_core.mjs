@@ -1,21 +1,53 @@
 const memStore = new Map();
-globalThis.localStorage = {
-  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
-  setItem: (k, v) => memStore.set(k, String(v)),
-  removeItem: (k) => memStore.delete(k),
-  clear: () => memStore.clear()
-};
-globalThis.sessionStorage = {
-  getItem: (k) => (memStore.has('sess_' + k) ? memStore.get('sess_' + k) : null),
-  setItem: (k, v) => memStore.set('sess_' + k, String(v)),
-  removeItem: (k) => memStore.delete('sess_' + k),
-  clear: () => {}
-};
+try {
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+      setItem: (k, v) => memStore.set(k, String(v)),
+      removeItem: (k) => memStore.delete(k),
+      clear: () => memStore.clear()
+    },
+    configurable: true,
+    writable: true
+  });
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    value: {
+      getItem: (k) => (memStore.has('sess_' + k) ? memStore.get('sess_' + k) : null),
+      setItem: (k, v) => memStore.set('sess_' + k, String(v)),
+      removeItem: (k) => memStore.delete('sess_' + k),
+      clear: () => {}
+    },
+    configurable: true,
+    writable: true
+  });
+} catch (e) {
+  globalThis.localStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => memStore.set(k, String(v)),
+    removeItem: (k) => memStore.delete(k),
+    clear: () => memStore.clear()
+  };
+  globalThis.sessionStorage = {
+    getItem: (k) => (memStore.has('sess_' + k) ? memStore.get('sess_' + k) : null),
+    setItem: (k, v) => memStore.set('sess_' + k, String(v)),
+    removeItem: (k) => memStore.delete('sess_' + k),
+    clear: () => {}
+  };
+}
 
 import fs from 'fs';
 import { store, getState, setState, subscribe } from './frontend/modules/store.js';
 import { escapeHTML, showFormError, clearFormError } from './frontend/utils/dom.js';
-import { getToken, setToken, clearToken, MUTATION_INVALIDATION_MAP } from './frontend/services/api.js';
+import { 
+  getToken, 
+  setToken, 
+  clearToken, 
+  MUTATION_INVALIDATION_MAP,
+  SUPABASE_CONFIG,
+  normalizeSupabaseResponse,
+  mapPgToSheetContract,
+  tryQuerySupabase
+} from './frontend/services/api.js';
 import {
   memberSessionCardTemplate,
   memberDocCardTemplate,
@@ -1903,6 +1935,169 @@ assert('memberSubmissions.js wraps upload in Promise and prevents duplicate subm
   memberSubmissionsJsSource.includes("new Promise((resolve) =>") &&
   memberSubmissionsJsSource.includes("form._uploadInProgress === true")
 );
+
+console.log('\n--- 32. Testing Dual-Database Supabase Adapter & Contract Mapping ---');
+// 1. SUPABASE_CONFIG
+assert('SUPABASE_CONFIG has READ_ACTIONS array', Array.isArray(SUPABASE_CONFIG.READ_ACTIONS));
+assert('SUPABASE_CONFIG.READ_ACTIONS contains getAttendanceSessions', SUPABASE_CONFIG.READ_ACTIONS.includes('getAttendanceSessions'));
+assert('SUPABASE_CONFIG.READ_ACTIONS contains getAllTasks', SUPABASE_CONFIG.READ_ACTIONS.includes('getAllTasks'));
+assert('SUPABASE_CONFIG.READ_ACTIONS contains getAllDocuments', SUPABASE_CONFIG.READ_ACTIONS.includes('getAllDocuments'));
+assert('SUPABASE_CONFIG.READ_ACTIONS contains getMemberQuizProfile', SUPABASE_CONFIG.READ_ACTIONS.includes('getMemberQuizProfile'));
+
+// 2. normalizeSupabaseResponse
+const normSuccess = normalizeSupabaseResponse([{ id: 1 }]);
+assert('normalizeSupabaseResponse returns { success: true, data } on success', normSuccess.success === true && normSuccess.data[0].id === 1);
+const normErr = normalizeSupabaseResponse(null, { code: 'PGRST116', message: 'Not found' });
+assert('normalizeSupabaseResponse returns { success: false, errorCode, message } on error', normErr.success === false && normErr.errorCode === 'PGRST116');
+
+// 3. mapPgToSheetContract for attendance_sessions
+const pgSession = {
+  session_id: 'MEET_20261122_01',
+  title: 'Chuyên đề Supabase & Dual-DB',
+  pin_code: '123456',
+  status: 'Open',
+  attendees_json: ['2351120015'],
+  session_date: '2026-11-22 19:30',
+  description: 'Nội dung thực hành',
+  document_url: 'https://drive.google.com/...',
+  category_tag: 'DATABASE',
+  location: 'Lab 2'
+};
+const mappedSession = mapPgToSheetContract('attendance_sessions', pgSession);
+assert('mapPgToSheetContract maps session_id to SessionID', mappedSession.SessionID === 'MEET_20261122_01');
+assert('mapPgToSheetContract maps title to TenBuoiHop', mappedSession.TenBuoiHop === 'Chuyên đề Supabase & Dual-DB');
+assert('mapPgToSheetContract maps pin_code to MaPin', mappedSession.MaPin === '123456');
+assert('mapPgToSheetContract serializes attendees_json to DS_CoMat JSON string', mappedSession.DS_CoMat === '["2351120015"]');
+assert('mapPgToSheetContract maps category_tag to TagChuyenDe', mappedSession.TagChuyenDe === 'DATABASE');
+
+// 4. mapPgToSheetContract for tasks
+const pgTask = {
+  task_id: 'TASK_01',
+  title: 'Bài tập PostgreSQL',
+  description: 'Viết câu lệnh SQL',
+  assignee_type: 'ALL',
+  deadline: '2026-11-30',
+  folder_id: 'DRIVE_FLD_01',
+  status: 'Open',
+  session_id: 'MEET_20261122_01'
+};
+const mappedTask = mapPgToSheetContract('tasks', pgTask);
+assert('mapPgToSheetContract maps task_id to TaskID', mappedTask.TaskID === 'TASK_01');
+assert('mapPgToSheetContract maps title to TieuDe', mappedTask.TieuDe === 'Bài tập PostgreSQL');
+assert('mapPgToSheetContract maps description to MoTa', mappedTask.MoTa === 'Viết câu lệnh SQL');
+
+// 5. mapPgToSheetContract for quiz_profiles
+const pgProfile = {
+  mssv: '2351120015',
+  streak_days: 7,
+  last_active_date: '2026-11-22',
+  total_answered: 45,
+  total_correct: 40,
+  badges_json: ['STREAK_7D'],
+  wrong_ids_json: [12],
+  bookmarked_ids_json: [5],
+  coins: 150
+};
+const mappedProfile = mapPgToSheetContract('quiz_profiles', pgProfile);
+assert('mapPgToSheetContract maps streak_days to StreakDays', mappedProfile.StreakDays === 7);
+assert('mapPgToSheetContract maps total_answered to TotalQuestionsAnswered', mappedProfile.TotalQuestionsAnswered === 45);
+assert('mapPgToSheetContract maps badges_json to Badges', mappedProfile.Badges[0] === 'STREAK_7D');
+assert('mapPgToSheetContract maps coins to coins', mappedProfile.coins === 150);
+
+// 6. Graceful fallback when Supabase is not configured
+const fallbackRes = await tryQuerySupabase('getAttendanceSessions', {});
+assert('tryQuerySupabase returns null gracefully when Supabase is not configured', fallbackRes === null);
+
+// 7. Verify gas-backend/Service_SupabaseSync.js exists and exports syncToSupabase, pingSupabaseKeepAlive
+const syncJsSource = fs.readFileSync('./gas-backend/Service_SupabaseSync.js', 'utf8');
+assert('Service_SupabaseSync.js exports syncToSupabase function', syncJsSource.includes('function syncToSupabase('));
+assert('Service_SupabaseSync.js exports pingSupabaseKeepAlive function', syncJsSource.includes('function pingSupabaseKeepAlive('));
+assert('Service_SupabaseSync.js exports setupSupabaseKeepAliveTrigger function', syncJsSource.includes('function setupSupabaseKeepAliveTrigger('));
+assert('Config.js defines CONFIG.SUPABASE configuration', fs.readFileSync('./gas-backend/Config.js', 'utf8').includes('SUPABASE:'));
+
+// ==========================================
+// 33. TESTING 2D ROADMAP, WEEKLY QUESTS, PRIVILEGE SHOP & REALTIME ARENA
+// ==========================================
+console.log('\n--- 33. Testing 2D Roadmap, Weekly Quests, Privilege Shop & Realtime Arena ---');
+
+import { renderRoadmapMapHtml, renderWeeklyQuestHubHtml } from './frontend/modules/templates.js';
+import { memberSessionViewMode, setMemberSessionViewMode } from './frontend/modules/member/memberSessions.js';
+import { PRIVILEGE_SHOP_ITEMS } from './frontend/modules/gift2010.js';
+import { joinRealtimeQuizArena, leaveRealtimeQuizArena, renderRealtimeArenaUI } from './frontend/modules/member/memberQuiz.js';
+
+const mockSessionsForMap = [
+  { SessionID: 'S1', TenBuoiHop: 'Nhập môn Git & GitHub', NgayHop: '2026-10-01', TrangThai: 'Closed', DS_CoMat: '["2351120001"]', TagChuyenDe: 'Git' },
+  { SessionID: 'S2', TenBuoiHop: 'Xây dựng Web SPA', NgayHop: '2026-10-08', TrangThai: 'Open', DS_CoMat: '[]', TagChuyenDe: 'Web' },
+  { SessionID: 'S3', TenBuoiHop: 'Cơ sở Dữ liệu Supabase', NgayHop: '2026-10-15', TrangThai: 'Closed', DS_CoMat: '[]', TagChuyenDe: 'Database' }
+];
+
+const roadmapHtml = renderRoadmapMapHtml(mockSessionsForMap, '2351120001');
+assert('renderRoadmapMapHtml renders bht-roadmap-viewport', roadmapHtml.includes('bht-roadmap-viewport'));
+assert('renderRoadmapMapHtml renders bht-roadmap-canvas', roadmapHtml.includes('bht-roadmap-canvas'));
+assert('renderRoadmapMapHtml renders SVG winding path', roadmapHtml.includes('stroke-dasharray') && roadmapHtml.includes('d="M '));
+assert('renderRoadmapMapHtml renders session nodes with view-member-session-detail', roadmapHtml.includes('data-action="view-member-session-detail"'));
+assert('renderRoadmapMapHtml identifies completed node S1 with check icon', roadmapHtml.includes('fa-check'));
+assert('renderRoadmapMapHtml identifies active node S2 with pulse ring', roadmapHtml.includes('animate-ping'));
+
+const mockQuests = [
+  { id: 'Q_CHECKIN', title: 'Điểm danh chuyên đề', desc: 'Tham gia và điểm danh mã PIN ít nhất 1 buổi sinh hoạt', rewardCoins: 50, completed: true, claimed: false },
+  { id: 'Q_SUBMIT', title: 'Hoàn thành bài tập thực hành', desc: 'Nộp ít nhất 1 bài lab hoặc bài tập chuyên đề lên hệ thống', rewardCoins: 100, completed: false, claimed: false }
+];
+
+const weeklyQuestHtml = renderWeeklyQuestHubHtml({
+  coins: 150,
+  streakDays: 4,
+  quests: mockQuests,
+  canClaimAll: true,
+  claimableAmount: 50
+});
+
+assert('renderWeeklyQuestHubHtml displays coin balance', weeklyQuestHtml.includes('150') && weeklyQuestHtml.includes('Xu CLB'));
+assert('renderWeeklyQuestHubHtml displays weekly quests list', weeklyQuestHtml.includes('Điểm danh chuyên đề') && weeklyQuestHtml.includes('Hoàn thành bài tập thực hành'));
+assert('renderWeeklyQuestHubHtml renders claim-weekly-quests action button', weeklyQuestHtml.includes('data-action="claim-weekly-quests"'));
+assert('renderWeeklyQuestHubHtml renders open-privilege-shop action button', weeklyQuestHtml.includes('data-action="open-privilege-shop"'));
+
+// Test view mode toggler
+assert('memberSessionViewMode initial mode is feed or map', memberSessionViewMode === 'feed' || memberSessionViewMode === 'map');
+setMemberSessionViewMode('map');
+assert('setMemberSessionViewMode sets mode to map', memberSessionViewMode === 'map');
+setMemberSessionViewMode('feed');
+assert('setMemberSessionViewMode sets mode to feed', memberSessionViewMode === 'feed');
+
+// Test Privilege Shop Items
+assert('PRIVILEGE_SHOP_ITEMS is an array with at least 3 items', Array.isArray(PRIVILEGE_SHOP_ITEMS) && PRIVILEGE_SHOP_ITEMS.length >= 3);
+const deadlineItem = PRIVILEGE_SHOP_ITEMS.find(i => i.giftId === 'DEADLINE_24H');
+assert('PRIVILEGE_SHOP_ITEMS has DEADLINE_24H item with 200 coins', Boolean(deadlineItem) && deadlineItem.cost === 200);
+const bonusItem = PRIVILEGE_SHOP_ITEMS.find(i => i.giftId === 'BONUS_10PT');
+assert('PRIVILEGE_SHOP_ITEMS has BONUS_10PT item with 300 coins', Boolean(bonusItem) && bonusItem.cost === 300);
+
+// Test claimWeeklyQuests in mockData
+const claimRes = await mockCallApi('claimWeeklyQuests', {
+  mssv: '2351120099',
+  addedCoins: 120,
+  claimedQuests: ['Q_CHECKIN', 'Q_QUIZ']
+});
+assert('mockCallApi claimWeeklyQuests succeeds', claimRes.success === true);
+assert('mockCallApi claimWeeklyQuests returns addedCoins 120', claimRes.data && claimRes.data.addedCoins === 120);
+assert('mockCallApi claimWeeklyQuests returns claimedQuests array', Array.isArray(claimRes.data && claimRes.data.claimedQuests));
+
+// Test Realtime Arena functions
+assert('joinRealtimeQuizArena is a function', typeof joinRealtimeQuizArena === 'function');
+assert('leaveRealtimeQuizArena is a function', typeof leaveRealtimeQuizArena === 'function');
+assert('renderRealtimeArenaUI is a function', typeof renderRealtimeArenaUI === 'function');
+
+// Test App.js registrations for Phase 2
+const appSourceCode = fs.readFileSync('./frontend/app.js', 'utf8');
+assert('app.js registers set-session-view-mode action', appSourceCode.includes("'set-session-view-mode'"));
+assert('app.js registers claim-weekly-quests action', appSourceCode.includes("'claim-weekly-quests'"));
+assert('app.js registers open-privilege-shop action', appSourceCode.includes("'open-privilege-shop'"));
+assert('app.js registers redeem-coins-privilege action', appSourceCode.includes("'redeem-coins-privilege'"));
+assert('app.js registers join-realtime-arena action', appSourceCode.includes("'join-realtime-arena'"));
+
+// Test GAS Config & Router for claimWeeklyQuests
+assert('Config.js registers claimWeeklyQuests in MEMBER_ACTIONS', fs.readFileSync('./gas-backend/Config.js', 'utf8').includes("'claimWeeklyQuests'"));
+assert('Router.js routes claimWeeklyQuests', fs.readFileSync('./gas-backend/Router.js', 'utf8').includes("case 'claimWeeklyQuests':"));
+assert('Service_Quiz.js defines claimWeeklyQuests function', fs.readFileSync('./gas-backend/Service_Quiz.js', 'utf8').includes("function claimWeeklyQuests("));
 
 if (failed > 0) {
   console.error('\nFAILED TESTS:', failed);

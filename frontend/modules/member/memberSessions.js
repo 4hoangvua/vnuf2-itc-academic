@@ -18,8 +18,11 @@ import {
   uiTopicTagBadge, 
   formatSessionDateVN, 
   renderTopicFilterBarHtml, 
-  matchesTopicCategory 
+  matchesTopicCategory,
+  renderRoadmapMapHtml,
+  renderWeeklyQuestHubHtml
 } from '../templates.js';
+import { initDragScroll } from '../../utils/dom.js';
 import { loadMemberQuiz } from './memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from '../pagination.js';
 import { getCurrentMemberUser, switchMemberTab, loadMemberData, refreshMemberData } from '../member.js';
@@ -91,6 +94,258 @@ export function applySessionsFilter() {
   renderMemberSessions(filtered);
 }
 
+// Chế độ xem Chuyên đề: 'feed' (Danh sách thẻ) hoặc 'map' (Bản đồ Lộ trình 2D)
+export let memberSessionViewMode = (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function' && localStorage.getItem('bht_sessions_view_mode')) || 'feed';
+
+/**
+ * Chuyển đổi giữa chế độ xem Danh sách thẻ và Bản đồ 2D
+ * @param {'feed'|'map'} mode
+ */
+export function setMemberSessionViewMode(mode) {
+  memberSessionViewMode = mode === 'map' ? 'map' : 'feed';
+  try {
+    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+      localStorage.setItem('bht_sessions_view_mode', memberSessionViewMode);
+    }
+  } catch (e) {}
+
+  if (typeof document === 'undefined') return;
+
+  const feedContainer = document.getElementById('member-session-feed');
+  const pagEl = document.getElementById('member-sessions-pagination');
+  const mapContainer = document.getElementById('member-session-map-view');
+  const btnFeed = document.getElementById('btn-session-mode-feed');
+  const btnMap = document.getElementById('btn-session-mode-map');
+
+  if (memberSessionViewMode === 'map') {
+    if (feedContainer) feedContainer.classList.add('hidden');
+    if (pagEl) pagEl.classList.add('hidden');
+    if (mapContainer) mapContainer.classList.remove('hidden');
+    if (btnFeed) {
+      btnFeed.classList.remove('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
+      btnFeed.classList.add('font-medium', 'text-ink-muted');
+    }
+    if (btnMap) {
+      btnMap.classList.remove('font-medium', 'text-ink-muted');
+      btnMap.classList.add('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
+    }
+    renderMemberSessionMap();
+  } else {
+    if (feedContainer) feedContainer.classList.remove('hidden');
+    if (pagEl) pagEl.classList.remove('hidden');
+    if (mapContainer) mapContainer.classList.add('hidden');
+    if (btnMap) {
+      btnMap.classList.remove('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
+      btnMap.classList.add('font-medium', 'text-ink-muted');
+    }
+    if (btnFeed) {
+      btnFeed.classList.remove('font-medium', 'text-ink-muted');
+      btnFeed.classList.add('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
+    }
+  }
+}
+
+/**
+ * Render Bản đồ Chuyên đề Học thuật 2D kết hợp Drag Scroll
+ */
+export function renderMemberSessionMap() {
+  const mapContainer = document.getElementById('member-session-map-view');
+  if (!mapContainer) return;
+
+  const sessions = lastMemberFilteredSessions || appState.attendance || [];
+  const user = getCurrentMemberUser();
+  const tasks = appState.tasks || [];
+  const submissions = appState.submissions || [];
+
+  mapContainer.innerHTML = renderRoadmapMapHtml({ sessions, user, tasks, submissions });
+
+  const dragScrollEl = document.getElementById('roadmap-drag-container');
+  if (dragScrollEl) {
+    initDragScroll(dragScrollEl);
+  }
+}
+
+/**
+ * Render Widget Nhiệm Vụ Tuần & Xu CLB
+ */
+export function renderMemberWeeklyQuests() {
+  const hubEl = document.getElementById('member-weekly-quest-hub');
+  if (!hubEl) return;
+
+  const user = getCurrentMemberUser();
+  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  const sessions = appState.attendance || [];
+  const submissions = appState.submissions || [];
+
+  const questStoreKey = `bht_quests_${mssv}`;
+  let claimedQuests = [];
+  try {
+    claimedQuests = JSON.parse(localStorage.getItem(questStoreKey) || '[]');
+  } catch (e) {
+    claimedQuests = [];
+  }
+
+  // 1. Điểm danh
+  const hasAttended = sessions.some(s => {
+    try {
+      const ds = typeof s.DS_CoMat === 'string' ? JSON.parse(s.DS_CoMat || '[]') : (s.attendees_json || []);
+      return ds.includes(mssv);
+    } catch (e) { return false; }
+  });
+
+  // 2. Nộp bài
+  const memberSubs = submissions.filter(sub => String(sub.MSSV || sub.mssv || '').trim().toUpperCase() === mssv);
+  const hasSubmitted = memberSubs.length > 0;
+
+  // 3. Quiz >= 80 điểm
+  let hasGoodQuiz = false;
+  try {
+    const qRes = JSON.parse(localStorage.getItem('bht_quiz_user_result') || '{}');
+    if (qRes && qRes.DiemSo >= 80) hasGoodQuiz = true;
+  } catch (e) {}
+
+  // 4. Streak
+  const streakDays = (typeof memberQuizProfile !== 'undefined' && memberQuizProfile && memberQuizProfile.StreakDays) ? memberQuizProfile.StreakDays : 1;
+
+  const quests = [
+    {
+      id: 'Q_CHECKIN',
+      title: 'Điểm danh chuyên đề',
+      desc: 'Tham gia và điểm danh mã PIN ít nhất 1 buổi sinh hoạt',
+      rewardCoins: 50,
+      completed: hasAttended,
+      claimed: claimedQuests.includes('Q_CHECKIN'),
+      progress: hasAttended ? 1 : 0,
+      target: 1
+    },
+    {
+      id: 'Q_SUBMIT',
+      title: 'Hoàn thành bài tập thực hành',
+      desc: 'Nộp ít nhất 1 bài lab hoặc bài tập chuyên đề lên hệ thống',
+      rewardCoins: 100,
+      completed: hasSubmitted,
+      claimed: claimedQuests.includes('Q_SUBMIT'),
+      progress: memberSubs.length,
+      target: 1
+    },
+    {
+      id: 'Q_QUIZ',
+      title: 'Thử thách Trắc nghiệm Xuất sắc',
+      desc: 'Đạt điểm số từ 80/100 điểm trở lên trong bài thi trắc nghiệm',
+      rewardCoins: 50,
+      completed: hasGoodQuiz,
+      claimed: claimedQuests.includes('Q_QUIZ'),
+      progress: hasGoodQuiz ? 1 : 0,
+      target: 1
+    },
+    {
+      id: 'Q_STREAK',
+      title: 'Kỷ luật Học thuật',
+      desc: 'Duy trì chuỗi ngày streak ôn tập liên tục từ 3 ngày trở lên',
+      rewardCoins: 30,
+      completed: streakDays >= 3,
+      claimed: claimedQuests.includes('Q_STREAK'),
+      progress: Math.min(streakDays, 3),
+      target: 3
+    }
+  ];
+
+  const claimableQuests = quests.filter(q => q.completed && !q.claimed);
+  const claimableAmount = claimableQuests.reduce((sum, q) => sum + q.rewardCoins, 0);
+  const canClaimAll = claimableQuests.length > 0;
+
+  let coins = 0;
+  try {
+    coins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
+  } catch (e) {}
+
+  hubEl.innerHTML = renderWeeklyQuestHubHtml({
+    coins,
+    streakDays,
+    quests,
+    canClaimAll,
+    claimableAmount
+  });
+}
+
+/**
+ * Gom nhận thưởng toàn bộ nhiệm vụ tuần (Batch Claim Optimization)
+ * @param {HTMLElement} [btnEl] Nút bấm nhận thưởng
+ */
+export async function handleClaimWeeklyQuests(btnEl) {
+  const user = getCurrentMemberUser();
+  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  if (!mssv) return;
+
+  const questStoreKey = `bht_quests_${mssv}`;
+  let claimedQuests = [];
+  try {
+    claimedQuests = JSON.parse(localStorage.getItem(questStoreKey) || '[]');
+  } catch (e) {
+    claimedQuests = [];
+  }
+
+  const sessions = appState.attendance || [];
+  const submissions = appState.submissions || [];
+  const hasAttended = sessions.some(s => {
+    try {
+      const ds = typeof s.DS_CoMat === 'string' ? JSON.parse(s.DS_CoMat || '[]') : (s.attendees_json || []);
+      return ds.includes(mssv);
+    } catch (e) { return false; }
+  });
+  const hasSubmitted = submissions.some(sub => String(sub.MSSV || sub.mssv || '').trim().toUpperCase() === mssv);
+  const streakDays = (typeof memberQuizProfile !== 'undefined' && memberQuizProfile && memberQuizProfile.StreakDays) ? memberQuizProfile.StreakDays : 1;
+
+  let addedCoins = 0;
+  if (hasAttended && !claimedQuests.includes('Q_CHECKIN')) {
+    claimedQuests.push('Q_CHECKIN');
+    addedCoins += 50;
+  }
+  if (hasSubmitted && !claimedQuests.includes('Q_SUBMIT')) {
+    claimedQuests.push('Q_SUBMIT');
+    addedCoins += 100;
+  }
+  if (!claimedQuests.includes('Q_QUIZ')) {
+    let hasGoodQuiz = false;
+    try {
+      const qRes = JSON.parse(localStorage.getItem('bht_quiz_user_result') || '{}');
+      if (qRes.DiemSo >= 80) hasGoodQuiz = true;
+    } catch (e) {}
+    if (hasGoodQuiz) {
+      claimedQuests.push('Q_QUIZ');
+      addedCoins += 50;
+    }
+  }
+  if (streakDays >= 3 && !claimedQuests.includes('Q_STREAK')) {
+    claimedQuests.push('Q_STREAK');
+    addedCoins += 30;
+  }
+
+  if (addedCoins === 0) {
+    showToast('Bạn chưa có nhiệm vụ nào đủ điều kiện nhận thưởng!', 'info');
+    return;
+  }
+
+  try {
+    if (btnEl) setButtonLoading(btnEl, true);
+    
+    // Gửi yêu cầu ghi gom duy nhất lên backend
+    await callApi('claimWeeklyQuests', { mssv, claimedQuests, addedCoins });
+
+    localStorage.setItem(questStoreKey, JSON.stringify(claimedQuests));
+    const currentCoins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
+    const newTotal = currentCoins + addedCoins;
+    localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+
+    showToast(`Chúc mừng! Bạn đã nhận thành công +${addedCoins} Xu CLB!`, 'success');
+    renderMemberWeeklyQuests();
+  } catch (err) {
+    showToast('Lỗi khi nhận thưởng: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
+  }
+}
+
 /**
  * Render dòng thời gian các buổi sinh hoạt chuyên đề (Giao diện thẻ gọn gàng - Compact Clean Cards)
  */
@@ -98,6 +353,13 @@ export function renderMemberSessions(filteredSessions) {
   const container = document.getElementById('member-session-feed') || document.getElementById('member-sessions-grid');
   const pagEl = document.getElementById('member-sessions-pagination');
   if (!container) return;
+
+  // Luôn cập nhật Widget Nhiệm Vụ Tuần & Xu CLB
+  renderMemberWeeklyQuests();
+
+  if (memberSessionViewMode === 'map') {
+    renderMemberSessionMap();
+  }
 
   const allSessions = appState.attendance || [];
 

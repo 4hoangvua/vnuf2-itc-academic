@@ -9,7 +9,8 @@
  * 4. Chấm điểm & ghi danh Leaderboard thời gian thực
  */
 
-import { callApi } from '../../services/api.js';
+import { callApi, getSupabaseClient } from '../../services/api.js';
+import { escapeHTML } from '../../utils/dom.js';
 import { 
   showToast, 
   showGlobalLoading, 
@@ -880,5 +881,590 @@ export async function handleApplyQuizBonusVoucher(sessionId, giftCode) {
     console.error('Lỗi khi áp dụng voucher quiz:', err);
     showToast('Lỗi áp dụng voucher: ' + (err.message || err.toString()), 'error');
   }
+}
+
+// ====================================================================
+// PHÂN HỆ ĐẤU TRƯỜNG TRẮC NGHIỆM REALTIME (REALTIME QUIZ ARENA)
+// Sử dụng Supabase Realtime Broadcast / Presence cho 30-50 thành viên
+// ====================================================================
+
+export let realtimeArenaChannel = null;
+export let realtimeArenaState = {
+  sessionId: null,
+  quizId: null,
+  isConnected: false,
+  currentQuestion: null,
+  currentQuestionIndex: 0,
+  timeRemainingSec: 0,
+  timerInterval: null,
+  selectedAnswerIndex: null,
+  answeredCount: 0,
+  revealedResult: null,
+  leaderboard: [],
+  totalScore: 0,
+  streak: 0,
+  lastPoints: 0,
+  lastCorrect: null,
+  isFinished: false
+};
+
+const KAHOOT_STYLES = [
+  { bg: 'bg-rose-600', active: 'active:bg-rose-700', shape: '▲', label: 'A' },
+  { bg: 'bg-blue-600', active: 'active:bg-blue-700', shape: '◆', label: 'B' },
+  { bg: 'bg-amber-500', active: 'active:bg-amber-600', shape: '●', label: 'C' },
+  { bg: 'bg-emerald-600', active: 'active:bg-emerald-700', shape: '◼', label: 'D' }
+];
+
+/**
+ * Tham gia phòng đấu trường trắc nghiệm trực tiếp của buổi sinh hoạt
+ * @param {string} sessionId Mã buổi sinh hoạt
+ * @param {string} quizId Mã đề trắc nghiệm
+ */
+export async function joinRealtimeQuizArena(sessionId, quizId) {
+  if (!sessionId) return;
+  const user = getCurrentMemberUser();
+  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : 'GUEST';
+  const name = (user && (user.hoTen || user.HoTen)) ? String(user.hoTen || user.HoTen).trim() : mssv;
+
+  showGlobalLoading('Đang kết nối vào Đấu Trường Trắc Nghiệm Trực Tiếp...');
+
+  try {
+    const supabase = await getSupabaseClient();
+    if (!supabase) {
+      hideGlobalLoading();
+      showToast('Đấu trường trực tiếp yêu cầu kết nối Supabase Client!', 'info');
+      return;
+    }
+
+    // Rời phòng cũ nếu có
+    leaveRealtimeQuizArena();
+
+    realtimeArenaState.sessionId = sessionId;
+    realtimeArenaState.quizId = quizId;
+    realtimeArenaState.isConnected = false;
+
+    const channelName = `quiz_arena_${sessionId}`;
+    const channel = supabase.channel(channelName, {
+      config: { broadcast: { self: true }, presence: { key: mssv } }
+    });
+
+    channel
+      .on('broadcast', { event: 'ARENA_START_QUESTION' }, ({ payload }) => {
+        handleArenaReceiveQuestion(payload);
+      })
+      .on('broadcast', { event: 'ARENA_ANSWER_REVEAL' }, ({ payload }) => {
+        handleArenaReceiveReveal(payload);
+      })
+      .on('broadcast', { event: 'STUDENT_ANSWER' }, ({ payload }) => {
+        if (payload) {
+          if (!realtimeArenaState.answeredParticipants) realtimeArenaState.answeredParticipants = [];
+          if (!realtimeArenaState.answeredParticipants.some(p => p.mssv === payload.mssv)) {
+            realtimeArenaState.answeredParticipants.push(payload);
+          }
+          const badge = document.getElementById('arena-answered-count-badge');
+          if (badge) badge.textContent = `${realtimeArenaState.answeredParticipants.length} bạn đã chọn`;
+        }
+      })
+      .on('broadcast', { event: 'ARENA_LEADERBOARD_UPDATE' }, ({ payload }) => {
+        if (payload && payload.leaderboard) {
+          realtimeArenaState.leaderboard = payload.leaderboard;
+          realtimeArenaState.isShowingLeaderboard = true;
+          renderRealtimeArenaUI();
+        }
+      })
+      .on('broadcast', { event: 'ARENA_FINISH' }, ({ payload }) => {
+        realtimeArenaState.isFinished = true;
+        realtimeArenaState.isShowingLeaderboard = false;
+        if (payload && payload.leaderboard) {
+          realtimeArenaState.leaderboard = payload.leaderboard;
+        }
+        showToast('Trận đấu trắc nghiệm trực tiếp đã kết thúc!', 'success');
+        renderRealtimeArenaUI();
+      })
+      .subscribe((status) => {
+        hideGlobalLoading();
+        if (status === 'SUBSCRIBED') {
+          realtimeArenaState.isConnected = true;
+          realtimeArenaChannel = channel;
+          showToast(`Đã tham gia phòng Đấu trường ${sessionId}!`, 'success');
+          channel.track({ mssv, name, joinedAt: new Date().toISOString() });
+          renderRealtimeArenaUI();
+        }
+      });
+
+  } catch (err) {
+    hideGlobalLoading();
+    console.error('[Realtime Arena Join Error]:', err);
+    showToast('Lỗi kết nối phòng đấu trường: ' + (err.message || err.toString()), 'error');
+  }
+}
+
+/**
+ * Rời phòng đấu trường trắc nghiệm trực tiếp
+ */
+export function leaveRealtimeQuizArena() {
+  if (realtimeArenaState.timerInterval) {
+    clearInterval(realtimeArenaState.timerInterval);
+    realtimeArenaState.timerInterval = null;
+  }
+  if (realtimeArenaChannel) {
+    try {
+      realtimeArenaChannel.unsubscribe();
+    } catch (e) {}
+    realtimeArenaChannel = null;
+  }
+  realtimeArenaState.isConnected = false;
+  realtimeArenaState.currentQuestion = null;
+  realtimeArenaState.selectedAnswerIndex = null;
+  realtimeArenaState.revealedResult = null;
+  realtimeArenaState.isFinished = false;
+  realtimeArenaState.isShowingLeaderboard = false;
+  realtimeArenaState.isShowingLeaderboard = false;
+
+  renderRealtimeArenaUI();
+  showToast('Đã rời khỏi phòng Đấu trường.', 'info');
+}
+
+/**
+ * Xử lý khi nhận được câu hỏi mới từ Host
+ */
+/**
+ * Xử lý khi nhận được câu hỏi từ Host
+ */
+function handleArenaReceiveQuestion(payload) {
+  if (!payload || !payload.question) return;
+
+  if (realtimeArenaState.timerInterval) {
+    clearInterval(realtimeArenaState.timerInterval);
+    realtimeArenaState.timerInterval = null;
+  }
+
+  realtimeArenaState.currentQuestion = payload.question;
+  realtimeArenaState.currentQuestionIndex = payload.questionIndex || 0;
+  realtimeArenaState.timeRemainingSec = payload.durationSec || 20;
+  realtimeArenaState.selectedAnswerIndex = null;
+  realtimeArenaState.revealedResult = null;
+  realtimeArenaState.isFinished = false;
+  realtimeArenaState.isShowingLeaderboard = false;
+
+  realtimeArenaState.timerInterval = setInterval(() => {
+    realtimeArenaState.timeRemainingSec--;
+    if (realtimeArenaState.timeRemainingSec <= 0) {
+      clearInterval(realtimeArenaState.timerInterval);
+      realtimeArenaState.timerInterval = null;
+    }
+    const timerEl = document.getElementById('arena-countdown-timer');
+    if (timerEl) timerEl.textContent = `${Math.max(0, realtimeArenaState.timeRemainingSec)}s`;
+  }, 1000);
+
+  renderRealtimeArenaUI();
+}
+
+/**
+ * Xử lý khi nhận được đáp án đúng từ Host
+ */
+function handleArenaReceiveReveal(payload) {
+  if (realtimeArenaState.timerInterval) {
+    clearInterval(realtimeArenaState.timerInterval);
+    realtimeArenaState.timerInterval = null;
+  }
+
+  realtimeArenaState.revealedResult = payload;
+
+  const user = getCurrentMemberUser();
+  const myMssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+
+  if (payload && payload.studentResults && myMssv && payload.studentResults[myMssv]) {
+    const myRes = payload.studentResults[myMssv];
+    realtimeArenaState.lastPoints = myRes.points || 0;
+    realtimeArenaState.totalScore = myRes.totalScore || 0;
+    realtimeArenaState.streak = myRes.streak || 0;
+    realtimeArenaState.lastCorrect = myRes.isCorrect;
+  }
+
+  renderRealtimeArenaUI();
+}
+
+/**
+ * Sinh viên bấm chọn đáp án trong Đấu trường trực tiếp
+ */
+export function submitRealtimeArenaAnswer(answerIndex) {
+  if (!realtimeArenaChannel || !realtimeArenaState.currentQuestion) return;
+  if (realtimeArenaState.selectedAnswerIndex !== null) return;
+  if (realtimeArenaState.revealedResult) return; // Đã hết giờ / công bố
+
+  const user = getCurrentMemberUser();
+  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : 'GUEST';
+  const name = (user && (user.hoTen || user.HoTen)) ? String(user.hoTen || user.HoTen).trim() : mssv;
+
+  realtimeArenaState.selectedAnswerIndex = answerIndex;
+
+  realtimeArenaChannel.send({
+    type: 'broadcast',
+    event: 'STUDENT_ANSWER',
+    payload: {
+      mssv,
+      name,
+      questionId: realtimeArenaState.currentQuestion.id,
+      choiceIndex: answerIndex,
+      timeSpentMs: (20 - Math.max(0, realtimeArenaState.timeRemainingSec)) * 1000
+    }
+  });
+
+  renderRealtimeArenaUI();
+}
+
+/**
+ * Render giao diện Đấu Trường Trực Tiếp dành cho Thí sinh (Member Device)
+ */
+export function renderRealtimeArenaUI() {
+  const container = document.getElementById('realtime-arena-container');
+  if (!container) return;
+
+  const user = getCurrentMemberUser();
+  const myMssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  const currentSessionId = realtimeArenaState.sessionId || getCurrentMemberDetailSessionId() || '';
+
+  // 1. KHI CHƯA THAM GIA HOẶC ĐÃ THOÁT KHỎI PHÒNG
+  if (!realtimeArenaState.isConnected) {
+    container.innerHTML = `
+      <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-tower-broadcast"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-sm text-ink flex items-center gap-2">
+              <span>Đấu Trường Trắc Nghiệm Realtime</span>
+              <span class="bht-badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] py-0 px-1.5 font-bold animate-pulse">Trực tiếp</span>
+            </h4>
+            <p class="text-xs text-ink-muted">Thi đấu đồng thời với các thành viên khác trong phòng học qua Supabase Realtime</p>
+          </div>
+        </div>
+        <button 
+          type="button" 
+          data-action="join-realtime-arena" 
+          data-session-id="${escapeHTML(currentSessionId)}"
+          class="bht-btn bht-btn-secondary bht-btn-sm shrink-0 w-full sm:w-auto justify-center font-bold"
+        >
+          <i class="fa-solid fa-right-to-bracket text-xs mr-1.5 text-accent"></i>
+          <span>Vào Đấu Trường</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  // 2. KHI ĐANG HIỂN THỊ BẢNG XẾP HẠNG TỪ HOST
+  if (realtimeArenaState.isShowingLeaderboard) {
+    const list = realtimeArenaState.leaderboard || [];
+    const myRankIdx = list.findIndex(p => String(p.mssv || '').toUpperCase() === myMssv);
+    const myRank = myRankIdx !== -1 ? myRankIdx + 1 : '--';
+    const top5 = list.slice(0, 5);
+
+    container.innerHTML = `
+      <div class="bht-card p-5 sm:p-6 rounded-2xl border border-hairline bg-surface shadow-md space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between pb-3 border-b border-hairline">
+          <div class="flex items-center gap-2 font-mono text-xs font-bold text-accent">
+            <i class="fa-solid fa-trophy text-amber-500"></i> BẢNG XẾP HẠNG HIỆN TẠI
+          </div>
+          <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-ghost bht-btn-xs text-ink-muted">
+            Thoát
+          </button>
+        </div>
+
+        <!-- THỨ HẠNG CỦA CHÍNH BẠN -->
+        <div class="p-3.5 rounded-xl bg-accent-soft border border-accent/25 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-accent text-canvas font-mono font-bold text-xs flex items-center justify-center">#${myRank}</span>
+            <div>
+              <p class="font-bold text-xs sm:text-sm text-ink">Thứ hạng của bạn</p>
+              <p class="text-[11px] text-ink-muted">Điểm tích lũy: <strong class="font-mono text-accent">${realtimeArenaState.totalScore.toLocaleString()}đ</strong></p>
+            </div>
+          </div>
+          <span class="text-xs text-ink-muted italic">Chờ Host qua câu tiếp theo...</span>
+        </div>
+
+        <!-- TOP 5 THÍ SINH DẪN ĐẦU -->
+        <div class="space-y-2 pt-1">
+          <p class="text-xs font-bold text-ink-muted uppercase tracking-wider font-mono">Top 5 Dẫn Đầu</p>
+          ${top5.map((p, idx) => `
+            <div class="p-2.5 rounded-xl bg-subtle/50 border border-hairline flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-md bg-canvas font-mono font-bold text-[11px] flex items-center justify-center">${idx + 1}</span>
+                <span class="font-semibold text-ink">${escapeHTML(p.name)}</span>
+                ${String(p.mssv).toUpperCase() === myMssv ? '<span class="bht-badge bht-badge-ok text-[9px] py-0 px-1 font-bold">Bạn</span>' : ''}
+              </div>
+              <span class="font-mono font-bold text-accent">${p.score.toLocaleString()}đ</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Nếu trận đấu đã kết thúc
+  if (realtimeArenaState.isFinished) {
+    container.innerHTML = `
+      <div class="bht-card p-8 text-center border border-hairline bg-surface space-y-4 animate-fade-in">
+        <div class="w-16 h-16 rounded-2xl bg-amber-400/20 text-amber-500 flex items-center justify-center text-3xl mx-auto shadow-sm">
+          🏆
+        </div>
+        <h3 class="bht-heading-serif text-xl sm:text-2xl font-extrabold text-ink">Trận Đấu Đã Kết Thúc!</h3>
+        <p class="text-sm text-ink-muted">Tổng điểm của bạn: <strong class="font-mono text-accent text-lg">${realtimeArenaState.totalScore.toLocaleString()} đ</strong></p>
+        <div class="pt-2">
+          <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-secondary bht-btn-sm font-semibold">
+            <i class="fa-solid fa-arrow-left mr-1.5"></i> Trở về bài học
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const q = realtimeArenaState.currentQuestion;
+  if (!q) {
+    container.innerHTML = `
+      <div class="bht-card p-6 sm:p-8 text-center border border-hairline bg-surface space-y-4 animate-fade-in">
+        <div class="w-14 h-14 rounded-2xl bg-accent-soft text-accent flex items-center justify-center text-2xl mx-auto shadow-sm animate-pulse">
+          <i class="fa-solid fa-satellite-dish"></i>
+        </div>
+        <div class="space-y-1">
+          <h4 class="font-bold text-base sm:text-lg text-ink">Bạn Đang Ở Trong Phòng Đấu Trực Tiếp</h4>
+          <p class="text-xs sm:text-sm text-ink-muted">Tên của bạn đã xuất hiện trên máy chiếu hội trường. Hãy quan sát màn hình lớn để chờ Host phát câu hỏi!</p>
+        </div>
+
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-semibold text-xs border border-emerald-500/20">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+          <span>Đang kết nối Realtime Presence</span>
+        </div>
+
+        <div class="pt-2 border-t border-hairline/60 flex items-center justify-center gap-2">
+          <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-ghost bht-btn-sm text-ink-muted">
+            <i class="fa-solid fa-arrow-left mr-1 text-xs"></i> Rời Phòng
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const isRevealed = Boolean(realtimeArenaState.revealedResult);
+  const correctIdx = isRevealed ? (realtimeArenaState.revealedResult.correctIndex) : null;
+  const isSelected = realtimeArenaState.selectedAnswerIndex !== null;
+
+  // 4 KHỐI ĐÁP ÁN KAHOOT LỚN DÀNH CHO THIẾT BỊ SINH VIÊN
+  const choicesHtml = (q.luaChon || []).map((choice, idx) => {
+    const style = KAHOOT_STYLES[idx % KAHOOT_STYLES.length];
+    const isThisSelected = realtimeArenaState.selectedAnswerIndex === idx;
+    const isThisCorrect = idx === correctIdx;
+
+    let btnClass = `${style.bg} text-white shadow-md border-2 border-transparent`;
+    if (isRevealed) {
+      if (isThisCorrect) {
+        btnClass = 'bg-emerald-600 text-white border-4 border-white shadow-xl scale-102 ring-4 ring-emerald-500/40';
+      } else if (isThisSelected) {
+        btnClass = 'bg-rose-600 text-white opacity-60 border-2 border-white/50';
+      } else {
+        btnClass = 'bg-subtle text-ink-muted opacity-40 border border-hairline';
+      }
+    } else if (isSelected) {
+      if (isThisSelected) {
+        btnClass = `${style.bg} text-white ring-4 ring-accent shadow-2xl scale-102 font-bold`;
+      } else {
+        btnClass = `${style.bg} text-white opacity-40 grayscale-[30%]`;
+      }
+    }
+
+    return `
+      <button 
+        type="button"
+        data-action="select-arena-choice"
+        data-choice-index="${idx}"
+        class="w-full p-4 sm:p-5 rounded-2xl transition-all duration-200 text-left flex items-start gap-3 min-h-[76px] sm:min-h-[90px] ${btnClass} ${style.active}"
+        ${isRevealed || isSelected ? 'disabled' : ''}
+      >
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-black/25 text-white font-mono font-bold text-xs shrink-0 mt-0.5">
+          ${style.shape} ${style.label}
+        </span>
+        <span class="font-semibold text-xs sm:text-sm leading-snug line-clamp-3">${escapeHTML(choice)}</span>
+      </button>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="bht-card p-4 sm:p-6 rounded-2xl border border-hairline bg-surface shadow-md space-y-4 animate-fade-in">
+      <!-- HEADER THÍ SINH -->
+      <div class="flex items-center justify-between pb-3 border-b border-hairline">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-accent-soft text-accent font-mono font-bold text-xs">
+            CÂU ${realtimeArenaState.currentQuestionIndex + 1}
+          </span>
+          <span class="font-mono text-xs font-bold text-ink">
+            Điểm: <span class="text-accent">${realtimeArenaState.totalScore.toLocaleString()}đ</span>
+            ${realtimeArenaState.streak > 1 ? `<span class="text-amber-500 ml-1">🔥 ${realtimeArenaState.streak}</span>` : ''}
+          </span>
+        </div>
+
+        <div class="px-3 py-1 rounded-full bg-accent-soft text-accent font-mono font-bold text-xs flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-stopwatch text-xs"></i>
+          <span id="arena-countdown-timer">${isRevealed ? '0s' : `${realtimeArenaState.timeRemainingSec}s`}</span>
+        </div>
+      </div>
+
+      <!-- NỘI DUNG CÂU HỎI -->
+      <div class="text-sm sm:text-base font-bold text-ink leading-relaxed">
+        ${escapeHTML(q.cauHoi)}
+      </div>
+
+      <!-- 4 KHỐI ĐÁP ÁN KAHOOT -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        ${choicesHtml}
+      </div>
+
+      <!-- PHẢN HỒI KẾT QUẢ KHI HOST CÔNG BỐ -->
+      ${isRevealed ? `
+        <div class="p-4 rounded-xl border ${realtimeArenaState.lastCorrect ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'} space-y-1.5 animate-fade-in">
+          <div class="flex items-center justify-between font-bold text-sm">
+            <span>${realtimeArenaState.lastCorrect ? `🎉 CHÍNH XÁC! +${realtimeArenaState.lastPoints} điểm` : '❌ RẤT TIẾC, CHƯA CHÍNH XÁC!'}</span>
+            <span class="font-mono text-xs">${realtimeArenaState.lastCorrect ? `🔥 Chuỗi đúng: ${realtimeArenaState.streak}` : ''}</span>
+          </div>
+          ${realtimeArenaState.revealedResult && realtimeArenaState.revealedResult.explanation ? `
+            <p class="text-xs opacity-90 leading-relaxed">${escapeHTML(realtimeArenaState.revealedResult.explanation)}</p>
+          ` : ''}
+        </div>
+      ` : (isSelected ? `
+        <div class="p-3 rounded-xl bg-subtle/80 border border-hairline text-center text-xs text-ink-muted flex items-center justify-center gap-2">
+          <i class="fa-solid fa-circle-check text-accent"></i>
+          <span>Đã ghi nhận câu trả lời! Hãy nhìn lên màn hình lớn chờ Host công bố...</span>
+        </div>
+      ` : '')}
+
+      <!-- FOOTER -->
+      <div class="flex items-center justify-between pt-2 border-t border-hairline text-xs text-ink-faint">
+        <span>Đấu trường Realtime CLB Tin Học</span>
+        <button type="button" data-action="leave-realtime-arena" class="text-ink-muted hover:text-ink">
+          Rời phòng
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Host phát câu hỏi tiếp theo lên kênh Realtime Broadcast
+ */
+export function hostBroadcastNextQuestion() {
+  if (!realtimeArenaChannel) {
+    showToast('Chưa kết nối vào kênh Đấu trường Realtime!', 'warn');
+    return;
+  }
+
+  let questions = [];
+  try {
+    if (currentMemberQuiz && currentMemberQuiz.DanhSachCauHoi) {
+      questions = typeof currentMemberQuiz.DanhSachCauHoi === 'string'
+        ? JSON.parse(currentMemberQuiz.DanhSachCauHoi)
+        : currentMemberQuiz.DanhSachCauHoi;
+    }
+  } catch (e) { questions = []; }
+
+  if (!questions || questions.length === 0) {
+    questions = [
+      {
+        id: 1,
+        cauHoi: 'Git commit có tác dụng chính là gì trong hệ thống Git?',
+        luaChon: [
+          'Gửi mã nguồn lên server từ xa (remote)',
+          'Lưu lại một snapshot trạng thái của dự án vào local repository',
+          'Xóa bỏ toàn bộ lịch sử chỉnh sửa mã nguồn',
+          'Tải toàn bộ mã nguồn của người khác về máy'
+        ],
+        dapAnDung: 1,
+        giaiThich: 'Commit trong Git giúp tạo một ảnh chụp (snapshot) các thay đổi tại thời điểm hiện tại và lưu vào lịch sử Git cục bộ.'
+      },
+      {
+        id: 2,
+        cauHoi: 'Trong kiến trúc Headless, vai trò chính của Frontend là gì?',
+        luaChon: [
+          'Quản lý trực tiếp các bảng dữ liệu vật lý trên ổ cứng',
+          'Gửi mail thông báo OTP cho người dùng qua SMTP',
+          'Tập trung vào giao diện hiển thị (UI/UX) và tương tác với Backend qua API',
+          'Thực thi các cron job định kỳ hàng ngày'
+        ],
+        dapAnDung: 2,
+        giaiThich: 'Headless tách biệt hoàn toàn tầng giao diện (Presentation Layer) với tầng nghiệp vụ/CSDL qua API Contract.'
+      },
+      {
+        id: 3,
+        cauHoi: 'Tính năng Row Level Security (RLS) của PostgreSQL / Supabase dùng để làm gì?',
+        luaChon: [
+          'Tăng tốc độ truy vấn SELECT lên 100 lần',
+          'Kiểm soát quyền truy cập đến từng dòng dữ liệu dựa trên danh tính người dùng',
+          'Nén dung lượng ổ cứng của database',
+          'Tự động sao lưu dữ liệu mỗi giờ'
+        ],
+        dapAnDung: 1,
+        giaiThich: 'RLS (Row Level Security) cho phép định nghĩa các chính sách bảo mật chi tiết đến từng bản ghi dựa trên vai trò hoặc ID người dùng.'
+      }
+    ];
+  }
+
+  const nextIndex = (realtimeArenaState.currentQuestionIndex !== null && realtimeArenaState.currentQuestion)
+    ? (realtimeArenaState.currentQuestionIndex + 1) % questions.length
+    : 0;
+
+  const q = questions[nextIndex];
+  realtimeArenaState.answeredParticipants = [];
+
+  realtimeArenaChannel.send({
+    type: 'broadcast',
+    event: 'ARENA_START_QUESTION',
+    payload: {
+      question: q,
+      questionIndex: nextIndex,
+      totalQuestions: questions.length,
+      durationSec: 20
+    }
+  });
+
+  showToast(`Host đã phát Câu hỏi #${nextIndex + 1}!`, 'success');
+}
+
+/**
+ * Host công bố đáp án chính xác và điểm số
+ */
+export function hostBroadcastReveal() {
+  if (!realtimeArenaChannel || !realtimeArenaState.currentQuestion) return;
+  const q = realtimeArenaState.currentQuestion;
+  const correctIdx = q.dapAnDung !== undefined ? q.dapAnDung : (q.correctIndex !== undefined ? q.correctIndex : 0);
+
+  realtimeArenaChannel.send({
+    type: 'broadcast',
+    event: 'ARENA_ANSWER_REVEAL',
+    payload: {
+      questionId: q.id,
+      correctIndex: correctIdx,
+      explanation: q.giaiThich || q.explanation || 'Đáp án chính xác đã được hệ thống xác nhận!'
+    }
+  });
+
+  showToast('Host đã công bố đáp án chính xác!', 'info');
+}
+
+/**
+ * Host kết thúc trận đấu trực tiếp
+ */
+export function hostBroadcastFinish() {
+  if (!realtimeArenaChannel) return;
+
+  realtimeArenaChannel.send({
+    type: 'broadcast',
+    event: 'ARENA_FINISH',
+    payload: {}
+  });
+
+  showToast('Đã kết thúc trận đấu trực tiếp!', 'info');
 }
 
