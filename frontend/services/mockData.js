@@ -2066,13 +2066,16 @@ export async function handleMockAction(action, payload) {
       const mssv = String(data.mssv || data.MSSV || '').trim().toUpperCase();
 
       if (!state.quizResults) state.quizResults = [];
-      state.quizResults = state.quizResults.filter(
-        r => !(String(r.QuizID) === qid && String(r.MSSV).toUpperCase() === mssv)
-      );
+      state.quizResults = state.quizResults.filter(r => {
+        const matchMssv = String(r.MSSV || '').toUpperCase() === mssv;
+        const matchQuiz = qid && String(r.QuizID || '').trim() === qid;
+        const matchSession = sessionId && String(r.SessionID || '').trim() === sessionId;
+        return !(matchMssv && (matchQuiz || matchSession));
+      });
       saveLocalMockState(state);
       return {
         success: true,
-        message: `Đã reset kết quả thi của sinh viên ${mssv}. Sinh viên có thể vào thi lại bài 10 phút!`
+        message: `Đã reset kết quả thi của sinh viên ${mssv}. Sinh viên có thể vào thi lại bài!`
       };
     }
 
@@ -2081,16 +2084,21 @@ export async function handleMockAction(action, payload) {
       const sessionId = String(data.sessionId || data.SessionID || '').trim();
 
       if (!state.quizResults) state.quizResults = [];
-      state.quizResults = state.quizResults.filter(r => String(r.QuizID) !== qid);
+      // Xóa triệt để mọi kết quả của buổi học này (kể cả kết quả bài thi 10p lẫn Đấu trường)
+      state.quizResults = state.quizResults.filter(r => {
+        const matchQuiz = qid && String(r.QuizID || '').trim() === qid;
+        const matchSession = sessionId && String(r.SessionID || '').trim() === sessionId;
+        return !matchQuiz && !matchSession;
+      });
 
       // Mở lại đề thi để sinh viên làm lại bài
-      const quiz = (state.quizzes || []).find(q => q.QuizID === qid || (sessionId && q.SessionID === sessionId));
+      const quiz = (state.quizzes || []).find(q => (qid && q.QuizID === qid) || (sessionId && q.SessionID === sessionId));
       if (quiz) quiz.TrangThai = 'Open';
 
       saveLocalMockState(state);
       return {
         success: true,
-        message: 'Đã reset toàn bộ kết quả thi và mở lại đề. Tất cả sinh viên có thể làm lại bài thi 10 phút từ đầu!'
+        message: 'Đã reset toàn bộ kết quả thi và mở lại đề. Tất cả sinh viên có thể làm lại bài thi từ đầu!'
       };
     }
 
@@ -2175,11 +2183,22 @@ export async function handleMockAction(action, payload) {
 
     case 'deleteQuiz': {
       const did = String(data.quizId || data.QuizID || '').trim();
-      const idx = (state.quizzes || []).findIndex(q => q.QuizID === did);
+      const sessionId = String(data.sessionId || data.SessionID || '').trim();
+      const idx = (state.quizzes || []).findIndex(q => q.QuizID === did || (sessionId && q.SessionID === sessionId));
       if (idx !== -1) {
         const deleted = state.quizzes.splice(idx, 1)[0];
+        const targetSid = sessionId || deleted.SessionID;
+
+        // Xóa sạch toàn bộ kết quả liên quan đến đề thi và buổi học này
+        if (!state.quizResults) state.quizResults = [];
+        state.quizResults = state.quizResults.filter(r => {
+          const matchQuiz = String(r.QuizID || '').trim() === did;
+          const matchSession = targetSid && String(r.SessionID || '').trim() === targetSid;
+          return !matchQuiz && !matchSession;
+        });
+
         saveLocalMockState(state);
-        return { success: true, message: `Đã xóa đề trắc nghiệm "${deleted.TieuDe}"!` };
+        return { success: true, message: `Đã xóa đề trắc nghiệm "${deleted.TieuDe}" và toàn bộ bảng điểm liên quan!` };
       }
       return { success: false, message: 'Không tìm thấy bộ đề trắc nghiệm để xóa!' };
     }
@@ -2246,6 +2265,128 @@ export async function handleMockAction(action, payload) {
           claimedQuests: profile.ClaimedQuests
         },
         message: `Đã nhận thành công +${addedCoins} Xu CLB!`
+      };
+    }
+
+    case 'saveArenaResults': {
+      const sessionId = String(data.sessionId || data.SessionID || '').trim();
+      let quizId = String(data.quizId || data.QuizID || '').trim();
+
+      let participants = [];
+      const rawList = Array.isArray(data.results) && data.results.length > 0
+        ? data.results
+        : (Array.isArray(data.leaderboard) && data.leaderboard.length > 0 ? data.leaderboard : []);
+
+      if (rawList.length > 0) {
+        participants = rawList;
+      } else if (data.mssv) {
+        participants = [{
+          mssv: data.mssv,
+          hoTen: data.hoTen || data.mssv,
+          score: data.score !== undefined ? Number(data.score) : 0,
+          correctCount: Number(data.correctCount) || 0,
+          totalCount: Number(data.totalCount) || 0,
+          timeSpentSeconds: Number(data.timeSpentSeconds) || 0,
+          answers: data.answers || data.chiTietTraLoi || {},
+          coinsEarned: data.coinsEarned
+        }];
+      }
+
+      if (!quizId && sessionId) {
+        const matched = (state.quizzes || []).find(q => String(q.SessionID || '').trim() === sessionId);
+        quizId = matched ? matched.QuizID : ('ARENA_QUIZ_' + sessionId);
+      }
+
+      if (!state.quizResults) state.quizResults = [];
+      if (!state.memberQuizProfiles) state.memberQuizProfiles = [];
+
+      const savedRecords = [];
+      const rewardedProfiles = [];
+
+      participants.forEach((p, idx) => {
+        const pMssv = String(p.mssv || p.MSSV || '').trim().toUpperCase();
+        const pHoTen = String(p.hoTen || p.HoTen || p.name || pMssv).trim();
+        const pScore = Number(p.score !== undefined ? p.score : (p.points || 0));
+        const pCorrect = Number(p.correctCount !== undefined ? p.correctCount : 0);
+        const pTotal = Number(p.totalCount !== undefined ? p.totalCount : 10);
+        const pTime = Number(p.timeSpentSeconds || p.durationSeconds || 0);
+        const pAnswers = p.answers || p.chiTietTraLoi || {};
+
+        const resId = 'ARENA_RES_' + pMssv + '_' + (quizId || sessionId) + '_' + Date.now() + '_' + idx;
+        const nowStr = new Date().toLocaleString('vi-VN');
+
+        const recordItem = {
+          ResultID: resId,
+          QuizID: quizId,
+          SessionID: sessionId,
+          MSSV: pMssv,
+          HoTen: pHoTen,
+          DiemSo: pScore,
+          SoCauDung: pCorrect,
+          TongSoCau: pTotal,
+          ChiTietTraLoi: pAnswers,
+          ThoiGianNop: nowStr,
+          ThoiGianLamGiay: pTime,
+          IsOfficial: true,
+          isArena: true
+        };
+        state.quizResults.push(recordItem);
+        savedRecords.push(recordItem);
+
+        let earned = Number(p.coinsEarned);
+        if (isNaN(earned) || earned <= 0) {
+          if (idx === 0) earned = 100;
+          else if (idx === 1) earned = 70;
+          else if (idx === 2) earned = 50;
+          else if (pScore >= 50) earned = 40;
+          else earned = 20;
+        }
+
+        let profile = state.memberQuizProfiles.find(prof => String(prof.MSSV || '').trim().toUpperCase() === pMssv);
+        if (!profile) {
+          profile = {
+            MSSV: pMssv,
+            StreakDays: 1,
+            LastActiveDate: new Date().toLocaleDateString('vi-VN'),
+            TotalQuestionsAnswered: 0,
+            TotalCorrect: 0,
+            Badges: [],
+            WrongQuestionIds: [],
+            BookmarkedQuestionIds: [],
+            Coins: 0,
+            ClaimedQuests: []
+          };
+          state.memberQuizProfiles.push(profile);
+        }
+
+        profile.Coins = (Number(profile.Coins) || 0) + earned;
+        profile.TotalQuestionsAnswered = (Number(profile.TotalQuestionsAnswered) || 0) + pTotal;
+        profile.TotalCorrect = (Number(profile.TotalCorrect) || 0) + pCorrect;
+        if (!Array.isArray(profile.ClaimedQuests)) profile.ClaimedQuests = [];
+        if (!profile.ClaimedQuests.includes('Q_QUIZ')) {
+          profile.ClaimedQuests.push('Q_QUIZ');
+        }
+
+        rewardedProfiles.push({
+          mssv: pMssv,
+          coinsEarned: earned,
+          totalCoins: profile.Coins,
+          claimedQuests: profile.ClaimedQuests
+        });
+      });
+
+      saveLocalMockState(state);
+
+      return {
+        success: true,
+        message: `Đã lưu kết quả Đấu trường cho ${savedRecords.length} thí sinh và trao thưởng Xu thành công!`,
+        data: {
+          sessionId: sessionId,
+          quizId: quizId,
+          savedCount: savedRecords.length,
+          results: savedRecords,
+          rewardedMembers: rewardedProfiles
+        }
       };
     }
 

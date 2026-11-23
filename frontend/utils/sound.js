@@ -1,0 +1,198 @@
+/**
+ * ====================================================================
+ * MODULE HIỆU ỨNG ÂM THANH ĐẤU TRƯỜNG & GAMIFICATION (SYNTHESIZER SOUND UTILS)
+ * Ban Học Thuật - CLB Tin Học VNUF2
+ * 
+ * Sử dụng Web Audio API thuần (Zero External MP3 / Zero Assets Dependency).
+ * Hoạt động mượt mà offline, không bị trễ mạng và chống lỗi autoplay chính sách trình duyệt.
+ * ====================================================================
+ */
+
+let audioCtx = null;
+
+/**
+ * Khởi tạo hoặc lấy AudioContext an toàn khi có tương tác người dùng
+ * @returns {AudioContext|null}
+ */
+function getAudioContext() {
+  if (typeof window === 'undefined') return null;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+/**
+ * Kiểm tra trạng thái bật/tắt âm thanh trong hệ thống
+ * @returns {boolean}
+ */
+export function isSoundEnabled() {
+  if (typeof localStorage === 'undefined') return true;
+  return localStorage.getItem('bht_sound_enabled') !== 'false';
+}
+
+/**
+ * Đặt trạng thái bật/tắt âm thanh
+ * @param {boolean} enabled
+ * @returns {boolean}
+ */
+export function setSoundEnabled(enabled) {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('bht_sound_enabled', enabled ? 'true' : 'false');
+  }
+  return enabled;
+}
+
+/**
+ * Đảo trạng thái âm thanh
+ * @returns {boolean}
+ */
+export function toggleSound() {
+  const next = !isSoundEnabled();
+  setSoundEnabled(next);
+  return next;
+}
+
+/**
+ * 1. Tiếng TING - Chuông reo vui tươi khi trả lời đúng / Hoàn thành nhiệm vụ
+ */
+export function playTing() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    
+    // Nốt 1 (G5: 783.99Hz)
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(783.99, now);
+    gain1.gain.setValueAtTime(0.15, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.35);
+
+    // Nốt 2 (C6: 1046.50Hz) reo sáng lấp lánh sau 80ms
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(1046.50, now + 0.08);
+    gain2.gain.setValueAtTime(0.2, now + 0.08);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.08);
+    osc2.stop(now + 0.6);
+  } catch (err) {
+    // Graceful fallback for non-supported browsers
+  }
+}
+
+/**
+ * 2. Tiếng BUZZ - Còi cảnh báo ngắn khi trả lời sai hoặc hết giờ
+ */
+export function playBuzz() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.linearRampToValueAtTime(110, now + 0.28);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  } catch (err) {
+    // Graceful fallback
+  }
+}
+
+/**
+ * 3. Tiếng TICK - Nhịp gõ đếm ngược (đặc biệt trong 5 giây cuối)
+ */
+export function playTick() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(450, now + 0.05);
+
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  } catch (err) {
+    // Graceful fallback
+  }
+}
+
+/**
+ * 4. Tiếng FANFARE - Khúc nhạc khải hoàn chiến thắng vinh danh Podium Top 3
+ */
+export function playFanfare() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    // Chuỗi arpeggio C-major: C5 (523Hz), E5 (659Hz), G5 (784Hz), C6 (1046Hz)
+    const notes = [
+      { freq: 523.25, time: 0.00, dur: 0.15 },
+      { freq: 659.25, time: 0.14, dur: 0.15 },
+      { freq: 783.99, time: 0.28, dur: 0.20 },
+      { freq: 1046.50, time: 0.48, dur: 0.65 }
+    ];
+
+    notes.forEach(({ freq, time, dur }) => {
+      const start = now + time;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.2, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur);
+    });
+  } catch (err) {
+    // Graceful fallback
+  }
+}

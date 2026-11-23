@@ -2,12 +2,14 @@
 // MODULE ĐIỀU KHIỂN ĐẤU TRƯỜNG MÁY CHIẾU DÀNH CHO ADMIN (ARENA HOST CONTROLLER)
 // Ban Học Thuật - CLB Tin Học VNUF2
 // Lấy cảm hứng từ Kahoot / Quizizz Live Game
+// Tuân thủ nghiêm ngặt ui-design-rule.md (Editorial Academic Studio)
 // ====================================================================
 
-import { getSupabaseClient } from '../../services/api.js';
-import { escapeHTML } from '../../utils/dom.js';
+import { getSupabaseClient, callApi } from '../../services/api.js';
+import { escapeHTML, setButtonLoading } from '../../utils/dom.js';
 import { showToast, showGlobalLoading, hideGlobalLoading } from '../ui.js';
 import { currentAdminQuiz } from './adminQuiz.js';
+import { playTing, playBuzz, playTick, playFanfare, isSoundEnabled, toggleSound } from '../../utils/sound.js';
 
 export const arenaHostState = {
   sessionId: '',
@@ -17,9 +19,16 @@ export const arenaHostState = {
   questions: [],
   currentQuestionIndex: 0,
   timeRemainingSec: 20,
+  isPaused: false,
   timerInterval: null,
-  participants: new Map(), // mssv -> { mssv, name, score: 0, streak: 0, lastPoints: 0, lastCorrect: false }
-  currentQuestionAnswers: new Map() // mssv -> { choiceIndex, timeSpentMs }
+  config: {
+    durationSec: 20, // 10s, 15s, 20s, 30s
+    enableStreakBonus: true,
+    enableSound: true
+  },
+  participants: new Map(), // mssv -> { mssv, name, avatar, score: 0, streak: 0, lastPoints: 0, lastCorrect: false }
+  currentQuestionAnswers: new Map(), // mssv -> { choiceIndex, timeSpentMs }
+  rewardsSaved: false
 };
 
 const KAHOOT_COLORS = [
@@ -55,8 +64,20 @@ export async function openAdminArenaHost(sessionId, quizId) {
     arenaHostState.quizId = quizId;
     arenaHostState.status = 'LOBBY';
     arenaHostState.currentQuestionIndex = 0;
+    arenaHostState.isPaused = false;
+    arenaHostState.rewardsSaved = false;
     arenaHostState.participants.clear();
     arenaHostState.currentQuestionAnswers.clear();
+
+    // Tự động mở trạng thái đề thi (Open) để sinh viên đồng bộ thấy Đấu trường mở
+    if (currentAdminQuiz && currentAdminQuiz.TrangThai !== 'Open') {
+      currentAdminQuiz.TrangThai = 'Open';
+      try {
+        callApi('toggleQuizStatus', { quizId: currentAdminQuiz.QuizID, status: 'Open', sessionId });
+      } catch (e) {
+        console.warn('[Open Arena] Không thể cập nhật trạng thái Open cho quiz:', e);
+      }
+    }
 
     // Lấy câu hỏi từ quiz
     let questions = [];
@@ -110,7 +131,7 @@ export async function openAdminArenaHost(sessionId, quizId) {
 
     // Hủy kênh cũ nếu có
     if (arenaHostState.channel) {
-      try { arenaHostState.channel.unsubscribe(); } catch (e) {}
+      try { arenaHostState.channel.unsubscribe(); } catch (e) { }
     }
 
     const channelName = `quiz_arena_${sessionId}`;
@@ -130,6 +151,7 @@ export async function openAdminArenaHost(sessionId, quizId) {
                 arenaHostState.participants.set(p.mssv, {
                   mssv: p.mssv,
                   name: p.name || p.mssv,
+                  avatar: p.avatar || '🦉',
                   score: 0,
                   streak: 0,
                   lastPoints: 0,
@@ -191,11 +213,125 @@ export function closeAdminArenaHost() {
         payload: {}
       });
       arenaHostState.channel.unsubscribe();
-    } catch (e) {}
+    } catch (e) { }
     arenaHostState.channel = null;
   }
   const modalEl = document.getElementById('modal-admin-arena-host');
   if (modalEl) modalEl.classList.add('hidden');
+}
+
+/**
+ * Host thiết lập thời gian mỗi câu hỏi (10s, 15s, 20s, 30s)
+ * @param {number} durationSec
+ */
+export function adminSetArenaDuration(durationSec) {
+  const d = Number(durationSec);
+  if ([10, 15, 20, 30].includes(d)) {
+    arenaHostState.config.durationSec = d;
+    renderAdminArenaHostScreen();
+    showToast(`Đã cập nhật thời gian câu hỏi: ${d} giây`, 'info');
+  }
+}
+
+/**
+ * Host bật/tắt tính điểm chuỗi (Streak Bonus)
+ */
+export function adminToggleStreakBonus() {
+  arenaHostState.config.enableStreakBonus = !arenaHostState.config.enableStreakBonus;
+  renderAdminArenaHostScreen();
+  showToast(`Điểm thưởng chuỗi: ${arenaHostState.config.enableStreakBonus ? 'BẬT' : 'TẮT'}`, 'info');
+}
+
+/**
+ * Host bật/tắt âm thanh Đấu trường
+ */
+export function adminToggleHostSound() {
+  const isEnabled = toggleSound();
+  renderAdminArenaHostScreen();
+  showToast(`Âm thanh Đấu trường: ${isEnabled ? 'BẬT 🔔' : 'TẮT 🔇'}`, 'info');
+}
+
+/**
+ * Host Kick / Mời một thí sinh ra khỏi phòng
+ * @param {string} mssv
+ */
+export function adminKickArenaMember(mssv) {
+  if (!mssv) return;
+  const targetMssv = String(mssv).trim().toUpperCase();
+
+  if (arenaHostState.channel) {
+    try {
+      arenaHostState.channel.send({
+        type: 'broadcast',
+        event: 'ARENA_KICK_MEMBER',
+        payload: { mssv: targetMssv }
+      });
+    } catch (e) { }
+  }
+
+  arenaHostState.participants.delete(targetMssv);
+  arenaHostState.currentQuestionAnswers.delete(targetMssv);
+
+  renderAdminArenaHostScreen();
+  showToast(`Đã mời thí sinh ${targetMssv} ra khỏi phòng!`, 'warn');
+}
+
+/**
+ * Host Tạm dừng / Tiếp tục đếm ngược câu hỏi (Pause/Resume)
+ */
+export function adminTogglePauseArena() {
+  if (arenaHostState.status !== 'QUESTION') return;
+
+  if (!arenaHostState.isPaused) {
+    // TẠM DỪNG
+    arenaHostState.isPaused = true;
+    if (arenaHostState.timerInterval) {
+      clearInterval(arenaHostState.timerInterval);
+      arenaHostState.timerInterval = null;
+    }
+
+    if (arenaHostState.channel) {
+      arenaHostState.channel.send({
+        type: 'broadcast',
+        event: 'ARENA_PAUSE',
+        payload: { timeRemainingSec: arenaHostState.timeRemainingSec }
+      });
+    }
+
+    renderAdminArenaHostScreen();
+    showToast('Đã tạm dừng câu hỏi!', 'info');
+  } else {
+    // TIẾP TỤC
+    arenaHostState.isPaused = false;
+
+    if (arenaHostState.channel) {
+      arenaHostState.channel.send({
+        type: 'broadcast',
+        event: 'ARENA_RESUME',
+        payload: { timeRemainingSec: arenaHostState.timeRemainingSec }
+      });
+    }
+
+    // Tiếp tục đếm ngược
+    arenaHostState.timerInterval = setInterval(() => {
+      arenaHostState.timeRemainingSec--;
+      const timerEl = document.getElementById('host-arena-timer');
+      if (timerEl) timerEl.textContent = `${arenaHostState.timeRemainingSec}s`;
+
+      if (arenaHostState.timeRemainingSec <= 5 && arenaHostState.timeRemainingSec > 0) {
+        playTick();
+      }
+
+      if (arenaHostState.timeRemainingSec <= 0) {
+        clearInterval(arenaHostState.timerInterval);
+        arenaHostState.timerInterval = null;
+        adminRevealArenaAnswer();
+      }
+    }, 1000);
+
+    renderAdminArenaHostScreen();
+    showToast('Đã tiếp tục câu hỏi!', 'info');
+  }
 }
 
 /**
@@ -215,9 +351,12 @@ export function adminStartArenaQuestion(index = null) {
     return;
   }
 
+  const duration = arenaHostState.config.durationSec || 20;
+
   arenaHostState.currentQuestionIndex = qIndex;
   arenaHostState.status = 'QUESTION';
-  arenaHostState.timeRemainingSec = 20;
+  arenaHostState.isPaused = false;
+  arenaHostState.timeRemainingSec = duration;
   arenaHostState.currentQuestionAnswers.clear();
 
   const q = arenaHostState.questions[qIndex];
@@ -230,17 +369,21 @@ export function adminStartArenaQuestion(index = null) {
       question: q,
       questionIndex: qIndex,
       totalQuestions: arenaHostState.questions.length,
-      durationSec: 20
+      durationSec: duration
     }
   });
 
   renderAdminArenaHostScreen();
 
-  // Đếm ngược 20s
+  // Đếm ngược duration giây
   arenaHostState.timerInterval = setInterval(() => {
     arenaHostState.timeRemainingSec--;
     const timerEl = document.getElementById('host-arena-timer');
     if (timerEl) timerEl.textContent = `${arenaHostState.timeRemainingSec}s`;
+
+    if (arenaHostState.timeRemainingSec <= 5 && arenaHostState.timeRemainingSec > 0) {
+      playTick();
+    }
 
     if (arenaHostState.timeRemainingSec <= 0) {
       clearInterval(arenaHostState.timerInterval);
@@ -260,9 +403,12 @@ export function adminRevealArenaAnswer() {
   }
 
   arenaHostState.status = 'REVEAL';
+  arenaHostState.isPaused = false;
 
   const q = arenaHostState.questions[arenaHostState.currentQuestionIndex];
   const correctIdx = q.dapAnDung !== undefined ? q.dapAnDung : (q.correctIndex || 0);
+  const duration = arenaHostState.config.durationSec || 20;
+  const maxMs = duration * 1000;
 
   // Tính điểm chuẩn Kahoot cho từng thí sinh:
   // Điểm tối đa 1000, điểm tối thiểu 500 nếu trả lời đúng vào giây cuối cùng
@@ -271,8 +417,15 @@ export function adminRevealArenaAnswer() {
   arenaHostState.participants.forEach((student, mssv) => {
     const ans = arenaHostState.currentQuestionAnswers.get(mssv);
     if (ans && ans.choiceIndex === correctIdx) {
-      const timeMs = Math.min(ans.timeSpentMs || 10000, 20000);
-      const points = Math.max(500, Math.round(1000 * (1 - (timeMs / 40000))));
+      const timeMs = Math.min(ans.timeSpentMs || (maxMs / 2), maxMs);
+      let points = Math.max(500, Math.round(1000 * (1 - (timeMs / (maxMs * 2)))));
+
+      // Bonus chuỗi
+      if (arenaHostState.config.enableStreakBonus && student.streak > 0) {
+        const streakBonus = Math.min(student.streak * 50, 250);
+        points += streakBonus;
+      }
+
       student.score += points;
       student.streak += 1;
       student.lastPoints = points;
@@ -303,6 +456,7 @@ export function adminRevealArenaAnswer() {
     }
   });
 
+  playTing();
   renderAdminArenaHostScreen();
 }
 
@@ -349,7 +503,75 @@ export function adminShowPodium() {
     });
   }
 
+  playFanfare();
   renderAdminArenaHostScreen();
+}
+
+/**
+ * Host bấm nút 'Lưu & Trao Thưởng' trên Podium
+ * Gửi điểm số vào CSDL và cộng Xu/Điểm hoạt động cho các thí sinh
+ * @param {HTMLElement} btnEl
+ */
+export async function adminSaveAndRewardArena(btnEl) {
+  if (arenaHostState.rewardsSaved) {
+    showToast('Kết quả trận đấu đã được lưu trước đó!', 'info');
+    return;
+  }
+
+  const sorted = Array.from(arenaHostState.participants.values()).sort((a, b) => b.score - a.score);
+  if (sorted.length === 0) {
+    showToast('Không có dữ liệu thí sinh để lưu và trao thưởng!', 'warn');
+    return;
+  }
+
+  if (btnEl) setButtonLoading(btnEl, true);
+
+  try {
+    const totalQ = arenaHostState.questions.length || 10;
+    const mappedParticipants = sorted.map((p, idx) => ({
+      mssv: p.mssv,
+      name: p.name,
+      hoTen: p.name,
+      score: p.score,
+      points: p.score,
+      DiemSo: p.score,
+      rank: idx + 1,
+      correctCount: p.score > 0 ? Math.min(totalQ, Math.ceil(p.score / 1000 * totalQ)) : 0,
+      totalCount: totalQ,
+      timeSpentSeconds: 20
+    }));
+
+    const payload = {
+      sessionId: arenaHostState.sessionId,
+      quizId: arenaHostState.quizId,
+      results: mappedParticipants,
+      leaderboard: mappedParticipants
+    };
+
+    const res = await callApi('saveArenaResults', payload);
+    if (res && res.success) {
+      arenaHostState.rewardsSaved = true;
+      showToast('Đã lưu kết quả Đấu trường và trao thưởng Xu/Điểm thành công!', 'success');
+
+      // Báo cho tất cả Thí sinh biết phần thưởng đã được cập nhật
+      if (arenaHostState.channel) {
+        arenaHostState.channel.send({
+          type: 'broadcast',
+          event: 'ARENA_REWARDS_SAVED',
+          payload: { message: 'Phần thưởng Đấu trường đã được lưu vào hồ sơ cá nhân của bạn!' }
+        });
+      }
+
+      renderAdminArenaHostScreen();
+    } else {
+      showToast(res.message || 'Không thể lưu kết quả Đấu trường!', 'error');
+    }
+  } catch (err) {
+    console.error('[Save Arena Results Error]:', err);
+    showToast('Lỗi khi lưu kết quả: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
+  }
 }
 
 /**
@@ -362,11 +584,14 @@ export function renderAdminArenaHostScreen() {
   const totalQ = arenaHostState.questions.length;
   const currentQNum = arenaHostState.currentQuestionIndex + 1;
   const participantsList = Array.from(arenaHostState.participants.values());
+  const soundActive = isSoundEnabled();
 
   // ==================================================================
   // 1. MÀN HÌNH SẢNH CHỜ (LOBBY)
   // ==================================================================
   if (arenaHostState.status === 'LOBBY') {
+    const currentDur = arenaHostState.config.durationSec || 20;
+
     container.innerHTML = `
       <!-- TOP BAR -->
       <div class="flex items-center justify-between border-b border-white/10 pb-4">
@@ -379,13 +604,26 @@ export function renderAdminArenaHostScreen() {
             <p class="text-xs text-white/60 font-mono">Mã phòng: ARENA_${escapeHTML(arenaHostState.sessionId)} • ${totalQ} Câu hỏi</p>
           </div>
         </div>
-        <button type="button" data-action="close-admin-arena-host" class="bht-btn bht-btn-ghost text-white/70 hover:text-white bht-btn-sm">
-          <i class="fa-solid fa-xmark mr-1"></i> Thoát
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- NÚT BẬT/TẮT ÂM THANH HOST -->
+          <button 
+            type="button" 
+            data-action="host-toggle-sound" 
+            class="bht-btn bht-btn-ghost text-white/70 hover:text-white bht-btn-sm font-mono"
+            title="Bật/Tắt Âm thanh"
+          >
+            <i class="fa-solid ${soundActive ? 'fa-volume-high text-emerald-400' : 'fa-volume-xmark text-white/40'} mr-1"></i>
+            <span>${soundActive ? 'Bật' : 'Tắt'}</span>
+          </button>
+
+          <button type="button" data-action="close-admin-arena-host" class="bht-btn bht-btn-ghost text-white/70 hover:text-white bht-btn-sm">
+            <i class="fa-solid fa-xmark mr-1"></i> Thoát
+          </button>
+        </div>
       </div>
 
       <!-- CENTER HERO: LOBBY & PARTICIPANTS -->
-      <div class="text-center space-y-6 my-auto py-6">
+      <div class="text-center space-y-6 my-auto py-4">
         <div class="space-y-2">
           <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 text-accent text-xs font-mono font-bold animate-pulse border border-accent/30">
             <span class="w-2 h-2 rounded-full bg-accent"></span> SẴN SÀNG THI ĐẤU
@@ -394,7 +632,36 @@ export function renderAdminArenaHostScreen() {
           <p class="text-sm text-white/70">Mở tab <strong>Trắc nghiệm</strong> và bấm <strong>"Vào Đấu Trường"</strong> để ghi danh lên màn hình lớn.</p>
         </div>
 
-        <!-- DANH SÁCH THÍ SINH ĐANG KẾT NỐI -->
+        <!-- CẤU HÌNH TRƯỚC TRẬN (DURATION & STREAK) -->
+        <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 max-w-xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
+          <div class="flex items-center gap-2 font-mono">
+            <i class="fa-solid fa-stopwatch text-accent"></i>
+            <span>Thời gian mỗi câu:</span>
+            <div class="inline-flex rounded-lg bg-black/30 p-0.5 border border-white/10">
+              ${[10, 15, 20, 30].map(sec => `
+                <button 
+                  type="button" 
+                  data-action="host-set-duration" 
+                  data-duration="${sec}"
+                  class="px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-all ${currentDur === sec ? 'bg-accent text-canvas shadow-xs' : 'text-white/60 hover:text-white'}"
+                >
+                  ${sec}s
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button 
+            type="button" 
+            data-action="host-toggle-streak-bonus" 
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${arenaHostState.config.enableStreakBonus ? 'border-amber-400/40 text-amber-300 bg-amber-400/10' : 'border-white/10 text-white/40'} font-mono text-[11px]"
+          >
+            <i class="fa-solid fa-fire"></i>
+            <span>Chuỗi: ${arenaHostState.config.enableStreakBonus ? 'Bật' : 'Tắt'}</span>
+          </button>
+        </div>
+
+        <!-- DANH SÁCH THÍ SINH ĐANG KẾT NỐI (KÈM NÚT KICK MODERATION) -->
         <div class="p-6 rounded-2xl bg-white/[0.03] border border-white/10 max-w-3xl mx-auto space-y-4">
           <div class="flex items-center justify-between text-xs text-white/60 border-b border-white/10 pb-2">
             <span>Thí sinh đã vào phòng (${participantsList.length})</span>
@@ -408,9 +675,18 @@ export function renderAdminArenaHostScreen() {
                 <p>Chưa có thí sinh nào kết nối. Hãy bảo sinh viên mở Đấu Trường...</p>
               </div>
             ` : participantsList.map(p => `
-              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 text-white font-medium text-xs border border-white/10 shadow-sm animate-fade-in">
-                <i class="fa-solid fa-user text-[10px] text-accent"></i>
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 text-white font-medium text-xs border border-white/10 shadow-sm animate-fade-in group">
+                <span class="text-sm">${p.avatar || '🦉'}</span>
                 <span>${escapeHTML(p.name)}</span>
+                <button 
+                  type="button" 
+                  data-action="host-kick-member" 
+                  data-mssv="${escapeHTML(p.mssv)}"
+                  title="Mời thí sinh ${escapeHTML(p.mssv)} rời phòng"
+                  class="text-white/30 hover:text-rose-400 ml-1 transition-colors"
+                >
+                  <i class="fa-solid fa-xmark text-[11px]"></i>
+                </button>
               </span>
             `).join('')}
           </div>
@@ -427,7 +703,7 @@ export function renderAdminArenaHostScreen() {
           data-action="host-start-first-question" 
           class="bht-btn bht-btn-primary bht-btn-lg px-8 font-bold text-sm bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-white shadow-xl active:scale-95 transition-all"
         >
-          <i class="fa-solid fa-play mr-2"></i> BẮT ĐẦU TRẬN ĐẤU
+          <i class="fa-solid fa-play mr-2"></i> BẮT ĐẦU TRẬN ĐẤU (${currentDur}s/câu)
         </button>
       </div>
     `;
@@ -440,6 +716,7 @@ export function renderAdminArenaHostScreen() {
   if (arenaHostState.status === 'QUESTION' || arenaHostState.status === 'REVEAL') {
     const q = arenaHostState.questions[arenaHostState.currentQuestionIndex];
     const isRevealed = arenaHostState.status === 'REVEAL';
+    const isPaused = arenaHostState.isPaused;
     const correctIdx = q.dapAnDung !== undefined ? q.dapAnDung : (q.correctIndex || 0);
     const answeredCount = arenaHostState.currentQuestionAnswers.size;
     const totalPlayers = Math.max(participantsList.length, 1);
@@ -486,11 +763,24 @@ export function renderAdminArenaHostScreen() {
             CÂU ${currentQNum} / ${totalQ}
           </span>
           <span class="text-xs text-white/60 hidden sm:inline font-mono">Đấu trường Realtime</span>
+          ${isPaused ? `
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-mono font-bold animate-pulse">
+              <i class="fa-solid fa-pause mr-1"></i> ĐANG TẠM DỪNG
+            </span>
+          ` : ''}
         </div>
         <div class="flex items-center gap-3">
           <span class="text-xs text-white/70 font-mono">
             <i class="fa-solid fa-check-double mr-1 text-accent"></i> ${answeredCount}/${totalPlayers} đã nộp
           </span>
+          <button 
+            type="button" 
+            data-action="host-toggle-sound" 
+            class="bht-btn bht-btn-ghost text-white/70 hover:text-white bht-btn-xs font-mono"
+            title="Bật/Tắt Âm thanh"
+          >
+            <i class="fa-solid ${soundActive ? 'fa-volume-high text-emerald-400' : 'fa-volume-xmark text-white/40'}"></i>
+          </button>
           <button type="button" data-action="close-admin-arena-host" class="bht-btn bht-btn-ghost text-white/60 hover:text-white bht-btn-xs">
             Thoát
           </button>
@@ -506,8 +796,8 @@ export function renderAdminArenaHostScreen() {
 
           <!-- TIMER CIRCLE -->
           <div class="shrink-0">
-            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 ${arenaHostState.timeRemainingSec <= 5 ? 'border-rose-500 text-rose-500 animate-bounce' : 'border-accent text-accent'} flex items-center justify-center text-2xl sm:text-3xl font-mono font-extrabold shadow-lg">
-              <span id="host-arena-timer">${isRevealed ? '✓' : `${arenaHostState.timeRemainingSec}s`}</span>
+            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 ${isPaused ? 'border-amber-400 text-amber-400' : (arenaHostState.timeRemainingSec <= 5 ? 'border-rose-500 text-rose-500 animate-bounce' : 'border-accent text-accent')} flex items-center justify-center text-xl sm:text-2xl font-mono font-extrabold shadow-lg">
+              <span id="host-arena-timer">${isRevealed ? '✓' : (isPaused ? 'PAUSE' : `${arenaHostState.timeRemainingSec}s`)}</span>
             </div>
           </div>
         </div>
@@ -529,14 +819,25 @@ export function renderAdminArenaHostScreen() {
       <div class="flex items-center justify-between border-t border-white/10 pt-4">
         <div>
           ${!isRevealed ? `
-            <span class="text-xs text-white/50 italic">Hết 20s hoặc khi tất cả nộp bài hệ thống sẽ tự động khóa đáp án...</span>
+            <span class="text-xs text-white/50 italic">Hết giờ hoặc khi tất cả nộp bài hệ thống sẽ tự động khóa đáp án...</span>
           ` : `
             <span class="text-xs text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i> Đã công bố kết quả câu ${currentQNum}</span>
           `}
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5">
           ${!isRevealed ? `
+            <!-- NÚT TẠM DỪNG / TIẾP TỤC (PAUSE / RESUME) -->
+            <button 
+              type="button" 
+              data-action="host-toggle-pause" 
+              class="bht-btn bht-btn-ghost bht-btn-md font-bold text-white border border-white/20 hover:bg-white/10"
+            >
+              <i class="fa-solid ${isPaused ? 'fa-play text-emerald-400' : 'fa-pause text-amber-400'} mr-1.5"></i>
+              <span>${isPaused ? 'Tiếp tục' : 'Tạm dừng'}</span>
+            </button>
+
+            <!-- NÚT KHÓA & XEM ĐÁP ÁN -->
             <button 
               type="button" 
               data-action="host-lock-and-reveal" 
@@ -575,9 +876,19 @@ export function renderAdminArenaHostScreen() {
         <div class="flex items-center gap-2 font-mono text-xs text-white/60">
           <i class="fa-solid fa-trophy text-amber-400"></i> BẢNG XẾP HẠNG SAU CÂU ${currentQNum}/${totalQ}
         </div>
-        <button type="button" data-action="close-admin-arena-host" class="bht-btn bht-btn-ghost text-white/60 hover:text-white bht-btn-xs">
-          Thoát
-        </button>
+        <div class="flex items-center gap-2">
+          <button 
+            type="button" 
+            data-action="host-toggle-sound" 
+            class="bht-btn bht-btn-ghost text-white/70 hover:text-white bht-btn-xs font-mono"
+            title="Bật/Tắt Âm thanh"
+          >
+            <i class="fa-solid ${soundActive ? 'fa-volume-high text-emerald-400' : 'fa-volume-xmark text-white/40'}"></i>
+          </button>
+          <button type="button" data-action="close-admin-arena-host" class="bht-btn bht-btn-ghost text-white/60 hover:text-white bht-btn-xs">
+            Thoát
+          </button>
+        </div>
       </div>
 
       <!-- CENTER: TOP 5 CARDS -->
@@ -588,16 +899,17 @@ export function renderAdminArenaHostScreen() {
 
         <div class="space-y-2.5">
           ${sortedLeaderboard.map((player, idx) => {
-            const rank = idx + 1;
-            let rankBadge = `<span class="w-7 h-7 rounded-full bg-white/10 text-white font-mono font-bold text-xs flex items-center justify-center">#${rank}</span>`;
-            if (rank === 1) rankBadge = `<span class="w-8 h-8 rounded-full bg-amber-400 text-canvas font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥇</span>`;
-            if (rank === 2) rankBadge = `<span class="w-8 h-8 rounded-full bg-slate-300 text-canvas font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥈</span>`;
-            if (rank === 3) rankBadge = `<span class="w-8 h-8 rounded-full bg-amber-700 text-white font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥉</span>`;
+      const rank = idx + 1;
+      let rankBadge = `<span class="w-7 h-7 rounded-full bg-white/10 text-white font-mono font-bold text-xs flex items-center justify-center">#${rank}</span>`;
+      if (rank === 1) rankBadge = `<span class="w-8 h-8 rounded-full bg-amber-400 text-canvas font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥇</span>`;
+      if (rank === 2) rankBadge = `<span class="w-8 h-8 rounded-full bg-slate-300 text-canvas font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥈</span>`;
+      if (rank === 3) rankBadge = `<span class="w-8 h-8 rounded-full bg-amber-700 text-white font-mono font-bold text-sm flex items-center justify-center shadow-lg">🥉</span>`;
 
-            return `
+      return `
               <div class="p-3.5 sm:p-4 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-between gap-3 shadow-sm hover:border-accent/40 transition-all animate-fade-in">
                 <div class="flex items-center gap-3">
                   ${rankBadge}
+                  <span class="text-xl">${player.avatar || '🦉'}</span>
                   <div>
                     <p class="font-bold text-sm sm:text-base text-white">${escapeHTML(player.name)}</p>
                     <p class="text-xs text-white/50 font-mono">${escapeHTML(player.mssv)} ${player.streak > 1 ? `• 🔥 Chuỗi ${player.streak}` : ''}</p>
@@ -609,7 +921,7 @@ export function renderAdminArenaHostScreen() {
                 </div>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </div>
       </div>
 
@@ -633,9 +945,9 @@ export function renderAdminArenaHostScreen() {
   // ==================================================================
   if (arenaHostState.status === 'PODIUM') {
     const sorted = Array.from(arenaHostState.participants.values()).sort((a, b) => b.score - a.score);
-    const top1 = sorted[0] || { name: '--', score: 0 };
-    const top2 = sorted[1] || { name: '--', score: 0 };
-    const top3 = sorted[2] || { name: '--', score: 0 };
+    const top1 = sorted[0] || { name: '--', score: 0, avatar: '👑' };
+    const top2 = sorted[1] || { name: '--', score: 0, avatar: '🦉' };
+    const top3 = sorted[2] || { name: '--', score: 0, avatar: '🚀' };
 
     container.innerHTML = `
       <div class="text-center my-auto space-y-8 py-8 animate-fade-in">
@@ -652,7 +964,7 @@ export function renderAdminArenaHostScreen() {
         <div class="flex items-end justify-center gap-3 sm:gap-6 max-w-xl mx-auto pt-6">
           <!-- HẠNG 2 -->
           <div class="flex-1 flex flex-col items-center space-y-2">
-            <span class="text-2xl sm:text-3xl">🥈</span>
+            <span class="text-2xl sm:text-3xl">${top2.avatar || '🥈'}</span>
             <p class="font-bold text-xs sm:text-sm text-white truncate max-w-[120px]">${escapeHTML(top2.name)}</p>
             <p class="font-mono text-xs text-white/60">${top2.score}đ</p>
             <div class="w-full bg-slate-400/20 border border-slate-400/40 rounded-t-2xl h-28 sm:h-36 flex items-center justify-center font-bold text-xl text-slate-300">
@@ -662,7 +974,7 @@ export function renderAdminArenaHostScreen() {
 
           <!-- HẠNG 1 (CAO NHẤT) -->
           <div class="flex-1 flex flex-col items-center space-y-2 -mt-6">
-            <span class="text-4xl sm:text-5xl animate-bounce">👑</span>
+            <span class="text-4xl sm:text-5xl animate-bounce">${top1.avatar || '👑'}</span>
             <p class="font-extrabold text-sm sm:text-base text-amber-400 truncate max-w-[140px]">${escapeHTML(top1.name)}</p>
             <p class="font-mono text-sm font-bold text-accent">${top1.score}đ</p>
             <div class="w-full bg-gradient-to-t from-amber-500/30 to-amber-500/10 border-2 border-amber-400 rounded-t-2xl h-40 sm:h-52 flex items-center justify-center font-extrabold text-3xl text-amber-400 shadow-2xl">
@@ -672,7 +984,7 @@ export function renderAdminArenaHostScreen() {
 
           <!-- HẠNG 3 -->
           <div class="flex-1 flex flex-col items-center space-y-2">
-            <span class="text-2xl sm:text-3xl">🥉</span>
+            <span class="text-2xl sm:text-3xl">${top3.avatar || '🥉'}</span>
             <p class="font-bold text-xs sm:text-sm text-white truncate max-w-[120px]">${escapeHTML(top3.name)}</p>
             <p class="font-mono text-xs text-white/60">${top3.score}đ</p>
             <div class="w-full bg-amber-800/20 border border-amber-800/40 rounded-t-2xl h-20 sm:h-28 flex items-center justify-center font-bold text-xl text-amber-600">
@@ -681,13 +993,24 @@ export function renderAdminArenaHostScreen() {
           </div>
         </div>
 
-        <div class="pt-6">
+        <!-- ACTIONS ON PODIUM: LƯU & TRAO THƯỞNG + ĐÓNG -->
+        <div class="pt-6 flex flex-wrap items-center justify-center gap-3">
+          <button 
+            type="button" 
+            data-action="host-save-arena-rewards" 
+            class="bht-btn bht-btn-primary bht-btn-lg font-bold px-8 shadow-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-canvas active:scale-95 transition-all"
+            ${arenaHostState.rewardsSaved ? 'disabled' : ''}
+          >
+            <i class="fa-solid ${arenaHostState.rewardsSaved ? 'fa-circle-check text-emerald-800' : 'fa-gift'} mr-2"></i>
+            <span>${arenaHostState.rewardsSaved ? 'Đã Trao Thưởng' : 'Lưu & Trao Thưởng'}</span>
+          </button>
+
           <button 
             type="button" 
             data-action="close-admin-arena-host" 
-            class="bht-btn bht-btn-primary bht-btn-md font-bold px-8 shadow-lg"
+            class="bht-btn bht-btn-secondary bht-btn-lg font-bold px-8 text-white/80 hover:text-white"
           >
-            <i class="fa-solid fa-check mr-1.5"></i> Hoàn Thành & Đóng
+            <i class="fa-solid fa-xmark mr-1.5"></i> Đóng Phòng
           </button>
         </div>
       </div>

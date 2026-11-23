@@ -327,7 +327,7 @@ export async function handleDeleteAdminQuiz(sessionId, quizId) {
 
   showGlobalLoading('Đang xóa bộ đề trắc nghiệm...');
   try {
-    const res = await callApi('deleteQuiz', { quizId: qid });
+    const res = await callApi('deleteQuiz', { quizId: qid, sessionId: sid });
     hideGlobalLoading();
     if (res.success) {
       showToast(res.message || 'Đã xóa bộ đề trắc nghiệm thành công!', 'success');

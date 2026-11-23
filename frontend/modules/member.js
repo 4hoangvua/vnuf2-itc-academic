@@ -24,7 +24,7 @@ import {
 } from './member/memberSessions.js';
 import { handleSearchDocs, renderMemberDocs } from './member/memberDocs.js';
 import { handleFileSelected } from './member/memberSubmissions.js';
-import { isTakingMemberQuiz } from './member/memberQuiz.js';
+import { isTakingMemberQuiz, loadMemberQuiz } from './member/memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from './pagination.js';
 import {
   renderGift2010Banner,
@@ -295,6 +295,9 @@ export function initMemberView(silent = true, fetchApi = true) {
         syncThrottleTimer = setTimeout(() => { syncThrottleTimer = null; }, 10000);
         console.log(`[Sync] Nhận tín hiệu cập nhật (${src}), tự động đồng bộ dữ liệu chuyên đề mới...`);
         loadMemberData(true, true); // Silent reload, bỏ qua cache
+        if (currentMemberDetailSessionId) {
+          loadMemberQuiz(currentMemberDetailSessionId);
+        }
       }
     };
 
@@ -1031,6 +1034,12 @@ export {
   submitRealtimeArenaAnswer,
   hostBroadcastNextQuestion,
   hostBroadcastReveal,
-  hostBroadcastFinish
+  hostBroadcastFinish,
+  ARENA_MASCOTS,
+  getMemberArenaAvatar,
+  getMemberArenaAvatarIcon,
+  setMemberArenaAvatar,
+  memberToggleArenaSound,
+  checkAutoReconnectArena
 } from './member/memberQuiz.js';
 

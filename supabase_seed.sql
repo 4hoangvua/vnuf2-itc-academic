@@ -182,18 +182,11 @@ ON CONFLICT (result_id) DO UPDATE SET score = EXCLUDED.score, correct_count = EX
 
 -- 9. BẢNG SYSTEM_CONFIGS (Chiến dịch & Cấu hình)
 INSERT INTO system_configs (config_key, config_value)
-VALUES ('campaign_undefined', '{"status":"Inactive","config":{}}'::jsonb)
+VALUES ('active_campaign', '{"campaign_id":"CAMP_OCT20","name":"Chào đón Tân sinh viên & 20/10","status":"Active","theme":"festive"}'::jsonb)
 ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now();
 
-INSERT INTO system_configs (config_key, config_value)
-VALUES ('campaign_undefined', '{"status":"Inactive","config":{}}'::jsonb)
-ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now();
-
-INSERT INTO system_configs (config_key, config_value)
-VALUES ('campaign_undefined', '{"status":"Inactive","config":{}}'::jsonb)
-ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now();
-
-INSERT INTO system_configs (config_key, config_value)
-VALUES ('campaign_undefined', '{"status":"Inactive","config":{}}'::jsonb)
-ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now();
+-- 10. CẤP QUYỀN ĐỌC CHO ROLE ANON & AUTHENTICATED
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
 

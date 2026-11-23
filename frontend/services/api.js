@@ -72,7 +72,11 @@ export const SUPABASE_CONFIG = {
     'getAttendanceSessions',
     'getAllTasks',
     'getAllDocuments',
-    'getMemberQuizProfile'
+    'getMemberQuizProfile',
+    'getQuizBySession',
+    'getQuizResultsBySession',
+    'getAllCampaigns',
+    'getActiveCampaign'
   ]
 };
 
@@ -275,6 +279,52 @@ export async function tryQuerySupabase(action, payload) {
       if (!data) return null; // Fallback sang GAS để trả profile mặc định
       return normalizeSupabaseResponse(mapPgToSheetContract('quiz_profiles', data));
     }
+
+    if (action === 'getQuizBySession') {
+      const sessionId = (payload && (payload.sessionId || payload.SessionID)) || '';
+      if (!sessionId) return null;
+      const { data, error } = await client
+        .from('quizzes')
+        .select('*')
+        .eq('session_id', sessionId)
+        .in('status', ['Open', 'Closed'])
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return normalizeSupabaseResponse(mapPgToSheetContract('quizzes', data));
+    }
+
+    if (action === 'getQuizResultsBySession') {
+      const sessionId = (payload && (payload.sessionId || payload.SessionID)) || '';
+      if (!sessionId) return null;
+      const { data, error } = await client
+        .from('quiz_results')
+        .select('*')
+        .eq('session_id', sessionId)
+        .order('score', { ascending: false })
+        .order('time_spent_seconds', { ascending: true });
+      if (error) throw error;
+      return normalizeSupabaseResponse(mapPgToSheetContract('quiz_results', data || []));
+    }
+
+    if (action === 'getAllCampaigns') {
+      const { data, error } = await client
+        .from('system_configs')
+        .select('*');
+      if (error) throw error;
+      const list = (data || []).map(row => row.config_value).filter(Boolean);
+      return normalizeSupabaseResponse(list);
+    }
+
+    if (action === 'getActiveCampaign') {
+      const { data, error } = await client
+        .from('system_configs')
+        .select('*')
+        .eq('config_key', 'active_campaign')
+        .maybeSingle();
+      if (error) throw error;
+      return normalizeSupabaseResponse((data && data.config_value) || null);
+    }
   } catch (err) {
     console.warn(`[Supabase Fallback Activated] Chuyển mạch sang GAS cho action "${action}":`, err.message || err);
     return null;
@@ -313,7 +363,7 @@ export const MUTATION_INVALIDATION_MAP = {
   saveQuiz: ['getQuizBySession'],
   toggleQuizStatus: ['getQuizBySession'],
   submitQuiz: ['getQuizBySession', 'getMemberQuizProfile'],
-  deleteQuiz: ['getQuizBySession'],
+  deleteQuiz: ['getQuizBySession', 'getQuizResultsBySession'],
   resetQuizSubmission: ['getQuizBySession', 'getQuizResultsBySession'],
   resetAllQuizSubmissions: ['getQuizBySession', 'getQuizResultsBySession'],
   recordQuizAnswer: ['getMemberQuizProfile', 'getPersonalQuizPool'],
@@ -324,7 +374,9 @@ export const MUTATION_INVALIDATION_MAP = {
   setActiveCampaign: ['getActiveCampaign', 'getAllCampaigns'],
   saveCampaignConfig: ['getActiveCampaign', 'getAllCampaigns'],
   sendEventBulkEmail: ['getActiveCampaign', 'getAllCampaigns'],
-  redeemPrivilegeVoucher: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAllSubmissions', 'getMemberSubmissions', 'getActiveCampaign']
+  redeemPrivilegeVoucher: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAllSubmissions', 'getMemberSubmissions', 'getActiveCampaign'],
+  claimWeeklyQuests: ['getMemberQuizProfile'],
+  saveArenaResults: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions']
 };
 
 // Bể lưu trữ các request đang chạy để Deduplicate (Chống gọi trùng lặp khi Double-click)
@@ -465,7 +517,21 @@ export function toggleMockMode(forceBool) {
  * @returns {Promise<any>}
  */
 export async function callApi(action, payload = {}, options = {}) {
-  // 1. KIỂM TRA CHẾ ĐỘ MOCK DEV
+  // 1. DUAL-DATABASE FAST READ TỪ SUPABASE:
+  // Các chức năng đọc công khai / danh mục không cần login/email ưu tiên nạp trực tiếp từ Supabase
+  if (SUPABASE_CONFIG.READ_ACTIONS.includes(action) && !options.skipSupabase) {
+    const supaRes = await tryQuerySupabase(action, payload);
+    if (supaRes && supaRes.success) {
+      const isCacheable = API_CONFIG.CACHEABLE_ACTIONS.includes(action) && !options.skipCache;
+      if (isCacheable) {
+        const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload);
+        setLocalCache(`bht_cache_${action}_${payloadStr}`, supaRes);
+      }
+      return supaRes;
+    }
+  }
+
+  // 2. KIỂM TRA CHẾ ĐỘ MOCK DEV (cho các chức năng cần Auth/Email hoặc khi Supabase fallback)
   if (isMockMode()) {
     const mockRes = await handleMockAction(action, payload);
     if (mockRes && mockRes.success) {
@@ -512,18 +578,6 @@ export async function callApi(action, payload = {}, options = {}) {
       // Nếu dữ liệu đã cũ (stale) nhưng trong hạn TTL, trả ngay cho UI và revalidate ngầm 1 lần duy nhất
       revalidateCacheInBackground(apiUrl, action, payload, cacheKey);
       return cachedEntry.data;
-    }
-  }
-
-  // 3.5. THỬ TRUY VẤN SIÊU TỐC TỪ SUPABASE (DUAL-DATABASE FAST READ)
-  // Nếu Supabase chưa cấu hình hoặc gặp sự cố mạng, code tự động chuyển mạch (Circuit Breaker Fallback) xuống GAS
-  if (SUPABASE_CONFIG.READ_ACTIONS.includes(action) && !options.skipSupabase) {
-    const supaRes = await tryQuerySupabase(action, payload);
-    if (supaRes && supaRes.success) {
-      if (isCacheable) {
-        setLocalCache(cacheKey, supaRes);
-      }
-      return supaRes;
     }
   }
 

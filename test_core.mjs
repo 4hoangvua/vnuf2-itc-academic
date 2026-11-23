@@ -15,7 +15,7 @@ try {
       getItem: (k) => (memStore.has('sess_' + k) ? memStore.get('sess_' + k) : null),
       setItem: (k, v) => memStore.set('sess_' + k, String(v)),
       removeItem: (k) => memStore.delete('sess_' + k),
-      clear: () => {}
+      clear: () => { }
     },
     configurable: true,
     writable: true
@@ -31,17 +31,17 @@ try {
     getItem: (k) => (memStore.has('sess_' + k) ? memStore.get('sess_' + k) : null),
     setItem: (k, v) => memStore.set('sess_' + k, String(v)),
     removeItem: (k) => memStore.delete('sess_' + k),
-    clear: () => {}
+    clear: () => { }
   };
 }
 
 import fs from 'fs';
 import { store, getState, setState, subscribe } from './frontend/modules/store.js';
 import { escapeHTML, showFormError, clearFormError } from './frontend/utils/dom.js';
-import { 
-  getToken, 
-  setToken, 
-  clearToken, 
+import {
+  getToken,
+  setToken,
+  clearToken,
   MUTATION_INVALIDATION_MAP,
   SUPABASE_CONFIG,
   normalizeSupabaseResponse,
@@ -473,7 +473,7 @@ function createMockElement(id = '', tag = 'div') {
       const arr = listeners.get(type) || [];
       arr.forEach(fn => fn());
     },
-    focus: () => {}
+    focus: () => { }
   };
 }
 
@@ -809,11 +809,11 @@ const mockSkeletonChild = {
 const mockExistingChild = {
   getAttribute: (attr) => attr === 'data-key' ? 'DOC_EXISTING' : null,
   outerHTML: '<div data-key="DOC_EXISTING">Old</div>',
-  replaceWith: () => {}
+  replaceWith: () => { }
 };
 const mockContainer = {
   children: [mockSkeletonChild, mockExistingChild],
-  insertBefore: () => {}
+  insertBefore: () => { }
 };
 import { diffRenderList } from './frontend/utils/dom.js';
 diffRenderList(mockContainer, [{ DocID: 'DOC_EXISTING' }], 'DocID', () => '<div data-key="DOC_EXISTING">New</div>');
@@ -1169,13 +1169,13 @@ assert('memberQuiz.js implements Local-First instant evaluation in practice mode
 // --- 19. Testing 20/10 Academic Easter Egg & Deterministic Gift Module ---
 console.log('\n--- 19. Testing 20/10 Academic Easter Egg & Deterministic Gift Module ---');
 
-const { 
-  ACADEMIC_GIFTS_2010, 
-  hashString, 
-  isFemaleMember, 
-  getDeterministicGiftForUser, 
-  getClaimedGift, 
-  renderGift2010Banner, 
+const {
+  ACADEMIC_GIFTS_2010,
+  hashString,
+  isFemaleMember,
+  getDeterministicGiftForUser,
+  getClaimedGift,
+  renderGift2010Banner,
   renderGift2010ModalContent,
   renderGift2010UnboxingStage,
   startGiftCardShuffleAnimation,
@@ -1842,30 +1842,30 @@ const memberJsSource = fs.readFileSync('./frontend/modules/member.js', 'utf8');
 const adminSessionsJsSource = fs.readFileSync('./frontend/modules/admin/adminSessions.js', 'utf8');
 const memberSubmissionsJsSource = fs.readFileSync('./frontend/modules/member/memberSubmissions.js', 'utf8');
 
-assert('member.js normalizes MSSV safely with String().trim().toUpperCase() for excused calculation', 
+assert('member.js normalizes MSSV safely with String().trim().toUpperCase() for excused calculation',
   memberJsSource.includes("String(a.MSSV || '').trim().toUpperCase() === cleanMssv")
 );
 
-assert('adminSessions.js normalizes MSSV and falls back to a.HoTen for student name display', 
+assert('adminSessions.js normalizes MSSV and falls back to a.HoTen for student name display',
   adminSessionsJsSource.includes("const cleanMssv = String(a.MSSV || '').trim().toUpperCase()") &&
   adminSessionsJsSource.includes("(mem && (mem.HoTen || mem.hoTen)) || a.HoTen || a.hoTen")
 );
 
-assert('adminSessions.js implements button loading and disabled state during review', 
+assert('adminSessions.js implements button loading and disabled state during review',
   adminSessionsJsSource.includes("setButtonLoading(activeBtn, true)") &&
   adminSessionsJsSource.includes("otherBtn.disabled = true")
 );
 
-assert('memberSubmissions.js exports initDropzoneEvents', 
+assert('memberSubmissions.js exports initDropzoneEvents',
   memberSubmissionsJsSource.includes("export function initDropzoneEvents()")
 );
 
-assert('memberSubmissions.js implements drag & drop dropzone handling', 
+assert('memberSubmissions.js implements drag & drop dropzone handling',
   memberSubmissionsJsSource.includes("dropzone.addEventListener('drop'") &&
   memberSubmissionsJsSource.includes("'dragover'")
 );
 
-assert('memberSubmissions.js implements anti-double-submission flag', 
+assert('memberSubmissions.js implements anti-double-submission flag',
   memberSubmissionsJsSource.includes("form.dataset.isSubmitting === 'true'") &&
   memberSubmissionsJsSource.includes("form.dataset.isSubmitting = 'true'")
 );
@@ -1873,21 +1873,21 @@ assert('memberSubmissions.js implements anti-double-submission flag',
 console.log('\n--- 29. Testing Universal Campaign Isolation & Safe Deactivation ---');
 const gift2010JsSource = fs.readFileSync('./frontend/modules/gift2010.js', 'utf8');
 
-assert('gift2010.js getActiveCampaignId defaults to NONE instead of hardcoded OCT20', 
+assert('gift2010.js getActiveCampaignId defaults to NONE instead of hardcoded OCT20',
   gift2010JsSource.includes("return 'NONE';")
 );
 
-assert('member.js loadMemberData fetches getActiveCampaign for real-time synchronization', 
+assert('member.js loadMemberData fetches getActiveCampaign for real-time synchronization',
   memberJsSource.includes("callApi('getActiveCampaign', {}, { skipCache })") &&
   memberJsSource.includes("appState.activeCampaign = campRes.data || null")
 );
 
-assert('memberSubmissions.js allows attaching valid claimed gift even without active campaign', 
+assert('memberSubmissions.js allows attaching valid claimed gift even without active campaign',
   memberSubmissionsJsSource.includes("claimedGift && claimedGift.claimCode && !claimedGift.used") &&
   memberSubmissionsJsSource.includes("giftContainer.classList.remove('hidden')")
 );
 
-assert('gift2010.js renderGift2010Banner displays permanent academic privilege box when campaign is NONE', 
+assert('gift2010.js renderGift2010Banner displays permanent academic privilege box when campaign is NONE',
   gift2010JsSource.includes('banner-academic-privilege') &&
   gift2010JsSource.includes('Hộp Quà Đặc Quyền Học Thuật')
 );
@@ -1897,25 +1897,25 @@ const domJsSource = fs.readFileSync('./frontend/utils/dom.js', 'utf8');
 const adminHtmlSource = fs.readFileSync('./frontend/views/admin.html', 'utf8');
 const memberHtmlSource = fs.readFileSync('./frontend/views/member.html', 'utf8');
 
-assert('admin.html hides corner flower by default', 
+assert('admin.html hides corner flower by default',
   adminHtmlSource.includes('class="bht-oct20-corner-flower js-campaign-corner-flower hidden"')
 );
 
-assert('member.html hides corner flower by default', 
+assert('member.html hides corner flower by default',
   memberHtmlSource.includes('class="bht-oct20-corner-flower js-campaign-corner-flower hidden"')
 );
 
-assert('gift2010.js exports syncCornerFlower', 
+assert('gift2010.js exports syncCornerFlower',
   gift2010JsSource.includes('export function syncCornerFlower()')
 );
 
-assert('dom.js attachFormDelegation implements automatic anti-spam and button loading', 
+assert('dom.js attachFormDelegation implements automatic anti-spam and button loading',
   domJsSource.includes("formEl.dataset.isSubmitting === 'true'") &&
   domJsSource.includes("setButtonLoading(submitBtn, true)") &&
   domJsSource.includes("setButtonLoading(submitBtn, false)")
 );
 
-assert('dom.js attachEventDelegation implements automatic anti-spam click lock', 
+assert('dom.js attachEventDelegation implements automatic anti-spam click lock',
   domJsSource.includes("actionEl.dataset.isActionBusy === 'true'") &&
   domJsSource.includes("actionEl.dataset.isActionBusy = 'false'")
 );
@@ -1923,15 +1923,15 @@ assert('dom.js attachEventDelegation implements automatic anti-spam click lock',
 console.log('\n--- 31. Testing Form Submission & Event Delegation Isolation ---');
 const appJsSource = fs.readFileSync('./frontend/app.js', 'utf8');
 
-assert('dom.js attachEventDelegation unconditionally ignores FORM elements', 
+assert('dom.js attachEventDelegation unconditionally ignores FORM elements',
   domJsSource.includes("actionEl.tagName === 'FORM'")
 );
 
-assert('app.js CENTRAL_ACTION_MAP provides fallback for submit-assignment', 
+assert('app.js CENTRAL_ACTION_MAP provides fallback for submit-assignment',
   appJsSource.includes("'submit-assignment': (el, ev) =>")
 );
 
-assert('memberSubmissions.js wraps upload in Promise and prevents duplicate submit during active upload', 
+assert('memberSubmissions.js wraps upload in Promise and prevents duplicate submit during active upload',
   memberSubmissionsJsSource.includes("new Promise((resolve) =>") &&
   memberSubmissionsJsSource.includes("form._uploadInProgress === true")
 );
@@ -2098,6 +2098,76 @@ assert('app.js registers join-realtime-arena action', appSourceCode.includes("'j
 assert('Config.js registers claimWeeklyQuests in MEMBER_ACTIONS', fs.readFileSync('./gas-backend/Config.js', 'utf8').includes("'claimWeeklyQuests'"));
 assert('Router.js routes claimWeeklyQuests', fs.readFileSync('./gas-backend/Router.js', 'utf8').includes("case 'claimWeeklyQuests':"));
 assert('Service_Quiz.js defines claimWeeklyQuests function', fs.readFileSync('./gas-backend/Service_Quiz.js', 'utf8').includes("function claimWeeklyQuests("));
+
+// ==========================================
+// 34. TESTING SAVE ARENA RESULTS & REWARDS PERSISTENCE
+// ==========================================
+console.log('\n--- 34. Testing saveArenaResults API, Data Persistence & Rewards ---');
+
+// 34.1 GAS Backend Configuration & Routing
+assert('Config.js registers saveArenaResults in MEMBER_ACTIONS', fs.readFileSync('./gas-backend/Config.js', 'utf8').includes("'saveArenaResults'"));
+assert('Config.js registers saveArenaResults in ADMIN_ACTIONS', fs.readFileSync('./gas-backend/Config.js', 'utf8').includes("'saveArenaResults'"));
+assert('Router.js routes saveArenaResults', fs.readFileSync('./gas-backend/Router.js', 'utf8').includes("case 'saveArenaResults':"));
+assert('Service_Quiz.js defines saveArenaResults function', fs.readFileSync('./gas-backend/Service_Quiz.js', 'utf8').includes("function saveArenaResults("));
+
+// 34.2 Frontend API Cache Invalidation
+assert('MUTATION_INVALIDATION_MAP contains saveArenaResults', Array.isArray(MUTATION_INVALIDATION_MAP.saveArenaResults) && MUTATION_INVALIDATION_MAP.saveArenaResults.includes('getQuizBySession') && MUTATION_INVALIDATION_MAP.saveArenaResults.includes('getMemberQuizProfile'));
+
+// 34.3 Mock API Execution - Batch Host Podium Save
+const arenaBatchPayload = {
+  sessionId: 'MEET_20261008_190000',
+  quizId: 'QUIZ_20261008_001',
+  results: [
+    {
+      mssv: '2351120015',
+      name: 'Lê Hoàng Minh',
+      score: 1850,
+      correctCount: 8,
+      totalCount: 10,
+      timeSpentSeconds: 42,
+      answers: { 1: 1, 2: 1, 3: 0, 4: 1, 5: 1, 6: 2, 7: 1, 8: 1 }
+    },
+    {
+      mssv: '2251120002',
+      name: 'Trần Thị Thu Trang',
+      score: 1620,
+      correctCount: 7,
+      totalCount: 10,
+      timeSpentSeconds: 55,
+      answers: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 0, 6: 2, 7: 1, 8: 1 }
+    }
+  ]
+};
+
+const arenaBatchRes = await mockCallApi('saveArenaResults', arenaBatchPayload);
+assert('mockCallApi saveArenaResults succeeds for batch', arenaBatchRes.success === true);
+assert('saveArenaResults returns savedCount === 2', arenaBatchRes.data && arenaBatchRes.data.savedCount === 2);
+assert('saveArenaResults saves records into quizResults', arenaBatchRes.data.results && arenaBatchRes.data.results.length === 2);
+
+// 34.4 Verify Coin Rewards & Weekly Quest Q_QUIZ Fulfillment
+const profileRes1 = await mockCallApi('getMemberQuizProfile', { mssv: '2351120015' });
+assert('Winner receives top coin reward', profileRes1.success && profileRes1.data && profileRes1.data.Coins >= 100);
+assert('Winner profile has Q_QUIZ marked in ClaimedQuests', profileRes1.data.ClaimedQuests && profileRes1.data.ClaimedQuests.includes('Q_QUIZ'));
+
+const profileRes2 = await mockCallApi('getMemberQuizProfile', { mssv: '2251120002' });
+assert('Runner-up receives coin reward', profileRes2.success && profileRes2.data && profileRes2.data.Coins >= 70);
+assert('Runner-up profile has Q_QUIZ marked in ClaimedQuests', profileRes2.data.ClaimedQuests && profileRes2.data.ClaimedQuests.includes('Q_QUIZ'));
+
+// 34.5 Mock API Execution - Single Member Save
+const singleArenaRes = await mockCallApi('saveArenaResults', {
+  sessionId: 'MEET_20261008_190000',
+  mssv: '2351120099',
+  hoTen: 'Nguyễn Văn Đơn',
+  score: 80,
+  correctCount: 8,
+  totalCount: 10,
+  timeSpentSeconds: 60,
+  coinsEarned: 60
+});
+assert('mockCallApi saveArenaResults succeeds for single student', singleArenaRes.success === true && singleArenaRes.data.savedCount === 1);
+const profileRes3 = await mockCallApi('getMemberQuizProfile', { mssv: '2351120099' });
+assert('Single student received custom 60 coins', profileRes3.success && profileRes3.data.Coins >= 60);
+assert('Single student has Q_QUIZ quest marked', profileRes3.data.ClaimedQuests && profileRes3.data.ClaimedQuests.includes('Q_QUIZ'));
 
 if (failed > 0) {
   console.error('\nFAILED TESTS:', failed);

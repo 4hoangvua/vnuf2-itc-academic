@@ -619,118 +619,141 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
         </div>
       </div>
 
-      <!-- 3. ACTION HUB: BẮT ĐẦU THI HOẶC VÀO PHÒNG ÔN LUYỆN -->
-      <div class="bht-card p-5 sm:p-7 bg-surface border border-hairline space-y-3.5 sm:space-y-4 text-center">
-        ${!hasOfficialResult ? `
-          <!-- CHƯA THI CHÍNH THỨC -->
-          <div class="max-w-md mx-auto space-y-1.5 sm:space-y-2">
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-accent-soft text-accent mx-auto flex items-center justify-center text-lg sm:text-xl">
-              <i class="fa-solid fa-stopwatch"></i>
+      <!-- 3. ACTION HUB: 2 CHẾ ĐỘ THI ĐẤU ĐẤU TRƯỜNG & ÔN LUYỆN TOÀN MÀN HÌNH -->
+      <div id="realtime-arena-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- CHẾ ĐỘ 1: ĐẤU TRƯỜNG TRỰC TIẾP (THI ĐẤU XẾP HẠNG) -->
+        <div class="bht-card p-5 sm:p-6 bg-surface border-2 ${hasOfficialResult ? 'border-hairline bg-surface/70' : (isOpen ? 'border-accent/40 shadow-md' : 'border-hairline')} transition-all flex flex-col justify-between text-left space-y-4 shadow-sm relative overflow-hidden group">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-2xl ${hasOfficialResult ? 'bg-emerald-500/10 text-emerald-600' : (isOpen ? 'bg-accent text-accent-fg' : 'bg-subtle text-ink-muted')} flex items-center justify-center text-lg font-bold shadow-xs">
+                <i class="fa-solid ${hasOfficialResult ? 'fa-circle-check' : (isOpen ? 'fa-tower-broadcast animate-pulse' : 'fa-lock')}"></i>
+              </div>
+              ${hasOfficialResult ? `
+                <span class="bht-badge bht-badge-ok font-bold text-[11px] px-2 py-0.5">
+                  <i class="fa-solid fa-check mr-1"></i> Đã Hoàn Thành
+                </span>
+              ` : (isOpen ? `
+                <span class="bht-badge bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold text-[11px] px-2 py-0.5 border border-rose-500/20">
+                  <i class="fa-solid fa-circle text-[8px] mr-1 text-rose-500 animate-ping"></i> Đang Mở Thi Đấu
+                </span>
+              ` : `
+                <span class="bht-badge bg-subtle text-ink-muted font-medium text-[11px] px-2 py-0.5">
+                  <i class="fa-solid fa-clock mr-1"></i> Chưa Kích Hoạt
+                </span>
+              `)}
             </div>
-            <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Bài Thi Đánh Giá Cuối Buổi</h4>
-            <p class="text-xs text-ink-muted leading-relaxed">
-              Mỗi sinh viên chỉ được làm bài tính điểm trong thời gian ${thoiGianPhut} phút để xếp hạng cuối buổi. Sau khi nộp bài, bạn có thể vào phòng ôn luyện tự do.
-            </p>
+            <div>
+              <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Đấu Trường Trắc Nghiệm</h4>
+              ${hasOfficialResult ? `
+                <p class="text-xs text-ink-muted leading-relaxed mt-1">
+                  Bạn đã hoàn thành Đấu trường của chuyên đề này. Kết quả của bạn đã được chốt trên <strong>Bảng xếp hạng chính thức</strong>: <strong class="text-accent font-mono text-sm">${userResult.DiemSo} điểm</strong> (${userResult.SoCauDung}/${userResult.TongSoCau} câu đúng).
+                </p>
+              ` : (isOpen ? `
+                <p class="text-xs text-ink-muted leading-relaxed mt-1">
+                  Phòng thi đấu trực tiếp đang mở! Hãy tham gia ngay để chọn linh vật, đua tốc độ cùng cả lớp trên máy chiếu và nhận thưởng Xu CLB.
+                </p>
+              ` : `
+                <p class="text-xs text-ink-muted leading-relaxed mt-1">
+                  Ban Quản Trị chưa kích hoạt Đấu trường cho buổi sinh hoạt này. Vui lòng chờ Admin mở phòng máy chiếu tại buổi học.
+                </p>
+              `)}
+            </div>
           </div>
 
-          <div class="pt-1 sm:pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
-            ${isOpen ? `
+          <div class="pt-2 space-y-2">
+            ${hasOfficialResult ? `
+              <div class="p-2.5 rounded-xl bg-accent-soft/40 border border-accent/20 text-center text-xs text-ink-muted flex items-center justify-center gap-2 font-mono">
+                <i class="fa-solid fa-shield-halved text-accent"></i>
+                <span>Điểm thi đã chốt • Không thể thi lại</span>
+              </div>
+            ` : (isOpen ? `
               <button 
                 type="button"
-                data-action="start-official-quiz"
+                data-action="join-realtime-arena"
                 data-session-id="${sid}"
                 data-quiz-id="${qid}"
-                class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-semibold shadow-md px-6 sm:px-8 w-full sm:w-auto justify-center"
+                class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-bold shadow-md w-full justify-center group-hover:scale-[1.01] transition-transform"
               >
-                <i class="fa-solid fa-play text-xs mr-2"></i>
-                <span>Bắt Đầu Làm Bài Thi</span>
+                <i class="fa-solid fa-right-to-bracket text-xs mr-2"></i>
+                <span>Tham Gia Đấu Trường Ngay</span>
               </button>
             ` : `
+              <button 
+                type="button"
+                disabled
+                class="bht-btn bg-subtle text-ink-muted cursor-not-allowed w-full justify-center opacity-70"
+              >
+                <i class="fa-solid fa-lock text-xs mr-2"></i>
+                <span>Chờ Host Mở Phòng</span>
+              </button>
+            `)}
+            <div class="flex items-center justify-center gap-3 text-[11px] text-ink-muted font-mono">
+              <span><i class="fa-solid fa-coins text-amber-500 mr-1"></i>Thưởng Xu CLB</span>
+              <span>•</span>
+              <span><i class="fa-solid fa-trophy text-accent mr-1"></i>Đua Top 1-2-3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHẾ ĐỘ 2: PHÒNG ÔN LUYỆN TOÀN MÀN HÌNH (LUYỆN TẬP TỰ DO) -->
+        <div class="bht-card p-5 sm:p-6 bg-surface border-2 ${hasOfficialResult ? 'border-accent shadow-md' : 'border-hairline hover:border-hairline/80'} transition-all flex flex-col justify-between text-left space-y-4">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-2xl ${hasOfficialResult ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent'} flex items-center justify-center text-lg shadow-xs">
+                <i class="fa-solid fa-book-open-reader"></i>
+              </div>
+              <span class="bht-badge ${hasOfficialResult ? 'bht-badge-ok' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'} font-medium text-[11px] px-2 py-0.5">
+                ${hasOfficialResult ? 'Khuyên Dùng' : 'Luyện Tập Tự Do'}
+              </span>
+            </div>
+            <div>
+              <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Phòng Ôn Luyện Toàn Màn Hình</h4>
+              <p class="text-xs text-ink-muted leading-relaxed mt-1">
+                ${hasOfficialResult 
+                  ? 'Điểm Đấu trường của bạn đã được bảo lưu an toàn. Bạn có thể vào phòng ôn luyện để làm lại vô hạn lần, xem lời giải chi tiết và củng cố kiến thức mà <strong>không ảnh hưởng đến điểm số đã chốt</strong>.'
+                  : 'Làm lại vô hạn lần, không giới hạn thời gian, hiển thị giải thích chi tiết ngay sau mỗi câu. Bạn có thể luyện tập trước khi bước vào Đấu trường chính thức.'}
+              </p>
+            </div>
+          </div>
+
+          <div class="pt-2 space-y-2">
+            <div class="flex flex-col sm:flex-row gap-2">
               <button 
                 type="button"
                 data-action="start-practice-quiz"
                 data-session-id="${sid}"
                 data-quiz-id="${qid}"
-                class="bht-btn bht-btn-secondary bht-btn-md sm:bht-btn-lg font-semibold px-6 sm:px-8 w-full sm:w-auto justify-center"
+                class="bht-btn ${hasOfficialResult ? 'bht-btn-primary' : 'bht-btn-secondary'} bht-btn-md sm:bht-btn-lg font-semibold w-full justify-center"
               >
-                <i class="fa-solid fa-bolt text-xs mr-2 text-accent"></i>
-                <span>Vào Phòng Ôn Luyện Thử Sức</span>
+                <i class="fa-solid fa-expand text-xs mr-2 ${hasOfficialResult ? '' : 'text-accent'}"></i>
+                <span>Vào Phòng Ôn Luyện Toàn Màn Hình</span>
               </button>
-            `}
-          </div>
-        ` : `
-          <!-- ĐÃ HOÀN THÀNH BÀI THI CHÍNH THỨC -->
-          <div class="max-w-md mx-auto space-y-1.5 sm:space-y-2">
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-lg sm:text-xl">
-              <i class="fa-solid fa-graduation-cap"></i>
+              ${/* Legacy 10-minute quiz preserved in code for backward compatibility */ ''}
+              <button type="button" data-action="start-official-quiz" data-session-id="${sid}" data-quiz-id="${qid}" class="hidden" aria-hidden="true" style="display:none"></button>
+              ${hasOfficialResult ? `
+                <button 
+                  type="button" 
+                  data-action="open-quiz-review-drawer" 
+                  class="bht-btn bht-btn-ghost bht-btn-md text-ink-muted hover:text-ink shrink-0 justify-center"
+                  title="Xem lời giải chi tiết"
+                >
+                  <i class="fa-solid fa-clipboard-check text-xs mr-1 text-accent"></i>
+                  <span>Xem Lời Giải</span>
+                </button>
+              ` : ''}
             </div>
-            <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Phòng Ôn Luyện Toàn Màn Hình</h4>
-            <p class="text-xs text-ink-muted leading-relaxed">
-              Điểm thi của bạn đã được chốt. Hãy vào phòng ôn luyện toàn màn hình để làm lại vô hạn lần, đọc giải thích chi tiết và củng cố kiến thức!
-            </p>
-          </div>
-
-          <div class="pt-1 sm:pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-            <button 
-              type="button"
-              data-action="start-practice-quiz"
-              data-session-id="${sid}"
-              data-quiz-id="${qid}"
-              class="bht-btn bht-btn-primary bht-btn-md font-semibold px-5 sm:px-6 w-full sm:w-auto justify-center"
-            >
-              <i class="fa-solid fa-expand text-xs mr-2"></i>
-              <span class="hidden sm:inline">Vào Phòng Ôn Luyện Toàn Màn Hình</span>
-              <span class="sm:hidden">Vào Phòng Ôn Luyện</span>
-            </button>
-
             ${wrongIds.length > 0 ? `
               <button 
                 type="button" 
                 data-action="switch-quiz-pool" 
                 data-pool="wrong" 
-                class="bht-btn bht-btn-secondary bht-btn-md font-medium text-rose-500 hover:text-rose-600 w-full sm:w-auto justify-center"
+                class="bht-btn bht-btn-ghost bht-btn-xs text-rose-500 hover:text-rose-600 w-full justify-center font-mono"
               >
-                <i class="fa-solid fa-bullseye text-xs mr-1.5"></i>
-                <span>Ôn ${wrongIds.length} câu làm sai</span>
+                <i class="fa-solid fa-bullseye text-[10px] mr-1.5"></i>
+                <span>Ôn lại ${wrongIds.length} câu đã từng làm sai</span>
               </button>
             ` : ''}
-
-            <button 
-              type="button" 
-              data-action="open-quiz-review-drawer" 
-              class="bht-btn bht-btn-ghost bht-btn-md text-ink-muted hover:text-ink w-full sm:w-auto justify-center"
-            >
-              <i class="fa-solid fa-clipboard-check text-xs mr-1.5 text-accent"></i>
-              <span>Xem Lời Giải Chi Tiết</span>
-            </button>
           </div>
-        `}
-      </div>
-
-      <!-- REALTIME QUIZ ARENA SECTION -->
-      <div id="realtime-arena-container" class="space-y-3">
-        <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center text-lg shrink-0">
-              <i class="fa-solid fa-tower-broadcast"></i>
-            </div>
-            <div>
-              <h4 class="font-bold text-sm text-ink flex items-center gap-2">
-                <span>Đấu Trường Trắc Nghiệm Realtime</span>
-                <span class="bht-badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] py-0 px-1.5 font-bold animate-pulse">Trực tiếp</span>
-              </h4>
-              <p class="text-xs text-ink-muted">Thi đấu đồng thời với các thành viên khác trong phòng học qua Supabase Realtime</p>
-            </div>
-          </div>
-          <button 
-            type="button" 
-            data-action="join-realtime-arena" 
-            data-session-id="${sid}"
-            class="bht-btn bht-btn-secondary bht-btn-sm shrink-0 w-full sm:w-auto justify-center"
-          >
-            <i class="fa-solid fa-right-to-bracket text-xs mr-1.5 text-accent"></i>
-            <span>Vào Đấu Trường</span>
-          </button>
         </div>
       </div>
 

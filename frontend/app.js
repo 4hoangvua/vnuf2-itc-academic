@@ -94,6 +94,9 @@ import {
   hostBroadcastNextQuestion,
   hostBroadcastReveal,
   hostBroadcastFinish,
+  memberToggleArenaSound,
+  setMemberArenaAvatar,
+  checkAutoReconnectArena,
   triggerClickBlossom,
   handleReplayGiftUnboxing,
   handleSkipGiftShuffle
@@ -193,7 +196,13 @@ import {
   adminStartArenaQuestion,
   adminRevealArenaAnswer,
   adminShowLeaderboard,
-  adminShowPodium
+  adminShowPodium,
+  adminSetArenaDuration,
+  adminToggleStreakBonus,
+  adminToggleHostSound,
+  adminKickArenaMember,
+  adminTogglePauseArena,
+  adminSaveAndRewardArena
 } from './modules/admin/adminArenaHost.js';
 
 import {
@@ -262,6 +271,8 @@ const CENTRAL_ACTION_MAP = {
   'join-realtime-arena': (el, ev, ds) => joinRealtimeQuizArena(ds.sessionId, ds.quizId),
   'leave-realtime-arena': () => leaveRealtimeQuizArena(),
   'select-arena-choice': (el, ev, ds) => submitRealtimeArenaAnswer(Number(ds.choiceIndex)),
+  'member-select-arena-avatar': (el, ev, ds) => setMemberArenaAvatar(ds.avatarId),
+  'member-toggle-arena-sound': () => memberToggleArenaSound(),
   'open-admin-arena-host': (el, ev, ds) => openAdminArenaHost(ds.sessionId, ds.quizId),
   'close-admin-arena-host': () => closeAdminArenaHost(),
   'host-start-first-question': () => adminStartArenaQuestion(0),
@@ -269,6 +280,12 @@ const CENTRAL_ACTION_MAP = {
   'host-view-leaderboard': () => adminShowLeaderboard(),
   'host-start-next-question': () => adminStartArenaQuestion(null),
   'host-finish-game': () => adminShowPodium(),
+  'host-set-duration': (el, ev, ds) => adminSetArenaDuration(ds.duration),
+  'host-toggle-streak-bonus': () => adminToggleStreakBonus(),
+  'host-toggle-sound': () => adminToggleHostSound(),
+  'host-kick-member': (el, ev, ds) => adminKickArenaMember(ds.mssv),
+  'host-toggle-pause': () => adminTogglePauseArena(),
+  'host-save-arena-rewards': (el) => adminSaveAndRewardArena(el),
   'arena-host-start-question': () => hostBroadcastNextQuestion(),
   'arena-host-reveal': () => hostBroadcastReveal(),
   'arena-host-finish': () => hostBroadcastFinish(),
@@ -577,6 +594,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 7. Kiểm tra phiên đăng nhập an toàn
   checkAuthSession();
+
+  // 7b. Tự động kiểm tra và kết nối lại Đấu trường Realtime nếu có session dang dở
+  checkAutoReconnectArena();
 
   // 8. Lắng nghe thay đổi URL Hash cho điều hướng SPA mượt mà
   window.addEventListener('hashchange', () => {

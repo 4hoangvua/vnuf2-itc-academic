@@ -216,7 +216,13 @@ CREATE POLICY "Anon can view realtime rooms" ON realtime_quiz_rooms
 CREATE POLICY "Anon can view system configs" ON system_configs
     FOR SELECT TO anon USING (true);
 
--- 3.2. KHÓA CHẶT QUYỀN GHI ĐỐI VỚI ANON KEY (MUTATION GUARDS)
+-- 3.2. CẤP QUYỀN TRUY CẬP ĐỌC CÔNG KHAI (READ PRIVILEGES CHO ROLE ANON & AUTHENTICATED)
+-- Bắt buộc trong PostgreSQL để PostgREST cho phép vai trò anon đọc dữ liệu trước khi áp dụng RLS
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
+
+-- 3.3. KHÓA CHẶT QUYỀN GHI ĐỐI VỚI ANON KEY (MUTATION GUARDS)
 -- Toàn bộ quyền GHI (INSERT, UPDATE, DELETE) bắt buộc ủy quyền cho
 -- Google Apps Script thông qua SUPABASE_SERVICE_ROLE_KEY.
 CREATE POLICY "Deny anon insert to attendance_sessions" ON attendance_sessions FOR INSERT TO anon WITH CHECK (false);

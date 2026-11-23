@@ -30,6 +30,7 @@ import {
   setCurrentMemberDetailSessionId 
 } from '../member.js';
 import { getClaimedGift } from '../gift2010.js';
+import { playTing, playBuzz, playTick, playFanfare, isSoundEnabled, toggleSound } from '../../utils/sound.js';
 
 // State Quản lý Trắc nghiệm Ôn tập cho Member (Single-Question Focus & Gamification)
 export let currentMemberQuiz = null;
@@ -886,13 +887,67 @@ export async function handleApplyQuizBonusVoucher(sessionId, giftCode) {
 // ====================================================================
 // PHÂN HỆ ĐẤU TRƯỜNG TRẮC NGHIỆM REALTIME (REALTIME QUIZ ARENA)
 // Sử dụng Supabase Realtime Broadcast / Presence cho 30-50 thành viên
+// Tuân thủ nghiêm ngặt ui-design-rule.md (Editorial Academic Studio)
 // ====================================================================
+
+export const ARENA_MASCOTS = [
+  { id: 'owl', icon: '🦉', label: 'Cú Thông Thái' },
+  { id: 'lion', icon: '🦁', label: 'Sư Tử Trí Tuệ' },
+  { id: 'fox', icon: '🦊', label: 'Cáo Nhanh Trí' },
+  { id: 'panda', icon: '🐼', label: 'Gấu Bền Bỉ' },
+  { id: 'rocket', icon: '🚀', label: 'Tên Lửa Tốc Độ' },
+  { id: 'lightning', icon: '⚡', label: 'Tia Chớp Năng Lượng' },
+  { id: 'grad', icon: '🎓', label: 'Mũ Cử Nhân' },
+  { id: 'coder', icon: '💻', label: 'Lập Trình Viên' }
+];
+
+/**
+ * Lấy ID avatar linh vật hiện tại của sinh viên
+ * @returns {string}
+ */
+export function getMemberArenaAvatar() {
+  if (typeof sessionStorage !== 'undefined') {
+    return sessionStorage.getItem('bht_arena_avatar') || 'owl';
+  }
+  return 'owl';
+}
+
+/**
+ * Lấy biểu tượng emoji của avatar linh vật
+ * @returns {string}
+ */
+export function getMemberArenaAvatarIcon() {
+  const currentId = getMemberArenaAvatar();
+  const m = ARENA_MASCOTS.find(x => x.id === currentId);
+  return m ? m.icon : '🦉';
+}
+
+/**
+ * Chọn avatar linh vật mới
+ * @param {string} avatarId
+ */
+export function setMemberArenaAvatar(avatarId) {
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.setItem('bht_arena_avatar', avatarId);
+  }
+  renderRealtimeArenaUI();
+}
+
+/**
+ * Bật/tắt âm thanh Đấu trường phía Member
+ */
+export function memberToggleArenaSound() {
+  const isEnabled = toggleSound();
+  renderRealtimeArenaUI();
+  showToast(`Âm thanh Đấu trường: ${isEnabled ? 'BẬT 🔔' : 'TẮT 🔇'}`, 'info');
+}
 
 export let realtimeArenaChannel = null;
 export let realtimeArenaState = {
   sessionId: null,
   quizId: null,
   isConnected: false,
+  isPaused: false,
   currentQuestion: null,
   currentQuestionIndex: 0,
   timeRemainingSec: 0,
@@ -903,9 +958,11 @@ export let realtimeArenaState = {
   leaderboard: [],
   totalScore: 0,
   streak: 0,
+  maxStreak: 0,
   lastPoints: 0,
   lastCorrect: null,
-  isFinished: false
+  isFinished: false,
+  rewardsSaved: false
 };
 
 const KAHOOT_STYLES = [
@@ -919,29 +976,73 @@ const KAHOOT_STYLES = [
  * Tham gia phòng đấu trường trắc nghiệm trực tiếp của buổi sinh hoạt
  * @param {string} sessionId Mã buổi sinh hoạt
  * @param {string} quizId Mã đề trắc nghiệm
+ * @param {object} options Các tùy chọn (isReconnect: boolean)
  */
-export async function joinRealtimeQuizArena(sessionId, quizId) {
+export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
   if (!sessionId) return;
   const user = getCurrentMemberUser();
   const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : 'GUEST';
   const name = (user && (user.hoTen || user.HoTen)) ? String(user.hoTen || user.HoTen).trim() : mssv;
+  const avatar = getMemberArenaAvatarIcon();
 
-  showGlobalLoading('Đang kết nối vào Đấu Trường Trắc Nghiệm Trực Tiếp...');
+  // Kế thừa cơ chế cũ: Nếu sinh viên đã có kết quả thi chính thức rồi -> Khóa thi đấu lại, chuyển sang phòng ôn luyện
+  if (!options.isReconnect && currentMemberQuizResult && currentMemberQuizResult.IsOfficial !== false) {
+    showToast('Bạn đã hoàn thành Đấu trường của buổi học này! Đang chuyển sang phòng ôn luyện...', 'info');
+    handleStartPracticeQuiz(sessionId, quizId);
+    return;
+  }
+
+  if (!options.isReconnect) {
+    showGlobalLoading('Đang kết nối vào Đấu Trường Trắc Nghiệm Trực Tiếp...');
+  }
 
   try {
     const supabase = await getSupabaseClient();
     if (!supabase) {
-      hideGlobalLoading();
+      if (!options.isReconnect) hideGlobalLoading();
       showToast('Đấu trường trực tiếp yêu cầu kết nối Supabase Client!', 'info');
       return;
     }
 
     // Rời phòng cũ nếu có
-    leaveRealtimeQuizArena();
+    if (!options.isReconnect) {
+      leaveRealtimeQuizArena();
+    } else if (realtimeArenaChannel) {
+      try { realtimeArenaChannel.unsubscribe(); } catch (e) {}
+      realtimeArenaChannel = null;
+    }
 
     realtimeArenaState.sessionId = sessionId;
     realtimeArenaState.quizId = quizId;
     realtimeArenaState.isConnected = false;
+    realtimeArenaState.isPaused = false;
+
+    // Phục hồi điểm số nếu là lượt Reconnect
+    if (options.isReconnect && typeof sessionStorage !== 'undefined') {
+      try {
+        const savedPlayerState = JSON.parse(sessionStorage.getItem('bht_arena_player_state') || '{}');
+        if (savedPlayerState.totalScore !== undefined) realtimeArenaState.totalScore = savedPlayerState.totalScore;
+        if (savedPlayerState.streak !== undefined) realtimeArenaState.streak = savedPlayerState.streak;
+        if (savedPlayerState.maxStreak !== undefined) realtimeArenaState.maxStreak = savedPlayerState.maxStreak;
+      } catch (e) {}
+    } else {
+      realtimeArenaState.totalScore = 0;
+      realtimeArenaState.streak = 0;
+      realtimeArenaState.maxStreak = 0;
+      realtimeArenaState.lastPoints = 0;
+      realtimeArenaState.lastCorrect = null;
+      realtimeArenaState.isFinished = false;
+      realtimeArenaState.rewardsSaved = false;
+    }
+
+    // Lưu session ID vào sessionStorage để hỗ trợ Auto-Reconnect
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('bht_arena_active_session', JSON.stringify({
+        sessionId,
+        quizId,
+        joinedAt: Date.now()
+      }));
+    }
 
     const channelName = `quiz_arena_${sessionId}`;
     const channel = supabase.channel(channelName, {
@@ -954,6 +1055,55 @@ export async function joinRealtimeQuizArena(sessionId, quizId) {
       })
       .on('broadcast', { event: 'ARENA_ANSWER_REVEAL' }, ({ payload }) => {
         handleArenaReceiveReveal(payload);
+      })
+      .on('broadcast', { event: 'ARENA_PAUSE' }, ({ payload }) => {
+        if (realtimeArenaState.timerInterval) {
+          clearInterval(realtimeArenaState.timerInterval);
+          realtimeArenaState.timerInterval = null;
+        }
+        realtimeArenaState.isPaused = true;
+        if (payload && payload.timeRemainingSec !== undefined) {
+          realtimeArenaState.timeRemainingSec = payload.timeRemainingSec;
+        }
+        renderRealtimeArenaUI();
+      })
+      .on('broadcast', { event: 'ARENA_RESUME' }, ({ payload }) => {
+        realtimeArenaState.isPaused = false;
+        if (payload && payload.timeRemainingSec !== undefined) {
+          realtimeArenaState.timeRemainingSec = payload.timeRemainingSec;
+        }
+        if (realtimeArenaState.timerInterval) {
+          clearInterval(realtimeArenaState.timerInterval);
+        }
+        realtimeArenaState.timerInterval = setInterval(() => {
+          realtimeArenaState.timeRemainingSec--;
+          if (realtimeArenaState.timeRemainingSec <= 5 && realtimeArenaState.timeRemainingSec > 0) {
+            playTick();
+          }
+          if (realtimeArenaState.timeRemainingSec <= 0) {
+            clearInterval(realtimeArenaState.timerInterval);
+            realtimeArenaState.timerInterval = null;
+          }
+          const timerEl = document.getElementById('arena-countdown-timer');
+          if (timerEl) timerEl.textContent = `${Math.max(0, realtimeArenaState.timeRemainingSec)}s`;
+        }, 1000);
+        renderRealtimeArenaUI();
+      })
+      .on('broadcast', { event: 'ARENA_KICK_MEMBER' }, ({ payload }) => {
+        if (payload && payload.mssv && payload.mssv.toUpperCase() === mssv) {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem('bht_arena_active_session');
+            sessionStorage.removeItem('bht_arena_player_state');
+          }
+          leaveRealtimeQuizArena();
+          showToast('Bạn đã bị Host mời ra khỏi phòng Đấu trường!', 'warn');
+        }
+      })
+      .on('broadcast', { event: 'ARENA_REWARDS_SAVED' }, () => {
+        realtimeArenaState.rewardsSaved = true;
+        showToast('🎉 Phần thưởng Đấu trường đã được lưu vào hồ sơ cá nhân của bạn!', 'success');
+        playFanfare();
+        renderRealtimeArenaUI();
       })
       .on('broadcast', { event: 'STUDENT_ANSWER' }, ({ payload }) => {
         if (payload) {
@@ -978,24 +1128,54 @@ export async function joinRealtimeQuizArena(sessionId, quizId) {
         if (payload && payload.leaderboard) {
           realtimeArenaState.leaderboard = payload.leaderboard;
         }
+        playFanfare();
         showToast('Trận đấu trắc nghiệm trực tiếp đã kết thúc!', 'success');
         renderRealtimeArenaUI();
       })
       .subscribe((status) => {
-        hideGlobalLoading();
+        if (!options.isReconnect) hideGlobalLoading();
         if (status === 'SUBSCRIBED') {
           realtimeArenaState.isConnected = true;
           realtimeArenaChannel = channel;
-          showToast(`Đã tham gia phòng Đấu trường ${sessionId}!`, 'success');
-          channel.track({ mssv, name, joinedAt: new Date().toISOString() });
+          if (!options.isReconnect) {
+            showToast(`Đã tham gia phòng Đấu trường ${sessionId}!`, 'success');
+          } else {
+            showToast(`Đã tự động kết nối lại Đấu trường (${sessionId})!`, 'info');
+          }
+          channel.track({ mssv, name, avatar, joinedAt: new Date().toISOString() });
           renderRealtimeArenaUI();
         }
       });
 
   } catch (err) {
-    hideGlobalLoading();
+    if (!options.isReconnect) hideGlobalLoading();
     console.error('[Realtime Arena Join Error]:', err);
     showToast('Lỗi kết nối phòng đấu trường: ' + (err.message || err.toString()), 'error');
+  }
+}
+
+/**
+ * Tự động kết nối lại Đấu trường nếu có phiên làm việc dở dang trong sessionStorage
+ */
+export function checkAutoReconnectArena() {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const activeStr = sessionStorage.getItem('bht_arena_active_session');
+    if (!activeStr) return;
+    const active = JSON.parse(activeStr);
+    const now = Date.now();
+    // Tự động khôi phục nếu tham gia trong vòng 2 giờ
+    if (active.sessionId && (now - (active.joinedAt || 0) < 2 * 3600 * 1000)) {
+      if (!realtimeArenaState.isConnected) {
+        console.log('[Arena Auto-Reconnect]: Phục hồi kết nối phòng', active.sessionId);
+        joinRealtimeQuizArena(active.sessionId, active.quizId, { isReconnect: true });
+      }
+    } else {
+      sessionStorage.removeItem('bht_arena_active_session');
+      sessionStorage.removeItem('bht_arena_player_state');
+    }
+  } catch (e) {
+    console.warn('[Arena Auto-Reconnect Warning]:', e);
   }
 }
 
@@ -1014,20 +1194,23 @@ export function leaveRealtimeQuizArena() {
     realtimeArenaChannel = null;
   }
   realtimeArenaState.isConnected = false;
+  realtimeArenaState.isPaused = false;
   realtimeArenaState.currentQuestion = null;
   realtimeArenaState.selectedAnswerIndex = null;
   realtimeArenaState.revealedResult = null;
   realtimeArenaState.isFinished = false;
   realtimeArenaState.isShowingLeaderboard = false;
-  realtimeArenaState.isShowingLeaderboard = false;
+
+  // Xóa session storage
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.removeItem('bht_arena_active_session');
+    sessionStorage.removeItem('bht_arena_player_state');
+  }
 
   renderRealtimeArenaUI();
   showToast('Đã rời khỏi phòng Đấu trường.', 'info');
 }
 
-/**
- * Xử lý khi nhận được câu hỏi mới từ Host
- */
 /**
  * Xử lý khi nhận được câu hỏi từ Host
  */
@@ -1042,6 +1225,7 @@ function handleArenaReceiveQuestion(payload) {
   realtimeArenaState.currentQuestion = payload.question;
   realtimeArenaState.currentQuestionIndex = payload.questionIndex || 0;
   realtimeArenaState.timeRemainingSec = payload.durationSec || 20;
+  realtimeArenaState.isPaused = false;
   realtimeArenaState.selectedAnswerIndex = null;
   realtimeArenaState.revealedResult = null;
   realtimeArenaState.isFinished = false;
@@ -1049,6 +1233,11 @@ function handleArenaReceiveQuestion(payload) {
 
   realtimeArenaState.timerInterval = setInterval(() => {
     realtimeArenaState.timeRemainingSec--;
+
+    if (realtimeArenaState.timeRemainingSec <= 5 && realtimeArenaState.timeRemainingSec > 0) {
+      playTick();
+    }
+
     if (realtimeArenaState.timeRemainingSec <= 0) {
       clearInterval(realtimeArenaState.timerInterval);
       realtimeArenaState.timerInterval = null;
@@ -1070,6 +1259,7 @@ function handleArenaReceiveReveal(payload) {
   }
 
   realtimeArenaState.revealedResult = payload;
+  realtimeArenaState.isPaused = false;
 
   const user = getCurrentMemberUser();
   const myMssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
@@ -1079,7 +1269,26 @@ function handleArenaReceiveReveal(payload) {
     realtimeArenaState.lastPoints = myRes.points || 0;
     realtimeArenaState.totalScore = myRes.totalScore || 0;
     realtimeArenaState.streak = myRes.streak || 0;
+    realtimeArenaState.maxStreak = Math.max(realtimeArenaState.maxStreak || 0, myRes.streak || 0);
     realtimeArenaState.lastCorrect = myRes.isCorrect;
+
+    // Phát âm thanh phản hồi
+    if (myRes.isCorrect) {
+      playTing();
+    } else {
+      playBuzz();
+    }
+
+    // Lưu state người chơi vào sessionStorage để phòng F5 / rớt mạng
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('bht_arena_player_state', JSON.stringify({
+        totalScore: realtimeArenaState.totalScore,
+        streak: realtimeArenaState.streak,
+        maxStreak: realtimeArenaState.maxStreak,
+        lastPoints: realtimeArenaState.lastPoints,
+        lastCorrect: realtimeArenaState.lastCorrect
+      }));
+    }
   }
 
   renderRealtimeArenaUI();
@@ -1096,6 +1305,14 @@ export function submitRealtimeArenaAnswer(answerIndex) {
   const user = getCurrentMemberUser();
   const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : 'GUEST';
   const name = (user && (user.hoTen || user.HoTen)) ? String(user.hoTen || user.HoTen).trim() : mssv;
+  const avatar = getMemberArenaAvatarIcon();
+
+  // Kế thừa cơ chế cũ: Nếu sinh viên đã có kết quả thi chính thức rồi -> Khóa thi đấu lại, chuyển sang phòng ôn luyện
+  if (!options.isReconnect && currentMemberQuizResult && currentMemberQuizResult.IsOfficial !== false) {
+    showToast('Bạn đã hoàn thành Đấu trường của buổi học này! Đang chuyển sang phòng ôn luyện...', 'info');
+    handleStartPracticeQuiz(sessionId, quizId);
+    return;
+  }
 
   realtimeArenaState.selectedAnswerIndex = answerIndex;
 
@@ -1105,6 +1322,7 @@ export function submitRealtimeArenaAnswer(answerIndex) {
     payload: {
       mssv,
       name,
+      avatar,
       questionId: realtimeArenaState.currentQuestion.id,
       choiceIndex: answerIndex,
       timeSpentMs: (20 - Math.max(0, realtimeArenaState.timeRemainingSec)) * 1000
@@ -1124,38 +1342,83 @@ export function renderRealtimeArenaUI() {
   const user = getCurrentMemberUser();
   const myMssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
   const currentSessionId = realtimeArenaState.sessionId || getCurrentMemberDetailSessionId() || '';
+  const soundActive = isSoundEnabled();
+  const currentAvatar = getMemberArenaAvatar();
+  const currentAvatarIcon = getMemberArenaAvatarIcon();
 
+  // ==================================================================
   // 1. KHI CHƯA THAM GIA HOẶC ĐÃ THOÁT KHỎI PHÒNG
+  // ==================================================================
   if (!realtimeArenaState.isConnected) {
     container.innerHTML = `
-      <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center text-lg shrink-0">
-            <i class="fa-solid fa-tower-broadcast"></i>
+      <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline flex flex-col space-y-4 shadow-xs">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-tower-broadcast"></i>
+            </div>
+            <div>
+              <h4 class="font-bold text-sm text-ink flex items-center gap-2">
+                <span>Đấu Trường Trắc Nghiệm Realtime</span>
+                <span class="bht-badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] py-0 px-1.5 font-bold animate-pulse">Trực tiếp</span>
+              </h4>
+              <p class="text-xs text-ink-muted">Thi đấu đồng thời với các thành viên khác trong phòng học qua Supabase Realtime</p>
+            </div>
           </div>
-          <div>
-            <h4 class="font-bold text-sm text-ink flex items-center gap-2">
-              <span>Đấu Trường Trắc Nghiệm Realtime</span>
-              <span class="bht-badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] py-0 px-1.5 font-bold animate-pulse">Trực tiếp</span>
-            </h4>
-            <p class="text-xs text-ink-muted">Thi đấu đồng thời với các thành viên khác trong phòng học qua Supabase Realtime</p>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button 
+              type="button" 
+              data-action="member-toggle-arena-sound" 
+              class="bht-btn bht-btn-ghost bht-btn-sm font-mono text-xs text-ink-muted"
+              title="Bật/Tắt Âm thanh"
+            >
+              <i class="fa-solid ${soundActive ? 'fa-volume-high text-accent' : 'fa-volume-xmark text-ink-faint'}"></i>
+            </button>
+            <button 
+              type="button" 
+              data-action="join-realtime-arena" 
+              data-session-id="${escapeHTML(currentSessionId)}"
+              class="bht-btn bht-btn-secondary bht-btn-sm shrink-0 flex-1 sm:flex-none justify-center font-bold"
+            >
+              <i class="fa-solid fa-right-to-bracket text-xs mr-1.5 text-accent"></i>
+              <span>Vào Đấu Trường</span>
+            </button>
           </div>
         </div>
-        <button 
-          type="button" 
-          data-action="join-realtime-arena" 
-          data-session-id="${escapeHTML(currentSessionId)}"
-          class="bht-btn bht-btn-secondary bht-btn-sm shrink-0 w-full sm:w-auto justify-center font-bold"
-        >
-          <i class="fa-solid fa-right-to-bracket text-xs mr-1.5 text-accent"></i>
-          <span>Vào Đấu Trường</span>
-        </button>
+
+        <!-- BỘ CHỌN AVATAR LINH VẬT TRƯỚC KHI VÀO TRẬN -->
+        <div class="pt-3 border-t border-hairline space-y-2">
+          <div class="flex items-center justify-between text-xs text-ink-muted">
+            <span class="font-semibold flex items-center gap-1.5">
+              <span>Chọn Linh Vật Thi Đấu:</span>
+              <strong class="text-accent font-bold">${currentAvatarIcon}</strong>
+            </span>
+            <span class="text-[11px] font-mono text-ink-faint">Linh vật sẽ hiển thị trên máy chiếu hội trường</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            ${ARENA_MASCOTS.map(m => `
+              <button 
+                type="button" 
+                data-action="member-select-arena-avatar" 
+                data-avatar-id="${m.id}"
+                class="px-2.5 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all ${currentAvatar === m.id ? 'bg-accent-soft border-accent text-accent font-bold ring-2 ring-accent/30' : 'bg-subtle/40 border-hairline text-ink-muted hover:border-accent/40'}"
+              >
+                <span class="text-base">${m.icon}</span>
+                <span class="hidden sm:inline">${m.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
       </div>
     `;
     return;
   }
 
+  // ==================================================================
   // 2. KHI ĐANG HIỂN THỊ BẢNG XẾP HẠNG TỪ HOST
+  // ==================================================================
   if (realtimeArenaState.isShowingLeaderboard) {
     const list = realtimeArenaState.leaderboard || [];
     const myRankIdx = list.findIndex(p => String(p.mssv || '').toUpperCase() === myMssv);
@@ -1168,9 +1431,19 @@ export function renderRealtimeArenaUI() {
           <div class="flex items-center gap-2 font-mono text-xs font-bold text-accent">
             <i class="fa-solid fa-trophy text-amber-500"></i> BẢNG XẾP HẠNG HIỆN TẠI
           </div>
-          <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-ghost bht-btn-xs text-ink-muted">
-            Thoát
-          </button>
+          <div class="flex items-center gap-2">
+            <button 
+              type="button" 
+              data-action="member-toggle-arena-sound" 
+              class="bht-btn bht-btn-ghost bht-btn-xs font-mono text-ink-muted"
+              title="Bật/Tắt Âm thanh"
+            >
+              <i class="fa-solid ${soundActive ? 'fa-volume-high text-accent' : 'fa-volume-xmark text-ink-faint'}"></i>
+            </button>
+            <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-ghost bht-btn-xs text-ink-muted">
+              Thoát
+            </button>
+          </div>
         </div>
 
         <!-- THỨ HẠNG CỦA CHÍNH BẠN -->
@@ -1178,7 +1451,10 @@ export function renderRealtimeArenaUI() {
           <div class="flex items-center gap-2.5">
             <span class="w-7 h-7 rounded-lg bg-accent text-canvas font-mono font-bold text-xs flex items-center justify-center">#${myRank}</span>
             <div>
-              <p class="font-bold text-xs sm:text-sm text-ink">Thứ hạng của bạn</p>
+              <p class="font-bold text-xs sm:text-sm text-ink flex items-center gap-1.5">
+                <span>Thứ hạng của bạn</span>
+                <span>${currentAvatarIcon}</span>
+              </p>
               <p class="text-[11px] text-ink-muted">Điểm tích lũy: <strong class="font-mono text-accent">${realtimeArenaState.totalScore.toLocaleString()}đ</strong></p>
             </div>
           </div>
@@ -1192,6 +1468,7 @@ export function renderRealtimeArenaUI() {
             <div class="p-2.5 rounded-xl bg-subtle/50 border border-hairline flex items-center justify-between text-xs">
               <div class="flex items-center gap-2">
                 <span class="w-5 h-5 rounded-md bg-canvas font-mono font-bold text-[11px] flex items-center justify-center">${idx + 1}</span>
+                <span class="text-base">${p.avatar || '🦉'}</span>
                 <span class="font-semibold text-ink">${escapeHTML(p.name)}</span>
                 ${String(p.mssv).toUpperCase() === myMssv ? '<span class="bht-badge bht-badge-ok text-[9px] py-0 px-1 font-bold">Bạn</span>' : ''}
               </div>
@@ -1204,18 +1481,97 @@ export function renderRealtimeArenaUI() {
     return;
   }
 
-  // Nếu trận đấu đã kết thúc
+  // ==================================================================
+  // 3. THẺ VINH DANH CÁ NHÂN CUỐI TRẬN (PERSONAL VICTORY / CERTIFICATE CARD)
+  // ==================================================================
   if (realtimeArenaState.isFinished) {
+    const list = realtimeArenaState.leaderboard || [];
+    const myRankIdx = list.findIndex(p => String(p.mssv || '').toUpperCase() === myMssv);
+    const myRank = myRankIdx !== -1 ? myRankIdx + 1 : '--';
+    const totalPlayers = Math.max(list.length, 1);
+
+    let titleText = 'CHIẾN BINH TRI THỨC';
+    let badgeBg = 'bg-accent/15 text-accent border-accent/30';
+    let rankBadge = `#${myRank}`;
+    let medalEmoji = '🎖️';
+
+    if (myRank === 1) {
+      titleText = 'QUÁN QUÂN ĐẤU TRƯỜNG';
+      badgeBg = 'bg-amber-400/20 text-amber-500 border-amber-400/40';
+      medalEmoji = '👑';
+    } else if (myRank === 2) {
+      titleText = 'Á QUÂN XUẤT SẮC';
+      badgeBg = 'bg-slate-300/20 text-slate-700 dark:text-slate-200 border-slate-300/40';
+      medalEmoji = '🥈';
+    } else if (myRank === 3) {
+      titleText = 'QUÝ QUÂN TÀI NĂNG';
+      badgeBg = 'bg-amber-700/20 text-amber-600 border-amber-700/40';
+      medalEmoji = '🥉';
+    } else if (typeof myRank === 'number' && myRank <= 5) {
+      titleText = 'TOP 5 KIỆN TƯỚNG';
+      badgeBg = 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30';
+      medalEmoji = '🌟';
+    }
+
     container.innerHTML = `
-      <div class="bht-card p-8 text-center border border-hairline bg-surface space-y-4 animate-fade-in">
-        <div class="w-16 h-16 rounded-2xl bg-amber-400/20 text-amber-500 flex items-center justify-center text-3xl mx-auto shadow-sm">
-          🏆
+      <div class="bht-card p-6 sm:p-8 text-center border-2 border-hairline bg-surface shadow-xl space-y-6 animate-fade-in relative overflow-hidden">
+        <!-- BACKGROUND GLOW -->
+        <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="space-y-2">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-accent-soft text-accent flex items-center justify-center text-3xl sm:text-4xl mx-auto shadow-sm border border-accent/20">
+            ${medalEmoji}
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-extrabold uppercase border ${badgeBg}">
+            ${titleText}
+          </span>
+          <h3 class="bht-heading-serif text-2xl sm:text-3xl font-extrabold text-ink">
+            Vinh Danh Thành Tích Đấu Trường
+          </h3>
+          <p class="text-xs sm:text-sm text-ink-muted">
+            Thí sinh: <strong class="text-ink">${escapeHTML(user ? (user.hoTen || user.HoTen || myMssv) : myMssv)}</strong> (${escapeHTML(myMssv)}) • Linh vật ${currentAvatarIcon}
+          </p>
         </div>
-        <h3 class="bht-heading-serif text-xl sm:text-2xl font-extrabold text-ink">Trận Đấu Đã Kết Thúc!</h3>
-        <p class="text-sm text-ink-muted">Tổng điểm của bạn: <strong class="font-mono text-accent text-lg">${realtimeArenaState.totalScore.toLocaleString()} đ</strong></p>
-        <div class="pt-2">
-          <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-secondary bht-btn-sm font-semibold">
-            <i class="fa-solid fa-arrow-left mr-1.5"></i> Trở về bài học
+
+        <!-- 3 KHỐI METRICS THỐNG KÊ KHOA HỌC -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-lg mx-auto">
+          <div class="p-3 sm:p-4 rounded-2xl bg-subtle/60 border border-hairline text-center">
+            <span class="text-[11px] font-mono text-ink-muted uppercase">Thứ hạng</span>
+            <p class="text-xl sm:text-2xl font-extrabold font-mono text-accent mt-0.5">${rankBadge}</p>
+            <span class="text-[10px] text-ink-faint">/${totalPlayers} bạn</span>
+          </div>
+
+          <div class="p-3 sm:p-4 rounded-2xl bg-subtle/60 border border-hairline text-center">
+            <span class="text-[11px] font-mono text-ink-muted uppercase">Tổng Điểm</span>
+            <p class="text-xl sm:text-2xl font-extrabold font-mono text-amber-500 mt-0.5">${realtimeArenaState.totalScore.toLocaleString()}</p>
+            <span class="text-[10px] text-ink-faint">điểm Kahoot</span>
+          </div>
+
+          <div class="p-3 sm:p-4 rounded-2xl bg-subtle/60 border border-hairline text-center">
+            <span class="text-[11px] font-mono text-ink-muted uppercase">Chuỗi Max</span>
+            <p class="text-xl sm:text-2xl font-extrabold font-mono text-rose-500 mt-0.5">🔥 ${realtimeArenaState.maxStreak || 0}</p>
+            <span class="text-[10px] text-ink-faint">câu liên tiếp</span>
+          </div>
+        </div>
+
+        <!-- THÔNG BÁO TRAO THƯỞNG -->
+        <div class="p-3.5 rounded-xl bg-accent-soft/70 border border-accent/20 text-xs text-ink space-y-1 max-w-lg mx-auto">
+          <div class="font-bold flex items-center justify-center gap-1.5 text-accent">
+            <i class="fa-solid fa-gift"></i>
+            <span>${realtimeArenaState.rewardsSaved ? 'Đã ghi nhận phần thưởng vào hồ sơ cá nhân' : 'Phần thưởng đang được Host tổng kết'}</span>
+          </div>
+          <p class="text-ink-muted text-[11px]">
+            Điểm số và thành tích được đồng bộ tự động lên Bảng Vinh Danh CLB Tin Học VNUF2.
+          </p>
+        </div>
+
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <button 
+            type="button" 
+            data-action="leave-realtime-arena" 
+            class="bht-btn bht-btn-primary bht-btn-md font-bold px-6 shadow-md"
+          >
+            <i class="fa-solid fa-arrow-left mr-1.5 text-xs"></i> Trở về bài học
           </button>
         </div>
       </div>
@@ -1223,6 +1579,9 @@ export function renderRealtimeArenaUI() {
     return;
   }
 
+  // ==================================================================
+  // 4. KHI ĐANG Ở SẢNH CHỜ PHÒNG (CHỜ HOST PHÁT CÂU HỎI)
+  // ==================================================================
   const q = realtimeArenaState.currentQuestion;
   if (!q) {
     container.innerHTML = `
@@ -1231,8 +1590,11 @@ export function renderRealtimeArenaUI() {
           <i class="fa-solid fa-satellite-dish"></i>
         </div>
         <div class="space-y-1">
-          <h4 class="font-bold text-base sm:text-lg text-ink">Bạn Đang Ở Trong Phòng Đấu Trực Tiếp</h4>
-          <p class="text-xs sm:text-sm text-ink-muted">Tên của bạn đã xuất hiện trên máy chiếu hội trường. Hãy quan sát màn hình lớn để chờ Host phát câu hỏi!</p>
+          <h4 class="font-bold text-base sm:text-lg text-ink flex items-center justify-center gap-2">
+            <span>Bạn Đang Ở Trong Phòng Đấu Trực Tiếp</span>
+            <span>${currentAvatarIcon}</span>
+          </h4>
+          <p class="text-xs sm:text-sm text-ink-muted">Tên và linh vật của bạn đã xuất hiện trên máy chiếu hội trường. Hãy quan sát màn hình lớn để chờ Host phát câu hỏi!</p>
         </div>
 
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-semibold text-xs border border-emerald-500/20">
@@ -1240,7 +1602,16 @@ export function renderRealtimeArenaUI() {
           <span>Đang kết nối Realtime Presence</span>
         </div>
 
-        <div class="pt-2 border-t border-hairline/60 flex items-center justify-center gap-2">
+        <div class="pt-2 border-t border-hairline/60 flex items-center justify-center gap-3">
+          <button 
+            type="button" 
+            data-action="member-toggle-arena-sound" 
+            class="bht-btn bht-btn-ghost bht-btn-sm font-mono text-xs text-ink-muted"
+            title="Bật/Tắt Âm thanh"
+          >
+            <i class="fa-solid ${soundActive ? 'fa-volume-high text-accent' : 'fa-volume-xmark text-ink-faint'} mr-1"></i>
+            <span>${soundActive ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}</span>
+          </button>
           <button type="button" data-action="leave-realtime-arena" class="bht-btn bht-btn-ghost bht-btn-sm text-ink-muted">
             <i class="fa-solid fa-arrow-left mr-1 text-xs"></i> Rời Phòng
           </button>
@@ -1250,7 +1621,11 @@ export function renderRealtimeArenaUI() {
     return;
   }
 
+  // ==================================================================
+  // 5. MÀN HÌNH CÂU HỎI & CHỌN ĐÁP ÁN (QUESTION / REVEAL)
+  // ==================================================================
   const isRevealed = Boolean(realtimeArenaState.revealedResult);
+  const isPaused = realtimeArenaState.isPaused;
   const correctIdx = isRevealed ? (realtimeArenaState.revealedResult.correctIndex) : null;
   const isSelected = realtimeArenaState.selectedAnswerIndex !== null;
 
@@ -1305,11 +1680,27 @@ export function renderRealtimeArenaUI() {
             Điểm: <span class="text-accent">${realtimeArenaState.totalScore.toLocaleString()}đ</span>
             ${realtimeArenaState.streak > 1 ? `<span class="text-amber-500 ml-1">🔥 ${realtimeArenaState.streak}</span>` : ''}
           </span>
+          ${isPaused ? `
+            <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-[11px] font-bold animate-pulse">
+              Tạm dừng
+            </span>
+          ` : ''}
         </div>
 
-        <div class="px-3 py-1 rounded-full bg-accent-soft text-accent font-mono font-bold text-xs flex items-center gap-1.5 shadow-xs">
-          <i class="fa-solid fa-stopwatch text-xs"></i>
-          <span id="arena-countdown-timer">${isRevealed ? '0s' : `${realtimeArenaState.timeRemainingSec}s`}</span>
+        <div class="flex items-center gap-2">
+          <button 
+            type="button" 
+            data-action="member-toggle-arena-sound" 
+            class="bht-btn bht-btn-ghost bht-btn-xs font-mono text-ink-muted"
+            title="Bật/Tắt Âm thanh"
+          >
+            <i class="fa-solid ${soundActive ? 'fa-volume-high text-accent' : 'fa-volume-xmark text-ink-faint'}"></i>
+          </button>
+
+          <div class="px-3 py-1 rounded-full bg-accent-soft text-accent font-mono font-bold text-xs flex items-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-stopwatch text-xs"></i>
+            <span id="arena-countdown-timer">${isRevealed ? '0s' : (isPaused ? 'Pause' : `${realtimeArenaState.timeRemainingSec}s`)}</span>
+          </div>
         </div>
       </div>
 
@@ -1343,7 +1734,10 @@ export function renderRealtimeArenaUI() {
 
       <!-- FOOTER -->
       <div class="flex items-center justify-between pt-2 border-t border-hairline text-xs text-ink-faint">
-        <span>Đấu trường Realtime CLB Tin Học</span>
+        <span class="flex items-center gap-1.5">
+          <span>Đấu trường CLB Tin Học</span>
+          <span>${currentAvatarIcon}</span>
+        </span>
         <button type="button" data-action="leave-realtime-arena" class="text-ink-muted hover:text-ink">
           Rời phòng
         </button>
