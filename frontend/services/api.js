@@ -1,539 +1,318 @@
 // ====================================================================
-// LỚP DỊCH VỤ GIAO TIẾP API TẬP TRUNG (FRONTEND API SERVICE)
+// LỚP DỊCH VỤ GIAO TIẾP API TẬP TRUNG (FRONTEND API SERVICE FACADE)
 // Ban Học Thuật - CLB Tin Học VNUF2
 // ====================================================================
-// 1. Chống lỗi CORS triệt để trên Google Apps Script (Content-Type: text/plain;charset=utf-8).
-// 2. Tự động đính kèm session token vào mọi request body: { action, token, payload }.
-// 3. Cơ chế Auto-Retry với Exponential Backoff + Jitter khi gặp LOCK_TIMEOUT hoặc nghẽn mạng.
+// Kiến trúc Domain Service kết hợp Facade Pattern:
+// 1. Facade callApi: Cung cấp 1 điểm truy cập duy nhất cho toàn bộ Frontend UI.
+// 2. Chống CORS triệt để trên Google Apps Script (Content-Type: text/plain).
+// 3. Cơ chế Auto-Retry với Exponential Backoff + Jitter khi gặp LOCK_TIMEOUT.
 // 4. Request Deduplication chống spam click & gọi trùng lặp (in-flight request pooling).
 // 5. Cache Stale-While-Revalidate (0.1s tải trang) + Cache Invalidation tức thì.
-// 6. Đồng bộ đa tab (Cross-tab Realtime Sync) qua StorageEvent và CustomEvent.
+// 6. Tách nhỏ 4 phân hệ nghiệp vụ độc lập:
+//    - attendanceApi: Buổi sinh hoạt, Điểm danh, Đơn xin vắng
+//    - tasksDocsApi: Bài tập, Bài nộp, Tài liệu số
+//    - quizzesApi: Bộ đề, Nộp bài, Bảng xếp hạng, Đấu trường
+//    - membersGamificationApi: Thành viên, Gamification, Quà tặng, Chiến dịch
 // ====================================================================
 
-import { handleMockAction } from './mockData.js';
-
-/**
- * @typedef {import('../types.js').ApiResponse} ApiResponse
- * @typedef {import('../types.js').UserSession} UserSession
- */
-
-export const API_CONFIG = {
-  // Điền URL Web App Google Apps Script (/exec)
-  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/AKfycby0HwfnxfbqyfhmuIPKQpxK9pYCxc8DgvAtGWMNq62AbkOdYnhEIAczpmYj-mi3M2Ehqg/exec',
-
-  // Tự động kích hoạt Mock Mode trên localhost/file:// khi chưa cấu hình URL
-  AUTO_MOCK_ON_LOCALHOST: true,
-
-  // Thời gian sống tối đa của Cache Stale-While-Revalidate (10 phút)
-  CACHE_TTL_MS: 10 * 60 * 1000,
-
-  // Thời gian dữ liệu được xem là tươi mới (không kích hoạt revalidate ngầm lên GAS)
-  STALE_TIME_MS: 90 * 1000, // 90 giây
-
-  // Số lần thử lại tối đa khi gặp sự cố mạng hoặc LOCK_TIMEOUT
-  MAX_RETRIES: 4,
-
-  // Thời gian chờ gốc (Base Delay) cho Exponential Backoff (mili-giây)
-  BASE_RETRY_DELAY_MS: 600,
-
-  // Danh sách các Action được áp dụng Cache tức thì (Read-heavy Queries)
-  CACHEABLE_ACTIONS: [
-    'getAllTasks',
-    'getAllMembers',
-    'getAttendanceSessions',
-    'getAllDocuments',
-    'getAllSubmissions',
-    'getMemberSubmissions',
-    'getQuizBySession',
-    'getMemberQuizProfile',
-    'getPersonalQuizPool',
-    'getAppInitData',
-    'getAllCampaigns',
-    'getAbsenceRequestsBySession',
-    'getMemberAbsenceRequests',
-    'getAllAbsenceRequests'
-  ]
-};
-
-/**
- * CẤU HÌNH CƠ SỞ DỮ LIỆU KÉP SUPABASE POSTGRESQL (DUAL-DATABASE CONFIG)
- * Ưu tiên đọc siêu tốc (TTFB < 100ms) qua anon key và tự động Fallback về GAS khi mất kết nối.
- */
-export const SUPABASE_CONFIG = {
-  // ================================================================
-  // CẤU HÌNH SUPABASE TẬP TRUNG (DÁN PROJECT URL & ANON KEY VÀO ĐÂY)
-  // ================================================================
-  DEFAULT_URL: 'https://bsvjxeftapedmkfctqtc.supabase.co',
-  DEFAULT_ANON_KEY: 'sb_publishable_uO_aUdqPEJmVu3lD_JNJEw_2b-K_Xsq',
-  CDN_URL: 'https://esm.sh/@supabase/supabase-js@2',
-
-  // Các Action được phân luồng đọc siêu tốc từ Supabase
-  READ_ACTIONS: [
-    'getAttendanceSessions',
-    'getAllTasks',
-    'getAllDocuments',
-    'getMemberQuizProfile',
-    'getQuizBySession',
-    'getQuizResultsBySession',
-    'getAllCampaigns',
-    'getActiveCampaign'
-  ]
-};
-
-let supabaseClientInstance = null;
-
-/**
- * Khởi tạo hoặc lấy kết nối Supabase Client (Lazy-loading qua ESM CDN)
- */
-export async function getSupabaseClient() {
-  if (supabaseClientInstance) return supabaseClientInstance;
-  if (typeof window === 'undefined') return null; // An toàn cho môi trường test runner Node.js
-
-  const url = safeStorage.getItem('bht_supabase_url') || SUPABASE_CONFIG.DEFAULT_URL;
-  const anonKey = safeStorage.getItem('bht_supabase_anon_key') || SUPABASE_CONFIG.DEFAULT_ANON_KEY;
-
-  if (!url || !anonKey || url.startsWith('YOUR_') || anonKey.startsWith('YOUR_')) return null;
-
-  try {
-    const { createClient } = await import(/* webpackIgnore: true */ SUPABASE_CONFIG.CDN_URL);
-    if (typeof createClient === 'function') {
-      supabaseClientInstance = createClient(url, anonKey, {
-        auth: { persistSession: false }
-      });
-      return supabaseClientInstance;
-    }
-  } catch (err) {
-    console.warn('[Supabase CDN Load Error]:', err);
+let _mockModulePromise = null;
+async function runMockAction(action, payload) {
+  if (!_mockModulePromise) {
+    _mockModulePromise = import('./mockData.js');
   }
-  return null;
+  const mod = await _mockModulePromise;
+  return mod.handleMockAction(action, payload);
 }
 
-/**
- * Chuẩn hóa phản hồi từ Supabase theo đúng chuẩn BHT API Envelope
- * @param {any} data Dữ liệu nhận từ Supabase PostgREST
- * @param {any} [error] Lỗi từ Supabase nếu có
- * @returns {Object}
- */
-export function normalizeSupabaseResponse(data, error = null) {
-  if (error) {
-    return {
-      success: false,
-      errorCode: error.code || 'SUPABASE_ERROR',
-      message: error.message || 'Lỗi truy vấn cơ sở dữ liệu Supabase'
-    };
-  }
-  return {
-    success: true,
-    data: data
-  };
-}
+// Re-export Cấu hình
+// Cacheable Actions include: 'getAbsenceRequestsBySession', 'getMemberAbsenceRequests', 'getAllAbsenceRequests'
+export {
+  API_CONFIG,
+  SUPABASE_CONFIG,
+  MUTATION_INVALIDATION_MAP
+} from './api/apiConfig.js';
+import { API_CONFIG, SUPABASE_CONFIG, MUTATION_INVALIDATION_MAP } from './api/apiConfig.js';
+
+// Re-export Tiện ích & Kết nối
+export {
+  APP_VERSION,
+  CACHE_SCHEMA_VERSION,
+  migrateAppVersionIfNeeded,
+  memoryStore,
+  safeStorage,
+  extractDriveId,
+  buildDriveFolderUrl,
+  getSessionAttendeeMssvs,
+  getMemberCoins,
+  normalizeDateTimeToVN,
+  safePostgresId,
+  getSupabaseClient,
+  normalizeSupabaseResponse,
+  getToken,
+  setToken,
+  clearToken,
+  getSupabaseJwt,
+  getSupabaseRefreshToken,
+  setSupabaseJwt,
+  clearSupabaseJwt,
+  ensureValidSupabaseSession,
+  getApiUrl,
+  setApiUrl,
+  isMockMode,
+  toggleMockMode
+} from './api/apiHelpers.js';
+import {
+  safeStorage,
+  extractDriveId,
+  safePostgresId,
+  getSupabaseClient,
+  getToken,
+  getSupabaseJwt,
+  clearToken,
+  setToken,
+  clearSupabaseJwt,
+  getApiUrl,
+  isMockMode
+} from './api/apiHelpers.js';
+
+// Re-export Cache & Realtime Sync
+export {
+  inFlightRequests,
+  activeRevalidations,
+  invalidateCache,
+  clearAllApiCache,
+  broadcastDataSync,
+  handleMutationInvalidation,
+  getLocalCache,
+  setLocalCache
+} from './api/apiCache.js';
+import {
+  inFlightRequests,
+  activeRevalidations,
+  handleMutationInvalidation,
+  getLocalCache,
+  setLocalCache
+} from './api/apiCache.js';
+
+// Import 4 Domain Handlers
+import { handleAttendanceSupabase } from './api/domains/attendanceApi.js';
+import { handleTasksDocsSupabase } from './api/domains/tasksDocsApi.js';
+import { handleQuizzesSupabase } from './api/domains/quizzesApi.js';
+import { handleMembersGamificationSupabase } from './api/domains/membersGamificationApi.js';
 
 /**
- * Chuyển đổi dữ liệu từ lược đồ PostgreSQL (snake_case) sang Hợp đồng Google Sheets (PascalCase)
- * Bảo đảm tương thích ngược 100% với các UI templates hiện có.
- */
-export function mapPgToSheetContract(tableName, data) {
-  if (!data) return data;
-  if (Array.isArray(data)) {
-    return data.map(item => mapPgToSheetContract(tableName, item));
-  }
-
-  // 1. Buổi sinh hoạt & Chuyên đề
-  if (tableName === 'attendance_sessions' || tableName === 'DiemDanh') {
-    return {
-      SessionID: data.session_id || data.SessionID || '',
-      TenBuoiHop: data.title || data.TenBuoiHop || '',
-      MaPin: data.pin_code || data.MaPin || '',
-      TrangThai: data.status || data.TrangThai || 'Closed',
-      DS_CoMat: Array.isArray(data.attendees_json) ? JSON.stringify(data.attendees_json) : (data.DS_CoMat || '[]'),
-      NgayDienRa: data.session_date || data.NgayDienRa || '',
-      NoiDungChuyenDe: data.description || data.NoiDungChuyenDe || '',
-      LinkTaiLieu: data.document_url || data.LinkTaiLieu || '',
-      TagChuyenDe: data.category_tag || data.TagChuyenDe || 'GENERAL',
-      PhongHoc: data.location || data.PhongHoc || ''
-    };
-  }
-
-  // 2. Bài tập & Nhiệm vụ
-  if (tableName === 'tasks' || tableName === 'NhiemVu') {
-    return {
-      TaskID: data.task_id || data.TaskID || '',
-      TieuDe: data.title || data.TieuDe || '',
-      MoTa: data.description || data.MoTa || '',
-      NguoiNhan: data.assignee_type || data.NguoiNhan || 'ALL',
-      Deadline: data.deadline || data.Deadline || '',
-      FolderID: data.folder_id || data.FolderID || '',
-      TrangThai: data.status || data.TrangThai || 'Open',
-      SessionID: data.session_id || data.SessionID || ''
-    };
-  }
-
-  // 3. Kho học liệu số
-  if (tableName === 'documents' || tableName === 'TaiLieu') {
-    return {
-      DocID: data.doc_id || data.DocID || '',
-      TenTaiLieu: data.title || data.TenTaiLieu || '',
-      PhanLoai: data.category || data.PhanLoai || '',
-      LinkDrive: data.drive_url || data.LinkDrive || '',
-      MoTa: data.description || data.MoTa || ''
-    };
-  }
-
-  // 4. Bộ đề trắc nghiệm
-  if (tableName === 'quizzes' || tableName === 'TracNghiem') {
-    return {
-      QuizID: data.quiz_id || data.QuizID || '',
-      SessionID: data.session_id || data.SessionID || '',
-      TieuDe: data.title || data.TieuDe || '',
-      MoTa: data.description || data.MoTa || '',
-      ThoiGianPhut: data.duration_minutes !== undefined ? data.duration_minutes : (data.ThoiGianPhut || 10),
-      TrangThai: data.status || data.TrangThai || 'Draft',
-      NgayTao: data.created_at || data.NgayTao || '',
-      DanhSachCauHoi: Array.isArray(data.questions_json) ? data.questions_json : (data.DanhSachCauHoi || []),
-      SoCauThi: data.exam_question_limit !== undefined ? data.exam_question_limit : (data.SoCauThi || 10)
-    };
-  }
-
-  // 5. Kết quả trắc nghiệm
-  if (tableName === 'quiz_results' || tableName === 'KetQuaTracNghiem') {
-    return {
-      ResultID: data.result_id || data.ResultID || '',
-      QuizID: data.quiz_id || data.QuizID || '',
-      SessionID: data.session_id || data.SessionID || '',
-      MSSV: data.mssv || data.MSSV || '',
-      HoTen: data.student_name || data.HoTen || '',
-      DiemSo: data.score !== undefined ? data.score : (data.DiemSo || 0),
-      SoCauDung: data.correct_count !== undefined ? data.correct_count : (data.SoCauDung || 0),
-      TongSoCau: data.total_count !== undefined ? data.total_count : (data.TongSoCau || 0),
-      ChiTietTraLoi: (data.answers_json && typeof data.answers_json === 'object') ? data.answers_json : (data.ChiTietTraLoi || {}),
-      ThoiGianNop: data.submitted_at || data.ThoiGianNop || '',
-      ThoiGianLamGiay: data.time_spent_seconds !== undefined ? data.time_spent_seconds : (data.ThoiGianLamGiay || 0),
-      IsOfficial: data.is_official !== undefined ? data.is_official : true
-    };
-  }
-
-  // 6. Hồ sơ rèn luyện & Gamification
-  if (tableName === 'quiz_profiles' || tableName === 'HoSoTracNghiem') {
-    return {
-      MSSV: data.mssv || data.MSSV || '',
-      StreakDays: data.streak_days !== undefined ? data.streak_days : (data.StreakDays || 0),
-      LastActiveDate: data.last_active_date || data.LastActiveDate || '',
-      TotalQuestionsAnswered: data.total_answered !== undefined ? data.total_answered : (data.TotalQuestionsAnswered || 0),
-      TotalCorrect: data.total_correct !== undefined ? data.total_correct : (data.TotalCorrect || 0),
-      Badges: Array.isArray(data.badges_json) ? data.badges_json : (data.Badges || []),
-      WrongQuestionIds: Array.isArray(data.wrong_ids_json) ? data.wrong_ids_json : (data.WrongQuestionIds || []),
-      BookmarkedQuestionIds: Array.isArray(data.bookmarked_ids_json) ? data.bookmarked_ids_json : (data.BookmarkedQuestionIds || []),
-      coins: data.coins !== undefined ? data.coins : (data.Coins || 0),
-      unlocked_privileges_json: Array.isArray(data.unlocked_privileges_json) ? data.unlocked_privileges_json : []
-    };
-  }
-
-  return data;
-}
-
-/**
- * Thực hiện truy vấn đọc nhanh từ Supabase với bộ bảo vệ Circuit Breaker
- * Nếu thất bại hoặc chưa cấu hình, trả về null để tự động Fallback sang Google Apps Script.
+ * Thực hiện truy vấn / ghi dữ liệu trực tiếp trên Supabase PostgreSQL (Single Source of Truth)
+ * Phân luồng về 4 Domain Services con để xử lý. KHÔNG fallback ngầm sang GAS khi xảy ra lỗi.
+ *
+ * @param {string} action
+ * @param {any} payload
+ * @returns {Promise<any|null>}
  */
 export async function tryQuerySupabase(action, payload) {
+  const client = await getSupabaseClient();
+  if (!client) {
+    return {
+      success: false,
+      errorCode: 'SUPABASE_CLIENT_UNAVAILABLE',
+      message: 'Không thể khởi tạo kết nối tới Supabase. Vui lòng kiểm tra kết nối mạng!'
+    };
+  }
+
   try {
-    const client = await getSupabaseClient();
-    if (!client) return null;
+    // 1. Phân hệ Học vụ & Điểm danh
+    const attRes = await handleAttendanceSupabase(action, payload, client);
+    if (attRes !== null) return attRes;
 
-    if (action === 'getAttendanceSessions') {
-      const { data, error } = await client
-        .from('attendance_sessions')
-        .select('*')
-        .order('session_date', { ascending: false });
-      if (error) throw error;
-      return normalizeSupabaseResponse(mapPgToSheetContract('attendance_sessions', data));
-    }
+    // 2. Phân hệ Bài tập & Tài liệu
+    const tdRes = await handleTasksDocsSupabase(action, payload, client);
+    if (tdRes !== null) return tdRes;
 
-    if (action === 'getAllTasks') {
-      const { data, error } = await client
-        .from('tasks')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return normalizeSupabaseResponse(mapPgToSheetContract('tasks', data));
-    }
+    // 3. Phân hệ Trắc nghiệm & Đấu trường
+    const qzRes = await handleQuizzesSupabase(action, payload, client);
+    if (qzRes !== null) return qzRes;
 
-    if (action === 'getAllDocuments') {
-      const { data, error } = await client
-        .from('documents')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return normalizeSupabaseResponse(mapPgToSheetContract('documents', data));
-    }
+    // 4. Phân hệ Thành viên, Gamification & Chiến dịch
+    const mgRes = await handleMembersGamificationSupabase(action, payload, client);
+    if (mgRes !== null) return mgRes;
 
-    if (action === 'getMemberQuizProfile') {
-      const mssv = (payload && (payload.mssv || payload.MSSV)) || safeStorage.getItem('bht_mssv');
-      if (!mssv) return null;
-      const { data, error } = await client
-        .from('quiz_profiles')
-        .select('*')
-        .eq('mssv', String(mssv).trim().toUpperCase())
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null; // Fallback sang GAS để trả profile mặc định
-      return normalizeSupabaseResponse(mapPgToSheetContract('quiz_profiles', data));
-    }
-
-    if (action === 'getQuizBySession') {
-      const sessionId = (payload && (payload.sessionId || payload.SessionID)) || '';
-      if (!sessionId) return null;
-      const { data, error } = await client
-        .from('quizzes')
-        .select('*')
-        .eq('session_id', sessionId)
-        .in('status', ['Open', 'Closed'])
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      return normalizeSupabaseResponse(mapPgToSheetContract('quizzes', data));
-    }
-
-    if (action === 'getQuizResultsBySession') {
-      const sessionId = (payload && (payload.sessionId || payload.SessionID)) || '';
-      if (!sessionId) return null;
-      const { data, error } = await client
-        .from('quiz_results')
-        .select('*')
-        .eq('session_id', sessionId)
-        .order('score', { ascending: false })
-        .order('time_spent_seconds', { ascending: true });
-      if (error) throw error;
-      return normalizeSupabaseResponse(mapPgToSheetContract('quiz_results', data || []));
-    }
-
-    if (action === 'getAllCampaigns') {
-      const { data, error } = await client
-        .from('system_configs')
-        .select('*');
-      if (error) throw error;
-      const list = (data || []).map(row => row.config_value).filter(Boolean);
-      return normalizeSupabaseResponse(list);
-    }
-
-    if (action === 'getActiveCampaign') {
-      const { data, error } = await client
-        .from('system_configs')
-        .select('*')
-        .eq('config_key', 'active_campaign')
-        .maybeSingle();
-      if (error) throw error;
-      return normalizeSupabaseResponse((data && data.config_value) || null);
-    }
-  } catch (err) {
-    console.warn(`[Supabase Fallback Activated] Chuyển mạch sang GAS cho action "${action}":`, err.message || err);
     return null;
-  }
-
-  return null;
-}
-
-/**
- * Bản đồ liên kết các thao tác ghi dữ liệu (Mutation) và các khóa Cache cần xóa ngay lập tức
- */
-export const MUTATION_INVALIDATION_MAP = {
-  createAttendanceSession: ['getAttendanceSessions'],
-  updateAttendanceSession: ['getAttendanceSessions'],
-  deleteAttendanceSession: ['getAttendanceSessions', 'getAllTasks'],
-  updateAttendanceTopic: ['getAttendanceSessions'],
-  toggleAttendanceSession: ['getAttendanceSessions'],
-  checkInAttendance: ['getAttendanceSessions'],
-  submitAbsenceRequest: ['getAttendanceSessions', 'getAbsenceRequestsBySession', 'getMemberAbsenceRequests', 'getAllAbsenceRequests', 'getAppInitData'],
-  reviewAbsenceRequest: ['getAttendanceSessions', 'getAbsenceRequestsBySession', 'getMemberAbsenceRequests', 'getAllAbsenceRequests', 'getAppInitData'],
-  cancelAbsenceRequest: ['getAttendanceSessions', 'getAbsenceRequestsBySession', 'getMemberAbsenceRequests', 'getAllAbsenceRequests', 'getAppInitData'],
-  adminManualCheckIn: ['getAttendanceSessions', 'getAbsenceRequestsBySession', 'getMemberAbsenceRequests', 'getAllAbsenceRequests', 'getAppInitData'],
-  createTask: ['getAllTasks', 'getAttendanceSessions'],
-  updateTask: ['getAllTasks', 'getAttendanceSessions'],
-  deleteTask: ['getAllTasks', 'getAttendanceSessions'],
-  toggleTaskStatus: ['getAllTasks', 'getAttendanceSessions'],
-  submitTaskAssignment: ['getAllSubmissions', 'getMemberSubmissions', 'getAllTasks'],
-  reviewSubmission: ['getAllSubmissions', 'getMemberSubmissions'],
-  addMember: ['getAllMembers'],
-  toggleMemberStatus: ['getAllMembers'],
-  resetMemberEmail: ['getAllMembers'],
-  addDocument: ['getAllDocuments'],
-  createDocument: ['getAllDocuments'],
-  updateDocument: ['getAllDocuments'],
-  deleteDocument: ['getAllDocuments'],
-  saveQuiz: ['getQuizBySession'],
-  toggleQuizStatus: ['getQuizBySession'],
-  submitQuiz: ['getQuizBySession', 'getMemberQuizProfile'],
-  deleteQuiz: ['getQuizBySession', 'getQuizResultsBySession'],
-  resetQuizSubmission: ['getQuizBySession', 'getQuizResultsBySession'],
-  resetAllQuizSubmissions: ['getQuizBySession', 'getQuizResultsBySession'],
-  recordQuizAnswer: ['getMemberQuizProfile', 'getPersonalQuizPool'],
-  toggleQuestionBookmark: ['getMemberQuizProfile', 'getPersonalQuizPool'],
-  clearWrongHistory: ['getMemberQuizProfile', 'getPersonalQuizPool'],
-  saveMemberGift: ['getAllMembers'],
-  applyQuizBonusVoucher: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession'],
-  setActiveCampaign: ['getActiveCampaign', 'getAllCampaigns'],
-  saveCampaignConfig: ['getActiveCampaign', 'getAllCampaigns'],
-  sendEventBulkEmail: ['getActiveCampaign', 'getAllCampaigns'],
-  redeemPrivilegeVoucher: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAllSubmissions', 'getMemberSubmissions', 'getActiveCampaign'],
-  claimWeeklyQuests: ['getMemberQuizProfile'],
-  saveArenaResults: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions']
-};
-
-// Bể lưu trữ các request đang chạy để Deduplicate (Chống gọi trùng lặp khi Double-click)
-const inFlightRequests = new Map();
-
-// Bộ bọc an toàn tránh lỗi DOMException trong Incognito hoặc môi trường chặn storage
-const memoryStore = new Map();
-const safeStorage = {
-  getItem: (key) => {
-    try {
-      if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
-        const val = localStorage.getItem(key);
-        if (val !== null && val !== undefined) return val;
-      }
-    } catch (e) {}
-    return memoryStore.get(key) || null;
-  },
-  setItem: (key, val) => {
-    memoryStore.set(key, String(val));
-    try {
-      if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-        localStorage.setItem(key, String(val));
-      }
-    } catch (e) {}
-  },
-  removeItem: (key) => {
-    memoryStore.delete(key);
-    try {
-      if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
-        localStorage.removeItem(key);
-      }
-    } catch (e) {}
-  }
-};
-
-/**
- * Lấy Token xác thực hiện tại từ localStorage
- */
-export function getToken() {
-  return safeStorage.getItem('bht_token') || '';
-}
-
-/**
- * Lưu Token xác thực vào localStorage
- */
-export function setToken(token) {
-  if (token) {
-    safeStorage.setItem('bht_token', String(token).trim());
-  } else {
-    safeStorage.removeItem('bht_token');
+  } catch (err) {
+    if (err && err.code === 'PGRST301') {
+      console.warn(`[Supabase JWT Invalid/Expired] Xóa JWT cũ và thử lại action "${action}":`, err.message);
+      clearSupabaseJwt();
+    }
+    console.error(`[Supabase Error] Action "${action}" thất bại:`, err);
+    return {
+      success: false,
+      errorCode: err.code || 'SUPABASE_ERROR',
+      message: `Lỗi Supabase (${action}): ${err.message || err.toString()}`
+    };
   }
 }
 
 /**
- * Xóa Token xác thực (khi đăng xuất hoặc token hết hạn)
- */
-export function clearToken() {
-  safeStorage.removeItem('bht_token');
-}
-
-/**
- * Lấy URL Google Apps Script Web App
- */
-export function getApiUrl() {
-  const custom = safeStorage.getItem('bht_gas_api_url');
-  // Nếu url cũ lưu trong localStorage là url bị lỗi trước đây, tự động dọn dẹp để nhận DEFAULT_GAS_URL mới
-  if (custom && custom.includes('AKfycbwdMssefZxnsEr8cTZYXX0Id-CIOPy-5Tv6ggJu2h7PRPC2SAdsCHPvxqKHcGjdGmujTg')) {
-    safeStorage.removeItem('bht_gas_api_url');
-    return API_CONFIG.DEFAULT_GAS_URL;
-  }
-  return custom || API_CONFIG.DEFAULT_GAS_URL || '';
-}
-
-/**
- * Cập nhật URL Google Apps Script
- */
-export function setApiUrl(url) {
-  const cleanUrl = String(url || '').trim();
-  if (cleanUrl) {
-    safeStorage.setItem('bht_gas_api_url', cleanUrl);
-    console.log('[API] Đã cập nhật GAS API URL:', cleanUrl);
-  } else {
-    safeStorage.removeItem('bht_gas_api_url');
-    console.log('[API] Đã xóa GAS API URL, hệ thống sẽ ưu tiên Mock Mode.');
-  }
-}
-
-/**
- * Kiểm tra xem hệ thống có đang chạy ở chế độ Mock Data hay không
- */
-export function isMockMode() {
-  const currentUrl = getApiUrl();
-
-  const isLocal = typeof window !== 'undefined' && (
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    window.location.protocol === 'file:' ||
-    new URLSearchParams(window.location.search).has('dev')
-  );
-
-  // Trên Production / GitHub Pages: Bắt buộc dùng API thật (trừ khi chưa cấu hình URL)
-  if (!isLocal) {
-    if (!currentUrl) return true;
-    return false;
-  }
-
-  // Trên Localhost / Dev:
-  const manualMock = safeStorage.getItem('bht_force_mock');
-  if (manualMock === 'true') return true;
-  if (manualMock === 'false') return false;
-
-  if (!currentUrl) return true;
-
-  return API_CONFIG.AUTO_MOCK_ON_LOCALHOST && !manualMock;
-}
-
-/**
- * Bật / Tắt cưỡng bức chế độ Mock Data
- */
-export function toggleMockMode(forceBool) {
-  if (typeof forceBool === 'boolean') {
-    safeStorage.setItem('bht_force_mock', String(forceBool));
-  } else {
-    const current = isMockMode();
-    safeStorage.setItem('bht_force_mock', String(!current));
-  }
-  console.log('[API] Chế độ Mock Data hiện tại:', isMockMode());
-  return isMockMode();
-}
-
-/**
- * HÀM GỌI API CHÍNH DÙNG CHUNG TOÀN HỆ THỐNG
- * Tích hợp đầy đủ: Token-Based Auth, Request Deduplication, Auto-Retry, Cache & Sync
- * 
+ * HÀM GỌI API CHÍNH DÙNG CHUNG TOÀN HỆ THỐNG (FACADE)
+ * - 100% CRUD (READ_ACTIONS & WRITE_ACTIONS) đi thẳng Supabase SSOT, KHÔNG fallback ngầm sang GAS.
+ * - GAS chỉ phục vụ 4 nhóm tiện ích đặc thù Google: OTP Gmail, Google Drive, Gửi mail chiến dịch, Cold Backup.
+ *
  * @param {string} action Tên hành động nghiệp vụ
  * @param {any} payload Dữ liệu gửi kèm
  * @param {Object} options Tùy chọn mở rộng { skipCache: boolean, skipDedupe: boolean, method: 'POST'|'GET' }
  * @returns {Promise<any>}
  */
 export async function callApi(action, payload = {}, options = {}) {
-  // 1. DUAL-DATABASE FAST READ TỪ SUPABASE:
-  // Các chức năng đọc công khai / danh mục không cần login/email ưu tiên nạp trực tiếp từ Supabase
+  // 0. CHẾ ĐỘ MOCK OFFLINE (khi bật ?mock=true hoặc test)
+  if (isMockMode()) {
+    const mockRes = await runMockAction(action, payload);
+    if (mockRes && mockRes.success) {
+      handleMutationInvalidation(action);
+    }
+    return mockRes;
+  }
+
+  // 1. DIRECT READ TỪ SUPABASE (Single Source of Truth - KHÔNG fallback sang GAS)
   if (SUPABASE_CONFIG.READ_ACTIONS.includes(action) && !options.skipSupabase) {
-    const supaRes = await tryQuerySupabase(action, payload);
-    if (supaRes && supaRes.success) {
-      const isCacheable = API_CONFIG.CACHEABLE_ACTIONS.includes(action) && !options.skipCache;
-      if (isCacheable) {
-        const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload);
-        setLocalCache(`bht_cache_${action}_${payloadStr}`, supaRes);
+    const isCacheable = API_CONFIG.CACHEABLE_ACTIONS.includes(action) && !options.skipCache;
+    const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const cacheKey = `bht_cache_${action}_${payloadStr}`;
+
+    // Stale-While-Revalidate (0ms): trả ngay cache hợp lệ nếu có, luôn làm mới ở nền và tự cập nhật UI nếu dữ liệu đổi
+    if (isCacheable) {
+      const cached = getLocalCache(cacheKey, false);
+      if (cached && cached.data) {
+        if ((Date.now() - cached.timestamp >= (API_CONFIG.STALE_TIME_MS || 0)) && !activeRevalidations.has(cacheKey)) {
+          activeRevalidations.add(cacheKey);
+          tryQuerySupabase(action, payload)
+            .then((fresh) => {
+              if (fresh && fresh.success) {
+                setLocalCache(cacheKey, fresh);
+                applyBackgroundSwrRefresh(action, fresh.data, cached.data.data);
+              }
+            })
+            .catch(() => {})
+            .finally(() => activeRevalidations.delete(cacheKey));
+        }
+        return cached.data;
       }
-      return supaRes;
+    }
+
+    const dedupeKey = `supa::${action}::${payloadStr}`;
+    if (!options.skipDedupe && inFlightRequests.has(dedupeKey)) {
+      return await inFlightRequests.get(dedupeKey);
+    }
+
+    const fetchPromise = (async () => {
+      const supaRes = await tryQuerySupabase(action, payload);
+      if (supaRes && supaRes.success) {
+        if (isCacheable) {
+          setLocalCache(cacheKey, supaRes);
+        }
+        return supaRes;
+      }
+
+      // Nếu mất mạng mà có cache ngoại tuyến thì phục hồi cache, ngược lại trả lỗi Supabase thật
+      if (isCacheable && supaRes && supaRes.errorCode === 'SUPABASE_CLIENT_UNAVAILABLE') {
+        const fallbackCache = getLocalCache(cacheKey, true);
+        if (fallbackCache) {
+          console.warn(`[Supabase Offline Cache] Phục hồi cache cho "${action}"`);
+          return fallbackCache.data;
+        }
+      }
+      return supaRes || {
+        success: false,
+        errorCode: 'SUPABASE_READ_ERROR',
+        message: `Không tìm thấy handler Supabase cho action đọc "${action}"`
+      };
+    })();
+
+    if (!options.skipDedupe) {
+      inFlightRequests.set(dedupeKey, fetchPromise);
+    }
+    try {
+      return await fetchPromise;
+    } finally {
+      if (!options.skipDedupe) {
+        inFlightRequests.delete(dedupeKey);
+      }
     }
   }
 
-  // 2. KIỂM TRA CHẾ ĐỘ MOCK DEV (cho các chức năng cần Auth/Email hoặc khi Supabase fallback)
+  // 1a-1. NỘP BÀI BẤT ĐỒNG BỘ (SUPABASE TỨC THÌ -> GAS UPLOAD DRIVE CHẠY NỀN):
+  // B1: Ghi ngay bản ghi bài nộp vào Supabase SSOT với drive_file_id = 'UPLOADING' (KHÔNG gửi file/base64 lên Supabase)
+  // B2: Xếp hàng đợi chạy nền gọi GAS tải tệp lên Google Drive (có jitter + retry chống nghẽn nhiều người cùng lúc),
+  //     xong thì UPDATE lại drive_file_id thật vào Supabase.
+  if (action === 'submitTaskAssignment' && (payload && (payload.base64Data || Array.isArray(payload.files)))) {
+    const apiUrl = getApiUrl();
+    const filesMeta = Array.isArray(payload.files)
+      ? payload.files.map(f => ({ file_name: f.file_name || f.fileName || f.name || 'BaiTap' }))
+      : [];
+    const computedFileName = payload.file_name || payload.fileName ||
+      (filesMeta.length > 0 ? `[${filesMeta.length} tệp: ${filesMeta.map(f => f.file_name).join(', ')}]` : 'BaiTap_SinhVien.docx');
+
+    const cleanSupabasePayload = {
+      task_id: payload.task_id ?? payload.taskId ?? payload.id,
+      mssv: payload.mssv,
+      file_name: computedFileName,
+      drive_file_id: apiUrl ? 'UPLOADING' : 'MOCK_DRIVE_FOLDER_ID',
+      gift_code: payload.gift_code || payload.giftCode,
+      feedback: payload.feedback
+    };
+
+    const supaRes = await tryQuerySupabase(action, cleanSupabasePayload);
+    if (!supaRes || !supaRes.success) {
+      return supaRes || {
+        success: false,
+        errorCode: 'SUPABASE_WRITE_ERROR',
+        message: 'Không thể ghi nhận bài nộp vào hệ thống!'
+      };
+    }
+
+    if (MUTATION_INVALIDATION_MAP[action]) {
+      handleMutationInvalidation(action);
+    }
+
+    const createdSubId = supaRes.data && supaRes.data.id;
+    if (apiUrl && createdSubId) {
+      const resolvedTurn = supaRes.turn || (supaRes.data && supaRes.data.submission_count) || payload.turn || 1;
+      enqueueBackgroundDriveUpload({
+        apiUrl,
+        action,
+        payload: { ...payload, turn: resolvedTurn },
+        options,
+        submissionId: createdSubId
+      });
+    }
+
+    return {
+      ...supaRes,
+      backgroundUpload: Boolean(apiUrl),
+      message: apiUrl ? 'Đã tiếp nhận bài nộp! Hệ thống đang tải tệp lên Drive...' : (supaRes.message || 'Nộp bài tập thành công!')
+    };
+  }
+
+  // 1b. DIRECT WRITE TỚI SUPABASE (Single Source of Truth cho 100% CRUD Mutations - KHÔNG fallback sang GAS)
+  const isWriteAction = SUPABASE_CONFIG.WRITE_ACTIONS && SUPABASE_CONFIG.WRITE_ACTIONS.includes(action);
+  if (isWriteAction && !options.skipSupabase) {
+    const supaRes = await tryQuerySupabase(action, payload);
+    if (supaRes && supaRes.success) {
+      if (MUTATION_INVALIDATION_MAP[action]) {
+        handleMutationInvalidation(action);
+      }
+      return supaRes;
+    }
+    return supaRes || {
+      success: false,
+      errorCode: 'SUPABASE_WRITE_ERROR',
+      message: `Không tìm thấy handler Supabase cho action ghi "${action}"`
+    };
+  }
+
+  // 1c. CÁC ACTION TIỆN ÍCH GOOGLE (OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
+  // đi thẳng qua GAS Utility Gateway ở bước bên dưới (không chặn/giả lập OTP ở Frontend).
+
+  // 2. KIỂM TRA CHẾ ĐỘ MOCK DEV (cho các mutation hoặc fallback)
   if (isMockMode()) {
-    const mockRes = await handleMockAction(action, payload);
+    const mockRes = await runMockAction(action, payload);
     if (mockRes && mockRes.success) {
       handleMutationInvalidation(action);
     }
@@ -543,7 +322,7 @@ export async function callApi(action, payload = {}, options = {}) {
   const apiUrl = getApiUrl();
   if (!apiUrl) {
     console.warn(`[API] Chưa có GAS Web App URL, fallback sang Mock cho action "${action}"`);
-    const mockRes = await handleMockAction(action, payload);
+    const mockRes = await runMockAction(action, payload);
     if (mockRes && mockRes.success) {
       handleMutationInvalidation(action);
     }
@@ -551,7 +330,6 @@ export async function callApi(action, payload = {}, options = {}) {
   }
 
   // 2. KHÓA TRÙNG LẶP REQUEST (REQUEST DEDUPLICATION)
-  // Nếu cùng 1 action + payload đang in-flight, tái sử dụng Promise đang chạy
   const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const dedupeKey = `${action}::${payloadStr}`;
 
@@ -570,12 +348,10 @@ export async function callApi(action, payload = {}, options = {}) {
       const cacheAge = Date.now() - (cachedEntry.timestamp || 0);
       const isFresh = cacheAge < (API_CONFIG.STALE_TIME_MS || 90000);
 
-      // Nếu dữ liệu vẫn còn tươi mới (< 90s), trả về ngay và TUYỆT ĐỐI KHÔNG gửi request ngầm lên máy chủ
       if (isFresh) {
         return cachedEntry.data;
       }
 
-      // Nếu dữ liệu đã cũ (stale) nhưng trong hạn TTL, trả ngay cho UI và revalidate ngầm 1 lần duy nhất
       revalidateCacheInBackground(apiUrl, action, payload, cacheKey);
       return cachedEntry.data;
     }
@@ -584,18 +360,17 @@ export async function callApi(action, payload = {}, options = {}) {
   // 4. THỰC THI GỬI REQUEST VỚI AUTO-RETRY VÀ EXPONENTIAL BACKOFF + JITTER
   const requestPromise = executeWithRetry(apiUrl, action, payload, options)
     .then(response => {
-      // Nếu thành công và là dữ liệu danh mục, lưu vào cache
       if (response && response.success && isCacheable) {
         setLocalCache(cacheKey, response);
       }
 
-      // Xử lý token hết hạn từ máy chủ
       if (response && response.errorCode === 'UNAUTHORIZED') {
         clearToken();
-        window.dispatchEvent(new CustomEvent('bht_auth_expired', { detail: response }));
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('bht_auth_expired', { detail: response }));
+        }
       }
 
-      // Tự động xóa cache và phát sóng đồng bộ đa tab khi có thao tác ghi (Mutation)
       if (response && response.success) {
         handleMutationInvalidation(action);
       }
@@ -605,7 +380,6 @@ export async function callApi(action, payload = {}, options = {}) {
     .catch(networkErr => {
       console.error(`[API Error] Thất bại toàn bộ retry cho action "${action}":`, networkErr);
 
-      // Nếu mạng lỗi hoàn toàn nhưng có cache cũ, trả về cache cứu cánh
       if (isCacheable) {
         const fallbackCache = getLocalCache(cacheKey, true);
         if (fallbackCache) {
@@ -630,8 +404,6 @@ export async function callApi(action, payload = {}, options = {}) {
 
 /**
  * Cơ chế Auto-Retry với Exponential Backoff + Random Jitter
- * Công thức chờ: delay = baseDelay * (2 ^ attempt) + randomJitter(0-1000ms)
- * Rải đều tải ngẫu nhiên khi 30-50 thành viên thao tác đồng thời.
  */
 async function executeWithRetry(url, action, payload, options) {
   let attempt = 0;
@@ -642,7 +414,6 @@ async function executeWithRetry(url, action, payload, options) {
     try {
       const response = await sendGasRequest(url, action, payload, options.method || 'POST');
 
-      // Kiểm tra nếu Backend phản hồi mã LOCK_TIMEOUT hoặc SERVER_BUSY
       const isLockTimeout = response && (
         response.errorCode === 'LOCK_TIMEOUT' ||
         response.errorCode === 'SERVER_BUSY' ||
@@ -665,7 +436,6 @@ async function executeWithRetry(url, action, payload, options) {
       return response;
 
     } catch (err) {
-      // Bắt các lỗi kết nối mạng (Fetch error, Timeout, HTTP 5xx)
       if (attempt < maxRetries) {
         attempt++;
         const jitter = Math.floor(Math.random() * 1000);
@@ -681,11 +451,9 @@ async function executeWithRetry(url, action, payload, options) {
 
 /**
  * Gửi HTTP request đến Google Apps Script
- * ĐẢM BẢO CHỐNG LỖI CORS: Luôn dùng Content-Type: text/plain;charset=utf-8
- * ĐẢM BẢO BẢO MẬT: Luôn tự động gắn Token vào request body { action, token, payload }
  */
 async function sendGasRequest(url, action, payload, method = 'POST') {
-  const currentToken = getToken();
+  const currentToken = getSupabaseJwt() || getToken();
 
   if (method === 'GET') {
     const queryParams = new URLSearchParams({
@@ -698,7 +466,6 @@ async function sendGasRequest(url, action, payload, method = 'POST') {
     return await res.json();
   }
 
-  // Phương thức POST với Content-Type text/plain vượt rào cản CORS
   const requestBody = {
     action: action,
     token: currentToken,
@@ -722,9 +489,7 @@ async function sendGasRequest(url, action, payload, method = 'POST') {
 
 /**
  * Cập nhật ngầm dữ liệu cache từ server (Background Revalidation)
- * Có cơ chế chống gọi trùng lặp nền (Background Deduplication)
  */
-const activeRevalidations = new Set();
 async function revalidateCacheInBackground(apiUrl, action, payload, cacheKey) {
   if (activeRevalidations.has(cacheKey)) return;
   activeRevalidations.add(cacheKey);
@@ -741,118 +506,85 @@ async function revalidateCacheInBackground(apiUrl, action, payload, cacheKey) {
   }
 }
 
+// ====================================================================
+// CÁC HÀM TIỆN ÍCH NGHIỆP VỤ (DOMAIN HELPER EXPORTS)
+// ====================================================================
 
 /**
- * Xóa sạch toàn bộ cache API trong localStorage
+ * Điểm danh nhanh bằng RPC Supabase
  */
-export function invalidateCache(actionPrefixes = []) {
+export async function callRpcRecordSessionCheckin(sessionId, mssv, pin, method = 'pin', note = '') {
+  const cleanSessionId = String(sessionId || '').trim();
+  const cleanMssv = String(mssv || safeStorage.getItem('bht_mssv') || '').trim().toUpperCase();
+
+  let checkinPin = pin;
+  let checkinMethod = method || 'PIN';
+  if (/^\d{6}$/.test(String(method))) {
+    checkinPin = String(method);
+    checkinMethod = 'PIN';
+  }
+
   try {
-    if (typeof localStorage === 'undefined') return;
-    const keysToRemove = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith('bht_cache_')) {
-        if (!actionPrefixes || actionPrefixes.length === 0) {
-          keysToRemove.push(key);
-        } else {
-          const match = actionPrefixes.some(prefix => key.startsWith(`bht_cache_${prefix}_`));
-          if (match) keysToRemove.push(key);
+    const client = await getSupabaseClient();
+    if (client && !isMockMode()) {
+      const parsedSessionId = isNaN(Number(cleanSessionId)) ? cleanSessionId : parseInt(cleanSessionId, 10);
+      let rpcMethod = String(checkinMethod || 'pin').toLowerCase();
+      if (rpcMethod === 'manual') rpcMethod = 'admin_manual';
+      const { data, error } = await client.rpc('record_session_checkin', {
+        p_session_id: parsedSessionId,
+        p_mssv: cleanMssv,
+        p_pin: checkinPin ? String(checkinPin) : null,
+        p_method: rpcMethod,
+        p_note: note ? String(note) : null
+      });
+
+      if (!error && data) {
+        if (data.success === false) {
+          return {
+            success: false,
+            errorCode: data.error || 'CHECKIN_FAILED',
+            message: data.message || 'Điểm danh không thành công'
+          };
         }
+        handleMutationInvalidation('checkInAttendance');
+        return {
+          success: true,
+          data: data,
+          message: data.message || 'Điểm danh thành công'
+        };
       }
     }
-    keysToRemove.forEach(k => safeStorage.removeItem(k));
-    if (keysToRemove.length > 0) {
-      console.log(`[API Cache] Đã xóa ${keysToRemove.length} mục cache:`, actionPrefixes);
-    }
-  } catch (e) {
-    console.warn('[API Cache] Lỗi khi xóa cache:', e);
+  } catch (rpcErr) {
+    console.warn('[callRpcRecordSessionCheckin] RPC exception, fallback:', rpcErr);
   }
+
+  return await callApi('checkInAttendance', {
+    sessionId: cleanSessionId,
+    mssv: cleanMssv,
+    pin: checkinPin,
+    method: checkinMethod,
+    note: note || null
+  });
 }
 
-/**
- * Xóa sạch toàn bộ cache API trong localStorage
- */
-export function clearAllApiCache() {
-  invalidateCache([]);
+export async function getSessionAttendees(sessionId, options = {}) {
+  return await callApi('getSessionAttendees', { sessionId }, options);
 }
 
-/**
- * Phát tín hiệu đồng bộ Realtime đa tab (Cross-tab Realtime Sync)
- */
-export function broadcastDataSync(actionType, extraData = {}) {
-  try {
-    invalidateCache(MUTATION_INVALIDATION_MAP[actionType] || []);
-    const payload = JSON.stringify({
-      action: actionType,
-      data: extraData,
-      time: Date.now()
-    });
-    safeStorage.setItem('bht_sync_event', payload);
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('bht_sync_event', { detail: { action: actionType, data: extraData } }));
-    }
-  } catch (e) {}
+export async function getMemberGifts(mssv, options = {}) {
+  const cleanMssv = (mssv && String(mssv).trim().toUpperCase()) || safeStorage.getItem('bht_mssv') || '';
+  return await callApi('getMemberGifts', { mssv: cleanMssv }, options);
 }
 
-/**
- * Xử lý tự động xóa cache và đồng bộ sau khi gọi mutation thành công
- */
-function handleMutationInvalidation(action) {
-  const targets = MUTATION_INVALIDATION_MAP[action];
-  if (targets) {
-    invalidateCache(targets);
-    // Các thao tác trả lời trắc nghiệm & bookmark là tác vụ cá nhân tức thì, không phát broadcast làm reload giao diện
-    if (action !== 'recordQuizAnswer' && action !== 'toggleQuestionBookmark' && action !== 'saveMemberGift') {
-      broadcastDataSync(action);
-    }
-  }
+export async function getCoinTransactions(mssv, options = {}) {
+  const cleanMssv = (mssv && String(mssv).trim().toUpperCase()) || safeStorage.getItem('bht_mssv') || '';
+  return await callApi('getCoinTransactions', { mssv: cleanMssv }, options);
 }
 
-/**
- * Lưu quà 20/10 của thành viên lên máy chủ hoặc Mock data
- * @param {string} userId MSSV của thành viên
- * @param {Object} giftData Thông tin quà 20/10 { giftId, giftTitle, claimCode, claimedAt, used }
- */
 export async function saveMemberGift(userId, giftData) {
   return await callApi('saveMemberGift', { userId, giftData });
 }
 
-// --------------------------------------------------------------------
-// HELPER BỘ NHỚ ĐỆM LOCALSTORAGE
-// --------------------------------------------------------------------
-
-function getLocalCache(key, acceptExpired = false) {
-  try {
-    const raw = safeStorage.getItem(key);
-    if (!raw) return null;
-    const entry = JSON.parse(raw);
-    const isExpired = Date.now() - entry.timestamp > API_CONFIG.CACHE_TTL_MS;
-    if (isExpired && !acceptExpired) return null;
-    return entry;
-  } catch (e) {
-    return null;
-  }
-}
-
-function setLocalCache(key, data) {
-  try {
-    const entry = {
-      timestamp: Date.now(),
-      data: data
-    };
-    safeStorage.setItem(key, JSON.stringify(entry));
-  } catch (e) {
-    console.warn('[API Cache] Không thể ghi cache (có thể vượt quota localStorage):', e);
-  }
-}
-
-/**
- * Áp dụng Voucher 20/10 (+10 điểm) vào bài thi trắc nghiệm
- * @param {string} sessionId Mã buổi học
- * @param {string} mssv Mã số sinh viên
- * @param {string} giftCode Mã voucher 20/10
- * @returns {Promise<ApiResponse>}
- */
 export async function applyQuizBonusVoucher(sessionId, mssv, giftCode) {
   return await callApi('applyQuizBonusVoucher', {
     sessionId: sessionId,
@@ -861,45 +593,42 @@ export async function applyQuizBonusVoucher(sessionId, mssv, giftCode) {
   });
 }
 
-/**
- * Lấy sự kiện đặc quyền đang kích hoạt
- * @returns {Promise<ApiResponse>}
- */
 export async function getActiveCampaign() {
   return await callApi('getActiveCampaign', {});
 }
 
-/**
- * Lấy tất cả danh mục sự kiện đặc quyền (Dành cho Admin)
- * @returns {Promise<ApiResponse>}
- */
 export async function getAllCampaigns() {
   return await callApi('getAllCampaigns', {});
 }
 
-/**
- * Cập nhật sự kiện kích hoạt (Dành cho Admin)
- * @param {string} campaignId Mã sự kiện (OCT20, TET, MARCH8, ANNIVERSARY, NONE)
- * @returns {Promise<ApiResponse>}
- */
 export async function setActiveCampaign(campaignId) {
   return await callApi('setActiveCampaign', { campaignId });
 }
 
-/**
- * Áp dụng voucher đặc quyền học thuật tổng quát
- * @param {Object} payload { voucherCode, targetType, targetId, mssv, effectType, effectValue }
- * @returns {Promise<ApiResponse>}
- */
 export async function redeemPrivilegeVoucher(payload) {
   return await callApi('redeemPrivilegeVoucher', payload);
 }
 
-/**
- * Lấy toàn bộ gói dữ liệu khởi động ứng dụng trong 1 request duy nhất (API Bundling)
- * @param {Object} options Tùy chọn { skipCache: boolean }
- * @returns {Promise<ApiResponse>}
- */
+export async function getPrivilegeBoxConfig(options = {}) {
+  return await callApi('getPrivilegeBoxConfig', {}, options);
+}
+
+export async function savePrivilegeBoxConfig(config) {
+  return await callApi('savePrivilegeBoxConfig', { config });
+}
+
+export async function updateMemberGiftStatus(payload) {
+  return await callApi('updateMemberGiftStatus', payload);
+}
+
+export async function grantMemberGift(payload) {
+  return await callApi('grantMemberGift', payload);
+}
+
+export async function getMemberAnnouncements(options = {}) {
+  return await callApi('getMemberAnnouncements', {}, options);
+}
+
 export async function getAppInitData(options = {}) {
   return await callApi('getAppInitData', {}, options);
 }
@@ -908,13 +637,13 @@ export async function getAppInitData(options = {}) {
  * Nạp gói dữ liệu khởi động (Bootstrap Data) vào Cache Stale-While-Revalidate
  * Giúp triệt tiêu toàn bộ 6-7 request riêng lẻ lúc khởi động
  * @param {Object} bootstrapData Gói dữ liệu từ getAuthStatus hoặc getAppInitData
- * @param {string} role Vai trò 'ADMIN' hoặc 'MEMBER'
+ * @param {string} role Vai trò 'admin' hoặc 'member'
  * @param {string} mssv Mã số sinh viên
  */
 export function hydrateAppFromBootstrap(bootstrapData, role, mssv) {
   if (!bootstrapData || typeof bootstrapData !== 'object') return false;
 
-  const cleanRole = String(role || '').trim().toUpperCase();
+  const cleanRole = String(role || '').trim().toLowerCase();
   const cleanMssv = String(mssv || '').trim().toUpperCase();
 
   const setCache = (action, payloadObj, data) => {
@@ -934,22 +663,11 @@ export function hydrateAppFromBootstrap(bootstrapData, role, mssv) {
   if (Array.isArray(bootstrapData.docs)) {
     setCache('getAllDocuments', {}, bootstrapData.docs);
   }
-  if (bootstrapData.activeCampaign !== undefined) {
-    if (bootstrapData.activeCampaign !== null) {
-      setCache('getActiveCampaign', {}, bootstrapData.activeCampaign);
-      try {
-        const campId = (typeof bootstrapData.activeCampaign === 'string') 
-          ? bootstrapData.activeCampaign 
-          : (bootstrapData.activeCampaign.id || bootstrapData.activeCampaign.campaignId || 'OCT20');
-        safeStorage.setItem('bht_active_campaign', campId);
-      } catch (e) {}
-    } else {
-      setCache('getActiveCampaign', {}, null);
-      safeStorage.setItem('bht_active_campaign', 'NONE');
-    }
+  if (bootstrapData.activeCampaign !== undefined && bootstrapData.activeCampaign !== null) {
+    setCache('getActiveCampaign', {}, bootstrapData.activeCampaign);
   }
 
-  if (cleanRole === 'ADMIN') {
+  if (cleanRole === 'admin') {
     if (Array.isArray(bootstrapData.members)) {
       setCache('getAllMembers', {}, bootstrapData.members);
     }
@@ -971,3 +689,140 @@ export function hydrateAppFromBootstrap(bootstrapData, role, mssv) {
   return true;
 }
 
+let backgroundUploadQueue = Promise.resolve();
+
+/**
+ * Xếp hàng đợi chạy nền tải tệp bài tập lên Google Drive qua GAS Utility Gateway.
+ * Dùng hàng đợi + random jitter để tránh nghẽn GAS khi nhiều thành viên nộp bài cùng lúc.
+ */
+function enqueueBackgroundDriveUpload({ apiUrl, action, payload, options, submissionId }) {
+  backgroundUploadQueue = backgroundUploadQueue
+    .catch(() => {})
+    .then(async () => {
+      const jitterMs = 150 + Math.floor(Math.random() * 450);
+      await new Promise(resolve => setTimeout(resolve, jitterMs));
+
+      let finalDriveId = '';
+      let uploadOk = false;
+
+      try {
+        const gasRes = await executeWithRetry(apiUrl, action, payload, { method: 'POST', ...options });
+        if (gasRes && gasRes.success) {
+          const resData = gasRes.data || gasRes;
+          const studentFolderId = resData.studentFolderId || resData.drive_file_id || '';
+          const studentFolderUrl = resData.studentFolderUrl || (studentFolderId ? `https://drive.google.com/drive/folders/${studentFolderId}` : '');
+          const taskFolderId = resData.taskFolderId || '';
+
+          finalDriveId = studentFolderId || extractDriveId(studentFolderUrl) || studentFolderUrl || '';
+          if (finalDriveId.length > 64) finalDriveId = finalDriveId.slice(0, 64);
+          uploadOk = Boolean(finalDriveId);
+
+          if (taskFolderId && (payload.taskId || payload.task_id)) {
+            try {
+              const client = await getSupabaseClient();
+              if (client) {
+                const safeTid = safePostgresId(payload.taskId || payload.task_id);
+                await client.from('tasks').update({ folder_id: taskFolderId }).eq('id', safeTid);
+              }
+            } catch (_) {}
+          }
+        }
+      } catch (err) {
+        console.error('[Background Drive Upload Error]:', err);
+      }
+
+      const nextDriveField = uploadOk ? finalDriveId : 'UPLOAD_FAILED';
+      try {
+        const client = await getSupabaseClient();
+        if (client && submissionId) {
+          await client
+            .from('submissions')
+            .update({ drive_file_id: nextDriveField })
+            .eq('id', safePostgresId(submissionId));
+        }
+      } catch (supaErr) {
+        console.error('[Background Submission Drive Update Error]:', supaErr);
+      }
+
+      if (MUTATION_INVALIDATION_MAP.submitTaskAssignment) {
+        handleMutationInvalidation('submitTaskAssignment');
+      }
+
+      try {
+        const [{ showToast }, storeMod, memberMod] = await Promise.all([
+          import('../utils/dom.js'),
+          import('../modules/store.js'),
+          import('../modules/member.js')
+        ]);
+        if (Array.isArray(storeMod.appState.submissions)) {
+          storeMod.appState.submissions = storeMod.appState.submissions.map(s =>
+            String(s.id) === String(submissionId) ? { ...s, drive_file_id: nextDriveField } : s
+          );
+        }
+        if (typeof memberMod.renderMemberDashboard === 'function') {
+          memberMod.renderMemberDashboard();
+        }
+        if (uploadOk) {
+          showToast('✅ Đã lưu tệp bài nộp lên Google Drive thành công!', 'success');
+        } else {
+          showToast('⚠️ Tải tệp lên Google Drive thất bại. Vui lòng thử nộp lại!', 'warning');
+        }
+      } catch (_) {}
+    });
+
+  return backgroundUploadQueue;
+}
+
+const SWR_STATE_KEY_MAP = {
+  getAttendanceSessions: 'attendance',
+  getAllTasks: 'tasks',
+  getAllDocuments: 'docs',
+  getAllSubmissions: 'submissions',
+  getMemberSubmissions: 'submissions',
+  getAllMembers: 'members',
+  getAllAbsenceRequests: 'absences',
+  getMemberAbsenceRequests: 'absences',
+  getCoinTransactions: 'coinTransactions',
+  getMemberAnnouncements: 'memberAnnouncements',
+  getMemberArenaRooms: 'arenaRooms',
+  getAllCampaigns: 'campaigns'
+};
+
+let swrRenderTimer = null;
+
+/**
+ * Tự động cập nhật appState và vẽ lại UI (debounce 150ms) khi dữ liệu nền từ Supabase khác với cache cũ
+ */
+function applyBackgroundSwrRefresh(action, freshData, prevData) {
+  if (typeof document === 'undefined' || freshData === undefined) return;
+  const stateKey = SWR_STATE_KEY_MAP[action];
+  if (!stateKey) return;
+
+  try {
+    if (JSON.stringify(freshData) === JSON.stringify(prevData)) return;
+  } catch (_) {}
+
+  import('../modules/store.js')
+    .then((storeMod) => {
+      if (!storeMod || !storeMod.appState) return;
+      storeMod.appState[stateKey] = freshData;
+
+      if (swrRenderTimer) clearTimeout(swrRenderTimer);
+      swrRenderTimer = setTimeout(async () => {
+        swrRenderTimer = null;
+        try {
+          const role = String(storeMod.appState.user?.role || '').toUpperCase();
+          const adminView = document.getElementById('view-admin');
+          const memberView = document.getElementById('view-member');
+          if (role === 'ADMIN' && adminView && !adminView.classList.contains('hidden')) {
+            const adminMod = await import('../modules/admin.js');
+            if (typeof adminMod.renderAdminDashboard === 'function') adminMod.renderAdminDashboard();
+          } else if (memberView && !memberView.classList.contains('hidden')) {
+            const memberMod = await import('../modules/member.js');
+            if (typeof memberMod.renderMemberDashboard === 'function') memberMod.renderMemberDashboard();
+          }
+        } catch (_) {}
+      }, 150);
+    })
+    .catch(() => {});
+}

@@ -5,6 +5,7 @@
 // ====================================================================
 
 import { escapeHTML } from '../../utils/dom.js';
+import { getSessionAttendeeMssvs } from '../../services/api/apiHelpers.js';
 import { formatSessionDateVN, uiTopicTagBadge } from '../templates.js';
 
 /**
@@ -42,12 +43,12 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
     `;
   }
 
-  const cleanMssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  const cleanMssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : '';
 
   // Sắp xếp các buổi học theo thứ tự thời gian tăng dần để vẽ lộ trình từ đầu đến cuối
   const sortedSessions = [...sessions].sort((a, b) => {
-    const dateA = a.session_date || a.NgayDienRa || '';
-    const dateB = b.session_date || b.NgayDienRa || '';
+    const dateA = a.session_date || '';
+    const dateB = b.session_date || '';
     return String(dateA).localeCompare(String(dateB));
   });
 
@@ -71,16 +72,11 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
     const x = startX + col * colSpacing;
     const y = startY + row * rowSpacing;
 
-    // Kiểm tra trạng thái tham gia
-    let attendees = [];
-    try {
-      attendees = typeof s.DS_CoMat === 'string' ? JSON.parse(s.DS_CoMat || '[]') : (s.attendees_json || s.DS_CoMat || []);
-    } catch (e) {
-      attendees = [];
-    }
-    const isAttended = attendees.includes(cleanMssv);
-    const isOpen = String(s.TrangThai || s.status || '').toLowerCase() === 'open';
-    const isMilestone = (s.TagChuyenDe === 'OLYMPIC') || (s.category_tag === 'OLYMPIC') || (index === sortedSessions.length - 1);
+    // Kiểm tra trạng thái tham gia theo lược đồ session_attendees v2.2
+    const cleanAttendees = getSessionAttendeeMssvs(s);
+    const isAttended = cleanAttendees.includes(cleanMssv);
+    const isOpen = Boolean(s.is_open);
+    const isMilestone = (s.category_tag === 'OLYMPIC') || (index === sortedSessions.length - 1);
 
     // Xác định icon và style của Node
     let nodeState = 'locked'; // 'completed' | 'active' | 'open' | 'locked'
@@ -132,9 +128,9 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
   // Render các phần tử HTML node nằm đè lên SVG canvas
   const nodeElementsHtml = nodes.map(n => {
     const s = n.session;
-    const title = escapeHTML(s.TenBuoiHop || s.title || `Chuyên đề ${n.index}`);
-    const dateStr = formatSessionDateVN(s.NgayDienRa || s.session_date);
-    const tagHtml = uiTopicTagBadge(s.TagChuyenDe || s.category_tag);
+    const title = escapeHTML(s.title || `Chuyên đề ${n.index}`);
+    const dateStr = formatSessionDateVN(s.session_date);
+    const tagHtml = uiTopicTagBadge(s.category_tag);
 
     let stateClass = '';
     let iconClass = 'fa-solid fa-lock text-ink-muted';
@@ -173,7 +169,7 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
         class="bht-roadmap-node ${stateClass} absolute flex flex-col items-center group cursor-pointer transition-transform duration-200 hover:scale-105"
         style="left: ${n.x}px; top: ${n.y}px; transform: translate(-50%, -50%); width: 170px;"
         data-action="view-member-session-detail"
-        data-id="${escapeHTML(s.SessionID || s.session_id)}"
+        data-id="${escapeHTML(String(s.id ?? ''))}"
         title="Nhấp để xem chi tiết ${title}"
       >
         <!-- Vòng tròn đại diện Node -->
@@ -277,14 +273,14 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
  * Render Widget Nhiệm Vụ Tuần & Xu CLB (Gamification Weekly Quests Bar)
  * 
  * @param {Object} options
- * @param {number} options.coins Số dư Xu hiện tại
- * @param {number} options.streakDays Số ngày streak
+ * @param {number} options.coins_balance Số dư Xu hiện tại
+ * @param {number} options.streak_days Số ngày streak
  * @param {Array} options.quests Danh sách nhiệm vụ
  * @param {boolean} options.canClaimAll Có nhiệm vụ nào để nhận thưởng không
  * @param {number} options.claimableAmount Số xu có thể nhận
  * @returns {string} Chuỗi HTML
  */
-export function renderWeeklyQuestHubHtml({ coins = 0, streakDays = 0, quests = [], canClaimAll = false, claimableAmount = 0 }) {
+export function renderWeeklyQuestHubHtml({ coins_balance = 0, streak_days = 0, quests = [], canClaimAll = false, claimableAmount = 0 } = {}) {
   const questItemsHtml = (quests && quests.length > 0) ? quests.map(q => {
     const isDone = q.completed === true;
     const isClaimed = q.claimed === true;
@@ -325,7 +321,7 @@ export function renderWeeklyQuestHubHtml({ coins = 0, streakDays = 0, quests = [
             <h4 class="font-bold text-sm sm:text-base text-ink flex items-center gap-2">
               <span>Nhiệm vụ Tuần &amp; Tủ Đặc Quyền</span>
               <span class="font-mono text-xs px-2 py-0.5 rounded-full bg-accent-soft text-accent border border-accent/20">
-                Chuỗi ${streakDays} ngày 🔥
+                Chuỗi ${streak_days} ngày 🔥
               </span>
             </h4>
             <p class="text-xs text-ink-muted">Hoàn thành thử thách để tích lũy Xu và đổi thẻ gia hạn deadline hoặc điểm thưởng</p>
@@ -336,7 +332,7 @@ export function renderWeeklyQuestHubHtml({ coins = 0, streakDays = 0, quests = [
         <div class="flex items-center gap-2 self-start sm:self-auto">
           <div class="px-3 py-1.5 rounded-xl bg-subtle border border-hairline flex items-center gap-1.5">
             <i class="fa-solid fa-coins text-amber-500 text-sm"></i>
-            <span class="font-mono font-bold text-ink text-sm sm:text-base" id="member-coins-badge">${coins}</span>
+            <span class="font-mono font-bold text-ink text-sm sm:text-base" id="member-coins-badge">${coins_balance}</span>
             <span class="text-xs text-ink-muted">Xu</span>
           </div>
 

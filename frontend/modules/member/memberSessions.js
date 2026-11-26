@@ -4,13 +4,15 @@
 // ====================================================================
 
 import { callApi } from '../../services/api.js';
-import { 
-  appState, 
-  showToast, 
-  escapeHtml, 
-  setButtonLoading, 
-  showFormError, 
-  clearFormError 
+import {
+  appState,
+  showToast,
+  escapeHtml,
+  setButtonLoading,
+  showFormError,
+  clearFormError,
+  buildDriveFolderUrl,
+  getSessionAttendeeMssvs
 } from '../ui.js';
 import { 
   memberSessionCardTemplate, 
@@ -18,14 +20,50 @@ import {
   uiTopicTagBadge, 
   formatSessionDateVN, 
   renderTopicFilterBarHtml, 
-  matchesTopicCategory,
-  renderRoadmapMapHtml,
-  renderWeeklyQuestHubHtml
+  matchesTopicCategory, 
+  renderRoadmapMapHtml, 
+  renderWeeklyQuestHubHtml 
 } from '../templates.js';
-import { initDragScroll } from '../../utils/dom.js';
-import { loadMemberQuiz } from './memberQuiz.js';
+import { initDragScroll, isIdEqual, escapeHTML } from '../../utils/dom.js';
+import { loadMemberQuiz, memberQuizProfile } from './memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from '../pagination.js';
 import { getCurrentMemberUser, switchMemberTab, loadMemberData, refreshMemberData } from '../member.js';
+
+/**
+ * Kiểm tra thành viên đã có mặt/điểm danh trong buổi học (chuẩn Supabase v2.2 session_attendees)
+ * @param {Object} session Buổi học
+ * @param {string} mssv Mã số sinh viên
+ * @returns {boolean}
+ */
+export function isMemberAttendedSession(session, mssv) {
+  if (!session || !mssv) return false;
+  const cleanMssv = String(mssv).trim().toUpperCase();
+  return getSessionAttendeeMssvs(session).includes(cleanMssv);
+}
+
+/**
+ * Cập nhật phản hồi điểm danh relational vào state cục bộ
+ */
+function applyCheckinResponseToAppState(res, userMssv, fallbackSessionId) {
+  if (!res || !res.success) return;
+  const data = res.data || {};
+  const targetSid = data.session_id || res.session_id || fallbackSessionId;
+  const mssv = String(data.mssv || userMssv || '').trim().toUpperCase();
+  if (!targetSid || !mssv || !Array.isArray(appState.attendance)) return;
+
+  const session = appState.attendance.find(s => isIdEqual(s.id, targetSid));
+  if (session) {
+    if (!Array.isArray(session.session_attendees)) session.session_attendees = [];
+    if (!getSessionAttendeeMssvs(session).includes(mssv)) {
+      session.session_attendees.push({
+        session_id: session.id,
+        mssv: mssv,
+        checkin_at: data.checkin_at || new Date().toISOString(),
+        method: data.method || 'pin'
+      });
+    }
+  }
+}
 
 export let currentMemberDetailSessionId = null;
 export let currentMemberSessionSubTab = 'info';
@@ -63,7 +101,7 @@ export function applySessionsFilter() {
     container.innerHTML = renderTopicFilterBarHtml({
       activeCat: currentSessionCategory,
       items: allSessions,
-      tagField: 'TagChuyenDe',
+      tagField: 'category_tag',
       actionName: 'filter-sessions-category'
     });
   }
@@ -71,17 +109,17 @@ export function applySessionsFilter() {
   const filtered = allSessions.filter(s => {
     // 1. Lọc theo Danh mục
     if (currentSessionCategory && currentSessionCategory !== 'ALL') {
-      if (!matchesTopicCategory(s.TagChuyenDe, currentSessionCategory)) return false;
+      if (!matchesTopicCategory(s.category_tag, currentSessionCategory)) return false;
     }
 
     // 2. Lọc theo Từ khóa tìm kiếm
     if (query) {
       const matchText = (
-        (s.TenBuoiHop || '') + ' ' +
-        (s.PhongHoc || '') + ' ' +
-        (s.NoiDungChuyenDe || '') + ' ' +
-        (s.TagChuyenDe || '') + ' ' +
-        (s.SessionID || '')
+        (s.title || '') + ' ' +
+        (s.location || '') + ' ' +
+        (s.description || '') + ' ' +
+        (s.category_tag || '') + ' ' +
+        (s.id || '')
       ).toLowerCase();
       if (!matchText.includes(query)) return false;
     }
@@ -166,6 +204,63 @@ export function renderMemberSessionMap() {
 }
 
 /**
+/**
+ * Xác định chu kỳ Nhiệm Vụ Tuần (ưu tiên theo buổi sinh hoạt đang mở / mới nhất để tự reset khi qua buổi mới)
+ */
+function getCurrentQuestCycle(sessions = []) {
+  const list = Array.isArray(sessions) ? sessions.filter(Boolean) : [];
+  if (list.length > 0) {
+    const openSessions = list.filter(s => s.is_open === true);
+    const pool = openSessions.length > 0 ? openSessions : list;
+    const sorted = [...pool].sort((a, b) => {
+      const ta = a.session_date ? new Date(a.session_date).getTime() : 0;
+      const tb = b.session_date ? new Date(b.session_date).getTime() : 0;
+      if (tb !== ta) return tb - ta;
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+    const activeSession = sorted[0];
+    if (activeSession && activeSession.id !== undefined && activeSession.id !== null) {
+      return { cycleKey: `S${activeSession.id}`, activeSession };
+    }
+  }
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+  const weekNo = Math.ceil((((now - startOfYear) / 86400000) + startOfYear.getDay() + 1) / 7);
+  return { cycleKey: `W${now.getFullYear()}_${weekNo}`, activeSession: null };
+}
+
+/**
+ * Tổng hợp các nhiệm vụ đã nhận thưởng trong chu kỳ hiện tại từ coin_transactions (SSOT) + cache theo chu kỳ
+ */
+function getClaimedQuestIdsForCycle(mssv, cycleKey) {
+  const claimed = new Set();
+  const questIds = ['Q_CHECKIN', 'Q_SUBMIT', 'Q_QUIZ', 'Q_STREAK'];
+
+  const txs = Array.isArray(appState.coinTransactions) ? appState.coinTransactions : [];
+  txs.forEach(tx => {
+    if (!tx || String(tx.transaction_type || '').toUpperCase() !== 'WEEKLY_QUEST_REWARD') return;
+    const txMssv = String(tx.mssv || '').trim().toUpperCase();
+    if (mssv && txMssv && txMssv !== mssv) return;
+    const ref = String(tx.reference_id || '');
+    questIds.forEach(qid => {
+      if (ref.includes(`${cycleKey}:${qid}`)) {
+        claimed.add(qid);
+      }
+    });
+  });
+
+  if (typeof localStorage !== 'undefined' && mssv) {
+    try {
+      const localArr = JSON.parse(localStorage.getItem(`bht_quests_${mssv}_${cycleKey}`) || '[]');
+      if (Array.isArray(localArr)) {
+        localArr.forEach(id => claimed.add(id));
+      }
+    } catch (_) {}
+  }
+  return claimed;
+}
+
+/**
  * Render Widget Nhiệm Vụ Tuần & Xu CLB
  */
 export function renderMemberWeeklyQuests() {
@@ -173,48 +268,51 @@ export function renderMemberWeeklyQuests() {
   if (!hubEl) return;
 
   const user = getCurrentMemberUser();
-  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  const mssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : '';
   const sessions = appState.attendance || [];
+  const tasks = appState.tasks || [];
   const submissions = appState.submissions || [];
 
-  const questStoreKey = `bht_quests_${mssv}`;
-  let claimedQuests = [];
-  try {
-    claimedQuests = JSON.parse(localStorage.getItem(questStoreKey) || '[]');
-  } catch (e) {
-    claimedQuests = [];
-  }
+  const { cycleKey, activeSession } = getCurrentQuestCycle(sessions);
+  const claimedSet = getClaimedQuestIdsForCycle(mssv, cycleKey);
 
-  // 1. Điểm danh
-  const hasAttended = sessions.some(s => {
-    try {
-      const ds = typeof s.DS_CoMat === 'string' ? JSON.parse(s.DS_CoMat || '[]') : (s.attendees_json || []);
-      return ds.includes(mssv);
-    } catch (e) { return false; }
-  });
+  // 1. Điểm danh (kiểm tra theo buổi hiện tại / mới nhất để tự reset khi sang buổi sau)
+  const hasAttended = activeSession
+    ? isMemberAttendedSession(activeSession, mssv)
+    : sessions.some(s => isMemberAttendedSession(s, mssv));
 
-  // 2. Nộp bài
-  const memberSubs = submissions.filter(sub => String(sub.MSSV || sub.mssv || '').trim().toUpperCase() === mssv);
-  const hasSubmitted = memberSubs.length > 0;
+  // 2. Nộp bài (kiểm tra theo bài tập của buổi hiện tại nếu buổi đó có giao task)
+  const memberSubs = submissions.filter(sub => String(sub.mssv || '').trim().toUpperCase() === mssv);
+  const activeSessionTaskIds = activeSession
+    ? tasks.filter(t => isIdEqual(t.session_id, activeSession.id)).map(t => t.id)
+    : [];
+  const relevantSubs = activeSessionTaskIds.length > 0
+    ? memberSubs.filter(sub => activeSessionTaskIds.some(tid => isIdEqual(tid, sub.task_id)))
+    : memberSubs;
+  const hasSubmitted = relevantSubs.length > 0;
 
   // 3. Quiz >= 80 điểm
   let hasGoodQuiz = false;
   try {
     const qRes = JSON.parse(localStorage.getItem('bht_quiz_user_result') || '{}');
-    if (qRes && qRes.DiemSo >= 80) hasGoodQuiz = true;
+    if (qRes && Number(qRes.score) >= 80) hasGoodQuiz = true;
   } catch (e) {}
 
-  // 4. Streak
-  const streakDays = (typeof memberQuizProfile !== 'undefined' && memberQuizProfile && memberQuizProfile.StreakDays) ? memberQuizProfile.StreakDays : 1;
+  // 4. Streak (SSOT từ member_wallets)
+  const quizProfile = appState.quizProfile || memberQuizProfile;
+  const rawStreak = quizProfile?.streak_days ?? memberQuizProfile?.streak_days ?? user?.streak_days ?? 0;
+  const streakDays = Math.max(0, Number(rawStreak) || 0);
 
   const quests = [
     {
       id: 'Q_CHECKIN',
       title: 'Điểm danh chuyên đề',
-      desc: 'Tham gia và điểm danh mã PIN ít nhất 1 buổi sinh hoạt',
+      desc: activeSession
+        ? `Tham gia và điểm danh mã PIN buổi: ${activeSession.title || `#${activeSession.id}`}`
+        : 'Tham gia và điểm danh mã PIN ít nhất 1 buổi sinh hoạt',
       rewardCoins: 50,
       completed: hasAttended,
-      claimed: claimedQuests.includes('Q_CHECKIN'),
+      claimed: claimedSet.has('Q_CHECKIN'),
       progress: hasAttended ? 1 : 0,
       target: 1
     },
@@ -224,8 +322,8 @@ export function renderMemberWeeklyQuests() {
       desc: 'Nộp ít nhất 1 bài lab hoặc bài tập chuyên đề lên hệ thống',
       rewardCoins: 100,
       completed: hasSubmitted,
-      claimed: claimedQuests.includes('Q_SUBMIT'),
-      progress: memberSubs.length,
+      claimed: claimedSet.has('Q_SUBMIT'),
+      progress: relevantSubs.length,
       target: 1
     },
     {
@@ -234,7 +332,7 @@ export function renderMemberWeeklyQuests() {
       desc: 'Đạt điểm số từ 80/100 điểm trở lên trong bài thi trắc nghiệm',
       rewardCoins: 50,
       completed: hasGoodQuiz,
-      claimed: claimedQuests.includes('Q_QUIZ'),
+      claimed: claimedSet.has('Q_QUIZ'),
       progress: hasGoodQuiz ? 1 : 0,
       target: 1
     },
@@ -244,7 +342,7 @@ export function renderMemberWeeklyQuests() {
       desc: 'Duy trì chuỗi ngày streak ôn tập liên tục từ 3 ngày trở lên',
       rewardCoins: 30,
       completed: streakDays >= 3,
-      claimed: claimedQuests.includes('Q_STREAK'),
+      claimed: claimedSet.has('Q_STREAK'),
       progress: Math.min(streakDays, 3),
       target: 3
     }
@@ -254,14 +352,13 @@ export function renderMemberWeeklyQuests() {
   const claimableAmount = claimableQuests.reduce((sum, q) => sum + q.rewardCoins, 0);
   const canClaimAll = claimableQuests.length > 0;
 
-  let coins = 0;
-  try {
-    coins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
-  } catch (e) {}
+  // SSOT từ Supabase (appState.quizProfile / appState.user), không dùng Math.max với localStorage
+  const rawCoins = quizProfile?.coins_balance ?? memberQuizProfile?.coins_balance ?? user?.coins_balance ?? 0;
+  const coins = Math.max(0, Number(rawCoins) || 0);
 
   hubEl.innerHTML = renderWeeklyQuestHubHtml({
-    coins,
-    streakDays,
+    coins_balance: coins,
+    streak_days: streakDays,
     quests,
     canClaimAll,
     claimableAmount
@@ -274,50 +371,54 @@ export function renderMemberWeeklyQuests() {
  */
 export async function handleClaimWeeklyQuests(btnEl) {
   const user = getCurrentMemberUser();
-  const mssv = (user && (user.mssv || user.MSSV)) ? String(user.mssv || user.MSSV).trim().toUpperCase() : '';
+  const mssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : '';
   if (!mssv) return;
 
-  const questStoreKey = `bht_quests_${mssv}`;
-  let claimedQuests = [];
-  try {
-    claimedQuests = JSON.parse(localStorage.getItem(questStoreKey) || '[]');
-  } catch (e) {
-    claimedQuests = [];
-  }
-
   const sessions = appState.attendance || [];
+  const tasks = appState.tasks || [];
   const submissions = appState.submissions || [];
-  const hasAttended = sessions.some(s => {
-    try {
-      const ds = typeof s.DS_CoMat === 'string' ? JSON.parse(s.DS_CoMat || '[]') : (s.attendees_json || []);
-      return ds.includes(mssv);
-    } catch (e) { return false; }
-  });
-  const hasSubmitted = submissions.some(sub => String(sub.MSSV || sub.mssv || '').trim().toUpperCase() === mssv);
-  const streakDays = (typeof memberQuizProfile !== 'undefined' && memberQuizProfile && memberQuizProfile.StreakDays) ? memberQuizProfile.StreakDays : 1;
+  const { cycleKey, activeSession } = getCurrentQuestCycle(sessions);
+  const claimedSet = getClaimedQuestIdsForCycle(mssv, cycleKey);
 
+  const hasAttended = activeSession
+    ? isMemberAttendedSession(activeSession, mssv)
+    : sessions.some(s => isMemberAttendedSession(s, mssv));
+
+  const memberSubs = submissions.filter(sub => String(sub.mssv || '').trim().toUpperCase() === mssv);
+  const activeSessionTaskIds = activeSession
+    ? tasks.filter(t => isIdEqual(t.session_id, activeSession.id)).map(t => t.id)
+    : [];
+  const relevantSubs = activeSessionTaskIds.length > 0
+    ? memberSubs.filter(sub => activeSessionTaskIds.some(tid => isIdEqual(tid, sub.task_id)))
+    : memberSubs;
+  const hasSubmitted = relevantSubs.length > 0;
+
+  const quizProfile = appState.quizProfile || memberQuizProfile;
+  const streakDays = Math.max(0, Number(quizProfile?.streak_days ?? memberQuizProfile?.streak_days ?? user?.streak_days ?? 0) || 0);
+
+  const newlyClaimed = [];
   let addedCoins = 0;
-  if (hasAttended && !claimedQuests.includes('Q_CHECKIN')) {
-    claimedQuests.push('Q_CHECKIN');
+  if (hasAttended && !claimedSet.has('Q_CHECKIN')) {
+    newlyClaimed.push('Q_CHECKIN');
     addedCoins += 50;
   }
-  if (hasSubmitted && !claimedQuests.includes('Q_SUBMIT')) {
-    claimedQuests.push('Q_SUBMIT');
+  if (hasSubmitted && !claimedSet.has('Q_SUBMIT')) {
+    newlyClaimed.push('Q_SUBMIT');
     addedCoins += 100;
   }
-  if (!claimedQuests.includes('Q_QUIZ')) {
+  if (!claimedSet.has('Q_QUIZ')) {
     let hasGoodQuiz = false;
     try {
       const qRes = JSON.parse(localStorage.getItem('bht_quiz_user_result') || '{}');
-      if (qRes.DiemSo >= 80) hasGoodQuiz = true;
+      if (qRes && Number(qRes.score) >= 80) hasGoodQuiz = true;
     } catch (e) {}
     if (hasGoodQuiz) {
-      claimedQuests.push('Q_QUIZ');
+      newlyClaimed.push('Q_QUIZ');
       addedCoins += 50;
     }
   }
-  if (streakDays >= 3 && !claimedQuests.includes('Q_STREAK')) {
-    claimedQuests.push('Q_STREAK');
+  if (streakDays >= 3 && !claimedSet.has('Q_STREAK')) {
+    newlyClaimed.push('Q_STREAK');
     addedCoins += 30;
   }
 
@@ -328,14 +429,43 @@ export async function handleClaimWeeklyQuests(btnEl) {
 
   try {
     if (btnEl) setButtonLoading(btnEl, true);
-    
-    // Gửi yêu cầu ghi gom duy nhất lên backend
-    await callApi('claimWeeklyQuests', { mssv, claimedQuests, addedCoins });
 
-    localStorage.setItem(questStoreKey, JSON.stringify(claimedQuests));
-    const currentCoins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
-    const newTotal = currentCoins + addedCoins;
-    localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+    const claimTokens = newlyClaimed.map(qid => `${cycleKey}:${qid}`);
+    // Gửi yêu cầu ghi gom duy nhất lên backend (lưu reference_id kèm cycleKey vào coin_transactions)
+    const apiRes = await callApi('claimWeeklyQuests', { mssv, claimedQuests: claimTokens, addedCoins });
+    if (apiRes && apiRes.success === false) {
+      throw new Error(apiRes.message || 'Không thể nhận thưởng lúc này!');
+    }
+
+    const updatedCycleList = Array.from(new Set([...claimedSet, ...newlyClaimed]));
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`bht_quests_${mssv}_${cycleKey}`, JSON.stringify(updatedCycleList));
+    }
+
+    const serverData = (apiRes && apiRes.data && typeof apiRes.data === 'object') ? apiRes.data : null;
+    const serverBalance = Number(serverData?.new_balance ?? serverData?.coins_balance ?? apiRes?.newBalance);
+    const currentCoins = Math.max(0, Number(quizProfile?.coins_balance ?? memberQuizProfile?.coins_balance ?? user?.coins_balance ?? 0) || 0);
+    const newTotal = Number.isFinite(serverBalance) ? serverBalance : (currentCoins + addedCoins);
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+    }
+    if (memberQuizProfile) memberQuizProfile.coins_balance = newTotal;
+    if (appState.quizProfile) appState.quizProfile.coins_balance = newTotal;
+    if (user) user.coins_balance = newTotal;
+    if (appState.user && String(appState.user.mssv || '').trim().toUpperCase() === mssv) {
+      appState.user.coins_balance = newTotal;
+    }
+
+    if (!Array.isArray(appState.coinTransactions)) appState.coinTransactions = [];
+    appState.coinTransactions.unshift({
+      mssv,
+      amount: addedCoins,
+      transaction_type: 'WEEKLY_QUEST_REWARD',
+      reference_id: claimTokens.join(','),
+      note: `Nhận thưởng nhiệm vụ tuần (+${addedCoins} xu)`,
+      created_at: new Date().toISOString()
+    });
 
     showToast(`Chúc mừng! Bạn đã nhận thành công +${addedCoins} Xu CLB!`, 'success');
     renderMemberWeeklyQuests();
@@ -369,7 +499,7 @@ export function renderMemberSessions(filteredSessions) {
     filterContainer.innerHTML = renderTopicFilterBarHtml({
       activeCat: currentSessionCategory,
       items: allSessions,
-      tagField: 'TagChuyenDe',
+      tagField: 'category_tag',
       actionName: 'filter-sessions-category'
     });
   }
@@ -398,30 +528,31 @@ export function renderMemberSessions(filteredSessions) {
   const subs = appState.submissions || [];
 
   container.innerHTML = pagedItems.map(s => {
-    let ds = [];
-    try { ds = JSON.parse(s.DS_CoMat || '[]'); } catch (e) {
-      ds = s.DS_CoMat ? s.DS_CoMat.split(',').map(x => x.trim()) : [];
-    }
-    const hasAttended = ds.includes(user.mssv);
-    const isOpen = String(s.TrangThai || '').toLowerCase() === 'open';
+    const hasAttended = isMemberAttendedSession(s, user.mssv);
+    const isOpen = Boolean(s.is_open);
 
     const absences = appState.absences || [];
     const cleanUserMssv = String(user.mssv || '').trim().toUpperCase();
-    const userAbsence = absences.find(a => a.SessionID === s.SessionID && String(a.MSSV || '').trim().toUpperCase() === cleanUserMssv && a.TrangThaiDuyet !== 'Cancelled') || null;
+    const userAbsence = absences.find(a =>
+      isIdEqual(a.session_id, s.id) &&
+      String(a.mssv || '').trim().toUpperCase() === cleanUserMssv &&
+      String(a.status || '').toLowerCase() !== 'cancelled'
+    ) || null;
 
-    // Tìm bài tập gắn với buổi học này (chuẩn hóa SessionID tránh lệch hoa/thường)
-    const sid = String(s.SessionID || '').trim().toUpperCase();
-    const task = allTasks.find(t => String(t.SessionID || '').trim().toUpperCase() === sid) || (s.BaiTap ? { ...s.BaiTap, SessionID: s.SessionID } : null);
+    // Tìm bài tập gắn với buổi học này
+    const embeddedTask = Array.isArray(s.tasks) && s.tasks[0] ? s.tasks[0] : null;
+    const task = allTasks.find(t => isIdEqual(t.session_id, s.id)) || (embeddedTask ? { ...embeddedTask, session_id: s.id } : null);
     let taskStatusLabel = 'Không có bài tập';
     let taskBadgeClass = 'bg-subtle text-ink-faint';
 
     if (task) {
-      const sub = subs.find(item => item.TaskID === task.TaskID);
+      const sub = subs.find(item => isIdEqual(item.task_id, task.id));
       if (sub) {
-        if (sub.TrangThaiDuyet === 'Approved') {
+        const subStatus = String(sub.status || '').toLowerCase();
+        if (subStatus === 'approved') {
           taskStatusLabel = 'Đạt bài tập';
           taskBadgeClass = 'bht-badge-ok';
-        } else if (sub.TrangThaiDuyet === 'Rejected') {
+        } else if (subStatus === 'rejected') {
           taskStatusLabel = 'Cần sửa bài';
           taskBadgeClass = 'bht-badge-err';
         } else {
@@ -451,7 +582,7 @@ export let previousMemberTab = 'dashboard';
  */
 export function openMemberSessionDetail(sessionId, updateHash = true, targetSubTab = null) {
   const sessions = appState.attendance || [];
-  const s = sessions.find(item => item.SessionID === sessionId);
+  const s = sessions.find(item => isIdEqual(item.id, sessionId));
   if (!s) {
     showToast('Không tìm thấy thông tin buổi học!', 'error');
     return;
@@ -459,11 +590,11 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
 
   if (targetSubTab) {
     currentMemberSessionSubTab = targetSubTab;
-  } else if (sessionId !== currentMemberDetailSessionId) {
+  } else if (!isIdEqual(s.id, currentMemberDetailSessionId)) {
     currentMemberSessionSubTab = 'info';
   }
 
-  currentMemberDetailSessionId = sessionId;
+  currentMemberDetailSessionId = s.id;
   const user = getCurrentMemberUser();
   const allTasks = appState.tasks || [];
   const subs = appState.submissions || [];
@@ -489,9 +620,13 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
     backBtnText.textContent = previousMemberTab === 'dashboard' ? 'Quay lại Tổng quan' : 'Quay lại danh sách buổi học';
   }
 
-  // Cập nhật URL Hash trên thanh địa chỉ trình duyệt
-  if (updateHash && window.location.hash !== '#sessions/' + sessionId) {
-    history.pushState(null, '', '#sessions/' + sessionId);
+  // Cập nhật URL Hash trên thanh địa chỉ trình duyệt (giữ cả sub-tab: #sessions/ID, #sessions/ID/task, #sessions/ID/quiz)
+  const subSuffix = (currentMemberSessionSubTab && currentMemberSessionSubTab !== 'info')
+    ? `/${currentMemberSessionSubTab}`
+    : '';
+  const targetHash = `#sessions/${s.id}${subSuffix}`;
+  if (updateHash && window.location.hash !== targetHash) {
+    history.pushState(null, '', targetHash);
   }
 
   // Cuộn trang lên đầu mượt mà
@@ -502,35 +637,34 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
   const tagEl = document.getElementById('member-detail-session-tag');
   const roomEl = document.getElementById('member-detail-session-room');
   const badgeEl = document.getElementById('member-detail-attendance-badge');
-  const ctaBtn = document.getElementById('member-detail-pin-cta-btn');
   const bannerPinBtn = document.getElementById('member-detail-banner-pin-btn');
   const titleEl = document.getElementById('member-detail-session-title');
   const dateEl = document.getElementById('member-detail-session-date');
   const slideLink = document.getElementById('member-detail-slide-link');
   const descEl = document.getElementById('member-detail-desc');
 
-  if (idEl) idEl.textContent = s.SessionID;
-  if (tagEl) tagEl.innerHTML = uiTopicTagBadge(s.TagChuyenDe || 'GENERAL');
-  if (roomEl) roomEl.textContent = s.PhongHoc || 'Phòng Lab 02 - Tầng 3 Nhà A3';
-  if (titleEl) titleEl.textContent = s.TenBuoiHop || 'Chuyên đề học thuật';
-  if (dateEl) dateEl.textContent = formatSessionDateVN(s.NgayDienRa);
+  if (idEl) idEl.textContent = s.id;
+  if (tagEl) tagEl.innerHTML = uiTopicTagBadge(s.category_tag || 'GENERAL');
+  if (roomEl) roomEl.textContent = s.location || 'Phòng Lab 02 - Tầng 3 Nhà A3';
+  if (titleEl) titleEl.textContent = s.title || 'Chuyên đề học thuật';
+  if (dateEl) dateEl.textContent = formatSessionDateVN(s.session_date);
 
   // Điểm danh & Trạng thái nút PIN
-  let ds = [];
-  try { ds = JSON.parse(s.DS_CoMat || '[]'); } catch (e) {
-    ds = s.DS_CoMat ? s.DS_CoMat.split(',').map(x => x.trim()) : [];
-  }
-  const hasAttended = Array.isArray(ds) && ds.includes(user.mssv);
-  const isOpen = String(s.TrangThai || '').toLowerCase() === 'open';
+  const hasAttended = isMemberAttendedSession(s, user.mssv);
+  const isOpen = Boolean(s.is_open);
 
   const absences = appState.absences || [];
   const cleanMssv = String(user.mssv || '').trim().toUpperCase();
-  const userAbsence = absences.find(a => a.SessionID === sessionId && String(a.MSSV || '').trim().toUpperCase() === cleanMssv && a.TrangThaiDuyet !== 'Cancelled') || null;
+  const userAbsence = absences.find(a =>
+    isIdEqual(a.session_id, s.id) &&
+    String(a.mssv || '').trim().toUpperCase() === cleanMssv &&
+    String(a.status || '').toLowerCase() !== 'cancelled'
+  ) || null;
 
   const bannerAbsenceBtn = document.getElementById('member-detail-banner-absence-btn');
   if (bannerAbsenceBtn) {
     if (!hasAttended && !userAbsence) {
-      bannerAbsenceBtn.setAttribute('data-id', sessionId);
+      bannerAbsenceBtn.setAttribute('data-id', s.id);
       bannerAbsenceBtn.classList.remove('hidden');
     } else {
       bannerAbsenceBtn.classList.add('hidden');
@@ -543,27 +677,25 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
       badgeEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1 text-[11px]"></i>Đã có mặt';
       badgeEl.classList.remove('hidden');
     }
-    if (ctaBtn) ctaBtn.classList.add('hidden');
     if (bannerPinBtn) bannerPinBtn.classList.add('hidden');
   } else if (userAbsence) {
     if (badgeEl) {
-      const isAppr = userAbsence.TrangThaiDuyet === 'Approved';
-      const isRej = userAbsence.TrangThaiDuyet === 'Rejected';
+      const absStatus = String(userAbsence.status || '').toLowerCase();
+      const isAppr = absStatus === 'approved';
+      const isRej = absStatus === 'rejected';
       badgeEl.className = isAppr ? 'bht-badge bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30 text-xs' : (isRej ? 'bht-badge bht-badge-err text-xs' : 'bht-badge bht-badge-warn text-xs');
       badgeEl.innerHTML = `<i class="fa-solid ${isAppr ? 'fa-envelope-circle-check' : (isRej ? 'fa-circle-xmark' : 'fa-clock')} mr-1 text-[11px]"></i>${isAppr ? 'Đã duyệt nghỉ có phép' : (isRej ? 'Không phép' : 'Chờ duyệt vắng')}`;
       badgeEl.classList.remove('hidden');
     }
-    if (ctaBtn) ctaBtn.classList.add('hidden');
     if (bannerPinBtn) bannerPinBtn.classList.add('hidden');
   } else if (isOpen) {
-    // Thay vì ghi text tĩnh "Đang mở điểm danh", thay bằng nút CTA để nhập mã PIN điểm danh luôn
-    if (badgeEl) badgeEl.classList.add('hidden');
-    if (ctaBtn) {
-      ctaBtn.setAttribute('data-id', sessionId);
-      ctaBtn.classList.remove('hidden');
+    if (badgeEl) {
+      badgeEl.className = 'bht-badge bht-badge-ok text-xs';
+      badgeEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1.5"></span>Đang mở điểm danh';
+      badgeEl.classList.remove('hidden');
     }
     if (bannerPinBtn) {
-      bannerPinBtn.setAttribute('data-id', sessionId);
+      bannerPinBtn.setAttribute('data-id', s.id);
       bannerPinBtn.classList.remove('hidden');
     }
   } else {
@@ -572,14 +704,44 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
       badgeEl.innerHTML = '<i class="fa-solid fa-clock mr-1 text-[11px]"></i>Đã kết thúc';
       badgeEl.classList.remove('hidden');
     }
-    if (ctaBtn) ctaBtn.classList.add('hidden');
     if (bannerPinBtn) bannerPinBtn.classList.add('hidden');
+  }
+
+  const absenceFeedbackBox = document.getElementById('member-detail-absence-feedback-box');
+  if (absenceFeedbackBox) {
+    if (!hasAttended && userAbsence) {
+      const absStatus = String(userAbsence.status || '').toLowerCase();
+      const isAppr = absStatus === 'approved';
+      const isRej = absStatus === 'rejected';
+      const boxCls = isAppr
+        ? 'bg-emerald-500/10 border-emerald-500/25 text-ink'
+        : (isRej ? 'bg-rose-500/10 border-rose-500/25 text-ink' : 'bg-amber-500/10 border-amber-500/25 text-ink');
+      const statusLabel = isAppr ? 'Đã duyệt nghỉ có phép' : (isRej ? 'Từ chối đơn xin vắng (Không phép)' : 'Đơn xin vắng đang chờ duyệt');
+      const reviewedTime = userAbsence.reviewed_at ? formatSessionDateVN(userAbsence.reviewed_at) : '';
+      const feedbackHtml = userAbsence.feedback
+        ? `<div class="mt-1.5 p-2 rounded-lg bg-surface/80 border border-hairline text-xs text-ink"><span class="font-semibold text-accent">💬 Lời nhắn từ Ban Chủ nhiệm:</span> ${escapeHTML(userAbsence.feedback)}</div>`
+        : `<div class="text-[11px] text-ink-muted italic">Chưa có lời nhắn phản hồi thêm từ Ban Chủ nhiệm.</div>`;
+      absenceFeedbackBox.className = `mt-3 p-3 rounded-xl border text-xs space-y-1 ${boxCls}`;
+      absenceFeedbackBox.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold">${statusLabel}</span>
+          ${reviewedTime ? `<span class="text-[10px] font-mono text-ink-muted">Duyệt lúc: ${escapeHTML(reviewedTime)}</span>` : ''}
+        </div>
+        ${userAbsence.reason ? `<div class="text-[11px] text-ink-muted">Lý do: <span class="text-ink font-medium">${escapeHTML(userAbsence.reason)}</span>${userAbsence.details ? ` — ${escapeHTML(userAbsence.details)}` : ''}</div>` : ''}
+        ${feedbackHtml}
+      `;
+      absenceFeedbackBox.classList.remove('hidden');
+    } else {
+      absenceFeedbackBox.classList.add('hidden');
+      absenceFeedbackBox.innerHTML = '';
+    }
   }
 
   // Slide link
   if (slideLink) {
-    if (s.LinkTaiLieu && s.LinkTaiLieu.trim()) {
-      slideLink.href = s.LinkTaiLieu.trim();
+    const driveUrl = buildDriveFolderUrl(s.drive_folder_id);
+    if (driveUrl) {
+      slideLink.href = driveUrl;
       slideLink.classList.remove('hidden');
     } else {
       slideLink.classList.add('hidden');
@@ -588,7 +750,7 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
 
   // Nội dung chuyên đề
   if (descEl) {
-    descEl.textContent = s.NoiDungChuyenDe || 'Chưa có tóm tắt nội dung chi tiết cho chuyên đề này.';
+    descEl.textContent = s.description || 'Chưa có tóm tắt nội dung chi tiết cho chuyên đề này.';
   }
 
   // 2. Điểm danh tab cũ (nếu còn tồn tại phần tử)
@@ -603,8 +765,9 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
     if (pinBoxEl) pinBoxEl.classList.add('hidden');
   } else if (userAbsence) {
     if (checkinStatusEl) {
-      const isAppr = userAbsence.TrangThaiDuyet === 'Approved';
-      const isRej = userAbsence.TrangThaiDuyet === 'Rejected';
+      const absStatus = String(userAbsence.status || '').toLowerCase();
+      const isAppr = absStatus === 'approved';
+      const isRej = absStatus === 'rejected';
       const reasonMap = {
         'TRUNG_LICH_HOC': 'Trùng lịch học / Lịch thi trên lớp',
         'LY_DO_SUC_KHOE': 'Lý do sức khỏe / Bị ốm, sốt',
@@ -612,7 +775,7 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
         'THI_CU_DU_AN': 'Tham gia kỳ thi học thuật / Dự án',
         'LY_DO_KHAC': 'Lý do cá nhân khác'
       };
-      const reasonLabel = reasonMap[userAbsence.LyDo] || userAbsence.LyDo || 'Khác';
+      const reasonLabel = reasonMap[userAbsence.reason] || userAbsence.reason || 'Khác';
 
       checkinStatusEl.innerHTML = `
         <div class="p-4 rounded-xl border ${isAppr ? 'border-teal-500/30 bg-teal-500/5' : (isRej ? 'border-err/30 bg-err-soft/50' : 'border-warn/30 bg-warn-soft/50')} text-xs space-y-2 text-left">
@@ -621,11 +784,11 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
               <i class="fa-solid ${isAppr ? 'fa-envelope-circle-check' : (isRej ? 'fa-circle-xmark' : 'fa-clock-rotate-left')}"></i>
               <span>${isAppr ? 'Đã duyệt nghỉ có phép' : (isRej ? 'Đơn xin vắng bị từ chối' : 'Đơn xin vắng đang chờ BCN duyệt')}</span>
             </span>
-            ${userAbsence.TrangThaiDuyet === 'Pending' ? `
+            ${absStatus === 'pending' ? `
               <button 
                 type="button" 
                 data-action="cancel-absence-request" 
-                data-id="${userAbsence.AbsenceID}" 
+                data-id="${userAbsence.id}" 
                 class="text-[11px] text-err hover:underline font-mono"
               >
                 <i class="fa-solid fa-trash-can mr-1"></i>Hủy đơn
@@ -635,14 +798,14 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
           <div class="text-ink-muted leading-relaxed">
             <strong class="text-ink">Lý do:</strong> ${escapeHtml(reasonLabel)}
           </div>
-          ${userAbsence.ChiTiet ? `
+          ${userAbsence.details ? `
             <div class="text-ink-muted leading-relaxed">
-              <strong class="text-ink">Giải trình:</strong> ${escapeHtml(userAbsence.ChiTiet)}
+              <strong class="text-ink">Giải trình:</strong> ${escapeHtml(userAbsence.details)}
             </div>
           ` : ''}
-          ${userAbsence.Feedback ? `
+          ${userAbsence.feedback ? `
             <div class="pt-2 border-t border-hairline text-accent font-sans">
-              <strong>Phản hồi từ Mentor:</strong> ${escapeHtml(userAbsence.Feedback)}
+              <strong>Phản hồi từ Mentor:</strong> ${escapeHtml(userAbsence.feedback)}
             </div>
           ` : ''}
         </div>
@@ -657,7 +820,7 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
           <button 
             type="button" 
             data-action="open-quick-absence-modal" 
-            data-id="${sessionId}"
+            data-id="${s.id}"
             class="text-xs text-amber-600 dark:text-amber-400 hover:underline font-medium inline-flex items-center gap-1"
           >
             <i class="fa-regular fa-paper-plane text-[10px]"></i>
@@ -684,8 +847,8 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
   const taskBadgeEl = document.getElementById('member-detail-task-badge');
   const taskContentEl = document.getElementById('member-detail-task-content');
 
-  const curSid = String(sessionId || '').trim().toUpperCase();
-  const task = allTasks.find(t => String(t.SessionID || '').trim().toUpperCase() === curSid) || (s.BaiTap ? { ...s.BaiTap, SessionID: sessionId } : null);
+  const embeddedTask = Array.isArray(s.tasks) && s.tasks[0] ? s.tasks[0] : null;
+  const task = allTasks.find(t => isIdEqual(t.session_id, s.id)) || (embeddedTask ? { ...embeddedTask, session_id: s.id } : null);
 
   if (!task) {
     if (taskBadgeEl) {
@@ -701,16 +864,18 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
       `;
     }
   } else {
-    const isTaskOpen = String(task.TrangThai || '').toLowerCase() === 'open';
-    const sub = subs.find(item => item.TaskID === task.TaskID);
+    const isTaskOpen = Boolean(task.is_open);
+    const sub = subs.find(item => isIdEqual(item.task_id, task.id));
     const isSubmitted = !!sub;
+    const subStatus = sub ? String(sub.status || '').toLowerCase() : '';
+    const subDriveUrl = sub ? buildDriveFolderUrl(sub.drive_file_id) : '';
 
     if (taskBadgeEl) {
       if (isSubmitted) {
-        if (sub.TrangThaiDuyet === 'Approved') {
+        if (subStatus === 'approved') {
           taskBadgeEl.className = 'bht-badge bht-badge-ok text-[10px]';
           taskBadgeEl.textContent = 'Đã đạt';
-        } else if (sub.TrangThaiDuyet === 'Rejected') {
+        } else if (subStatus === 'rejected') {
           taskBadgeEl.className = 'bht-badge bht-badge-err text-[10px]';
           taskBadgeEl.textContent = 'Cần sửa lại';
         } else {
@@ -729,11 +894,11 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
             <div>
               <div class="flex items-center gap-2">
-                <span class="bht-badge-mono text-xs text-accent font-bold">${task.TaskID}</span>
-                <h5 class="text-base font-bold text-ink">${escapeHtml(task.TieuDe)}</h5>
+                <span class="bht-badge-mono text-xs text-accent font-bold">${task.id}</span>
+                <h5 class="text-base font-bold text-ink">${escapeHtml(task.title)}</h5>
               </div>
               <p class="text-xs text-ink-muted mt-1 font-mono">
-                <i class="fa-regular fa-clock mr-1"></i>Hạn nộp: <strong class="text-ink">${task.Deadline ? task.Deadline.replace('T', ' ') : 'Không giới hạn'}</strong>
+                <i class="fa-regular fa-clock mr-1"></i>Hạn nộp: <strong class="text-ink">${task.deadline ? formatSessionDateVN(task.deadline) : 'Không giới hạn'}</strong>
               </p>
             </div>
 
@@ -741,11 +906,11 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
               ${isTaskOpen ? `
                 <button 
                   data-action="open-submit-modal"
-                  data-id="${task.TaskID}"
-                  class="bht-btn ${sub && sub.TrangThaiDuyet === 'Rejected' ? 'bht-btn-danger' : 'bht-btn-primary'} bht-btn-sm"
+                  data-id="${task.id}"
+                  class="bht-btn ${subStatus === 'rejected' ? 'bht-btn-danger' : 'bht-btn-primary'} bht-btn-sm"
                 >
-                  <i class="fa-solid ${sub && sub.TrangThaiDuyet === 'Rejected' ? 'fa-rotate-left' : 'fa-cloud-arrow-up'} text-xs"></i>
-                  <span>${isSubmitted ? (sub && sub.TrangThaiDuyet === 'Rejected' ? 'Nộp lại bài chỉnh sửa' : 'Nộp lại bài tập') : 'Nộp bài ngay'}</span>
+                  <i class="fa-solid ${subStatus === 'rejected' ? 'fa-rotate-left' : 'fa-cloud-arrow-up'} text-xs"></i>
+                  <span>${isSubmitted ? (subStatus === 'rejected' ? 'Nộp lại bài chỉnh sửa' : 'Nộp lại bài tập') : 'Nộp bài ngay'}</span>
                 </button>
               ` : `
                 <span class="bht-badge bg-subtle text-ink-faint text-xs">Đã hết hạn nộp</span>
@@ -753,10 +918,10 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
             </div>
           </div>
 
-          ${task.MoTa ? `
+          ${task.description ? `
             <div class="p-4 rounded-xl bg-subtle/50 border border-hairline text-xs text-ink-muted leading-relaxed whitespace-pre-line">
               <strong class="text-ink block mb-1">Mục tiêu & Hướng dẫn làm bài:</strong>
-              ${escapeHtml(task.MoTa)}
+              ${escapeHtml(task.description)}
             </div>
           ` : ''}
 
@@ -767,20 +932,21 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
                   <i class="fa-solid fa-file-arrow-up text-accent"></i>
                   <span>Tập tin bài làm đã nộp:</span>
                 </span>
-                <span class="bht-badge ${sub.TrangThaiDuyet === 'Approved' ? 'bht-badge-ok' : (sub.TrangThaiDuyet === 'Rejected' ? 'bht-badge-err' : 'bht-badge-warn')} text-xs">
-                  ${sub.TrangThaiDuyet === 'Approved' ? 'Đã duyệt đạt' : (sub.TrangThaiDuyet === 'Rejected' ? 'Cần chỉnh sửa' : 'Đang chờ Admin duyệt')}
+                <span class="bht-badge ${subStatus === 'approved' ? 'bht-badge-ok' : (subStatus === 'rejected' ? 'bht-badge-err' : 'bht-badge-warn')} text-xs">
+                  ${subStatus === 'approved' ? 'Đã duyệt đạt' : (subStatus === 'rejected' ? 'Cần chỉnh sửa' : 'Đang chờ Admin duyệt')}
                 </span>
               </div>
-              <div class="font-mono text-accent text-xs bg-subtle px-3 py-2 rounded-lg truncate">
-                <i class="fa-solid fa-file-code mr-1.5"></i>${escapeHtml(sub.TenFile || 'Tập tin')}
+              <div class="font-mono text-accent text-xs bg-subtle px-3 py-2 rounded-lg flex items-center justify-between gap-2">
+                <span class="truncate"><i class="fa-solid fa-file-code mr-1.5"></i>${escapeHtml(sub.file_name || 'Tập tin')}</span>
+                ${subDriveUrl ? `<a href="${escapeHtml(subDriveUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-accent hover:underline shrink-0"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Drive</a>` : ''}
               </div>
-              ${sub.Feedback ? `
+              ${sub.feedback ? `
                 <div class="mt-2.5 bht-mentor-feedback text-xs">
                   <div class="flex items-center gap-1.5 text-accent font-bold mb-1">
                     <i class="fa-solid fa-graduation-cap"></i>
                     <span>Nhận xét & Góp ý từ Ban Chuyên Môn / Mentor:</span>
                   </div>
-                  <p class="text-ink leading-relaxed whitespace-pre-line">${escapeHtml(sub.Feedback)}</p>
+                  <p class="text-ink leading-relaxed whitespace-pre-line">${escapeHtml(sub.feedback)}</p>
                 </div>
               ` : `
                 <div class="mt-2 p-2.5 rounded-lg bg-subtle/50 border border-hairline text-[11px] text-ink-faint flex items-center gap-1.5">
@@ -795,8 +961,8 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
     }
   }
 
-  // Mở tab hiện tại
-  switchMemberSessionSubTab(currentMemberSessionSubTab || 'info');
+  // Mở tab hiện tại (giữ nguyên hash vừa đẩy ở trên, không ghi đè lại)
+  switchMemberSessionSubTab(currentMemberSessionSubTab || 'info', false);
   if (currentMemberSessionSubTab === 'quiz') {
     const quizSection = document.getElementById('member-subtab-quiz-content') || document.getElementById('btn-member-subtab-quiz');
     if (quizSection) quizSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -825,10 +991,17 @@ export function backToMemberSessionsList() {
  * Chuyển sub-tab trong màn hình Chi tiết Buổi học của Thành viên
  * @param {'info'|'task'|'quiz'} tab
  */
-export function switchMemberSessionSubTab(tab) {
+export function switchMemberSessionSubTab(tab, updateHash = true) {
   const tabs = ['info', 'task', 'quiz'];
   const targetTab = tabs.includes(tab) ? tab : 'info';
   currentMemberSessionSubTab = targetTab;
+
+  if (updateHash && currentMemberDetailSessionId && typeof window !== 'undefined' && typeof history !== 'undefined') {
+    const targetHash = `#sessions/${currentMemberDetailSessionId}${targetTab !== 'info' ? '/' + targetTab : ''}`;
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, '', targetHash);
+    }
+  }
 
   tabs.forEach(t => {
     const content = document.getElementById('member-subtab-' + t + '-content');
@@ -866,16 +1039,21 @@ export async function handleCheckInFromDetail() {
   if (btn) setButtonLoading(btn, true);
   if (pinInput) pinInput.disabled = true;
 
+  const user = getCurrentMemberUser();
+  const mssv = (user && user.mssv) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '';
+
   try {
     const res = await callApi('checkInAttendance', {
-      pinCode: pin,
-      mssv: appState.user.mssv
+      pin_code: pin,
+      session_id: currentMemberDetailSessionId,
+      mssv: mssv
     });
 
     if (btn) setButtonLoading(btn, false);
     if (pinInput) pinInput.disabled = false;
 
     if (res && res.success) {
+      applyCheckinResponseToAppState(res, mssv, currentMemberDetailSessionId);
       showToast(res.message || 'Điểm danh thành công!', 'success');
       // Tải lại dữ liệu và làm mới modal
       await loadMemberData(true);
@@ -908,7 +1086,8 @@ export async function handleQuickAttendance(e) {
     return;
   }
 
-  const user = appState.user;
+  const user = getCurrentMemberUser();
+  const mssv = (user && user.mssv) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '';
   const btn = document.getElementById('btn-attendance-submit');
 
   if (btn) setButtonLoading(btn, true);
@@ -916,14 +1095,15 @@ export async function handleQuickAttendance(e) {
 
   try {
     const res = await callApi('checkInAttendance', {
-      pinCode: pin,
-      mssv: user.mssv
+      pin_code: pin,
+      mssv: mssv
     });
 
     if (btn) setButtonLoading(btn, false);
     if (pinInput) pinInput.disabled = false;
 
     if (res && res.success) {
+      applyCheckinResponseToAppState(res, mssv, null);
       showToast(res.message, 'success');
       if (pinInput) pinInput.value = '';
       refreshMemberData();
@@ -946,7 +1126,7 @@ export function openQuickPinModal(sessionId) {
   const modal = document.getElementById('modal-member-quick-pin');
   if (!modal) return;
 
-  const s = (appState.attendance || []).find(item => item.SessionID === sessionId);
+  const s = (appState.attendance || []).find(item => isIdEqual(item.id, sessionId));
   if (!s) {
     showToast('Không tìm thấy thông tin buổi học!', 'error');
     return;
@@ -956,15 +1136,15 @@ export function openQuickPinModal(sessionId) {
   const titleEl = document.getElementById('quick-pin-session-title');
   const pinInput = document.getElementById('quick-pin-input-code');
 
-  if (idEl) idEl.textContent = s.SessionID;
-  if (titleEl) titleEl.textContent = s.TenBuoiHop || 'Chuyên đề học thuật';
+  if (idEl) idEl.textContent = s.id;
+  if (titleEl) titleEl.textContent = s.title || 'Chuyên đề học thuật';
   if (pinInput) {
     pinInput.value = '';
     pinInput.disabled = false;
     setTimeout(() => pinInput.focus(), 100);
   }
 
-  modal.dataset.sessionId = sessionId;
+  modal.dataset.sessionId = s.id;
   modal.classList.remove('hidden');
 }
 
@@ -995,22 +1175,24 @@ export async function handleSubmitQuickPinModal(e) {
   const modal = document.getElementById('modal-member-quick-pin');
   const sessionId = modal ? modal.dataset.sessionId : null;
   const btn = document.getElementById('btn-submit-quick-pin-modal');
-  const user = appState.user;
+  const user = getCurrentMemberUser();
+  const mssv = (user && user.mssv) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '';
 
   if (btn) setButtonLoading(btn, true);
   if (pinInput) pinInput.disabled = true;
 
   try {
     const res = await callApi('checkInAttendance', {
-      pinCode: pin,
-      mssv: user.mssv,
-      sessionId: sessionId
+      pin_code: pin,
+      mssv: mssv,
+      session_id: sessionId
     });
 
     if (btn) setButtonLoading(btn, false);
     if (pinInput) pinInput.disabled = false;
 
     if (res && res.success) {
+      applyCheckinResponseToAppState(res, mssv, sessionId);
       showToast(res.message || 'Điểm danh thành công!', 'success');
       closeQuickPinModal();
       await loadMemberData(true, true);
@@ -1036,14 +1218,14 @@ export function openQuickAbsenceModal(sessionId) {
   const modal = document.getElementById('modal-member-quick-absence');
   if (!modal) return;
 
-  const s = (appState.attendance || []).find(item => item.SessionID === sessionId);
+  const s = (appState.attendance || []).find(item => isIdEqual(item.id, sessionId));
   if (!s) {
     showToast('Không tìm thấy thông tin buổi sinh hoạt!', 'error');
     return;
   }
 
   // 1. Chặn nếu buổi học đã kết thúc
-  const isClosed = String(s.TrangThai || '').trim().toLowerCase() === 'closed';
+  const isClosed = !s.is_open;
   if (isClosed) {
     showToast('Buổi sinh hoạt này đã kết thúc, không thể gửi đơn xin vắng mặt!', 'warning');
     return;
@@ -1052,18 +1234,20 @@ export function openQuickAbsenceModal(sessionId) {
   // 2. Chặn nếu sinh viên đã điểm danh có mặt
   const user = getCurrentMemberUser();
   const cleanMssv = String(user.mssv || '').trim().toUpperCase();
-  let dsCoMat = [];
-  try { dsCoMat = JSON.parse(s.DS_CoMat || '[]'); } catch (_) { dsCoMat = []; }
-  if (Array.isArray(dsCoMat) && dsCoMat.includes(cleanMssv)) {
+  if (isMemberAttendedSession(s, cleanMssv)) {
     showToast('Bạn đã điểm danh có mặt trong buổi học này, không thể nộp đơn xin vắng!', 'warning');
     return;
   }
 
   // 3. Chặn nếu sinh viên đã có đơn xin vắng đang có hiệu lực
   const allAbs = appState.absences || [];
-  const existingAbs = allAbs.find(a => a.SessionID === sessionId && String(a.MSSV || '').trim().toUpperCase() === cleanMssv && a.TrangThaiDuyet !== 'Cancelled');
+  const existingAbs = allAbs.find(a =>
+    isIdEqual(a.session_id, s.id) &&
+    String(a.mssv || '').trim().toUpperCase() === cleanMssv &&
+    String(a.status || '').toLowerCase() !== 'cancelled'
+  );
   if (existingAbs) {
-    const isApproved = existingAbs.TrangThaiDuyet === 'Approved' || existingAbs.TrangThai === 'Approved';
+    const isApproved = String(existingAbs.status || '').toLowerCase() === 'approved';
     showToast(isApproved ? 'Đơn xin vắng của bạn đã được phê duyệt cho buổi học này!' : 'Bạn đã gửi đơn xin vắng và đang chờ Ban tổ chức duyệt!', 'info');
     return;
   }
@@ -1075,9 +1259,9 @@ export function openQuickAbsenceModal(sessionId) {
   const proofInput = document.getElementById('quick-absence-proof-input');
   const reasonSelect = document.getElementById('quick-absence-reason-select');
 
-  if (titleEl) titleEl.textContent = s.TenBuoiHop || 'Chuyên đề học thuật';
-  if (dateEl) dateEl.innerHTML = `<i class="fa-regular fa-calendar-check mr-1 text-accent"></i>${formatSessionDateVN(s.NgayDienRa)}`;
-  if (roomEl) roomEl.innerHTML = `<i class="fa-solid fa-location-dot mr-1 text-rose-500"></i>${s.PhongHoc || 'Lab CNTT'}`;
+  if (titleEl) titleEl.textContent = s.title || 'Chuyên đề học thuật';
+  if (dateEl) dateEl.innerHTML = `<i class="fa-regular fa-calendar-check mr-1 text-accent"></i>${formatSessionDateVN(s.session_date)}`;
+  if (roomEl) roomEl.innerHTML = `<i class="fa-solid fa-location-dot mr-1 text-rose-500"></i>${escapeHtml(s.location || 'Lab CNTT')}`;
 
   if (detailInput) {
     detailInput.value = '';
@@ -1094,7 +1278,7 @@ export function openQuickAbsenceModal(sessionId) {
 
   clearFormError('form-quick-absence-modal');
 
-  modal.dataset.sessionId = sessionId;
+  modal.dataset.sessionId = s.id;
   modal.classList.remove('hidden');
   setTimeout(() => { if (detailInput) detailInput.focus(); }, 100);
 }
@@ -1124,13 +1308,13 @@ export async function handleSubmitQuickAbsenceModal(e) {
   const detailInput = document.getElementById('quick-absence-detail-input');
   const proofInput = document.getElementById('quick-absence-proof-input');
 
-  const lyDo = reasonSelect ? reasonSelect.value.trim() : 'LY_DO_KHAC';
-  const chiTiet = detailInput ? detailInput.value.trim() : '';
-  const minhChungLink = proofInput ? proofInput.value.trim() : '';
+  const reason = reasonSelect ? reasonSelect.value.trim() : 'LY_DO_KHAC';
+  const details = detailInput ? detailInput.value.trim() : '';
+  const evidenceLink = proofInput ? proofInput.value.trim() : '';
 
   clearFormError('form-quick-absence-modal');
 
-  if (!chiTiet) {
+  if (!details) {
     showFormError('form-quick-absence-modal', 'Vui lòng giải trình lý do xin vắng mặt cụ thể!', detailInput);
     if (detailInput) detailInput.focus();
     return;
@@ -1146,18 +1330,18 @@ export async function handleSubmitQuickAbsenceModal(e) {
 
   try {
     const res = await callApi('submitAbsenceRequest', {
-      sessionId: sessionId,
+      session_id: sessionId,
       mssv: user.mssv,
-      lyDo: lyDo,
-      chiTiet: chiTiet,
-      minhChungLink: minhChungLink
+      reason: reason,
+      details: details,
+      evidence_link: evidenceLink
     });
 
     if (res && res.success) {
       showToast(res.message || 'Đã gửi thư xin vắng mặt thành công!', 'success');
       closeQuickAbsenceModal();
       await loadMemberData(true, true);
-      if (currentMemberDetailSessionId && currentMemberDetailSessionId === sessionId) {
+      if (currentMemberDetailSessionId && isIdEqual(currentMemberDetailSessionId, sessionId)) {
         openMemberSessionDetail(sessionId, false);
       }
     } else {
@@ -1188,7 +1372,7 @@ export async function handleCancelAbsenceRequest(absenceId, buttonEl = null) {
   const user = getCurrentMemberUser();
   try {
     const res = await callApi('cancelAbsenceRequest', {
-      absenceId: absenceId,
+      id: absenceId,
       mssv: user.mssv
     });
 

@@ -7,7 +7,8 @@
 // 3. Sử dụng hệ tiền tố .bht-*, font 3 tầng, và Event Delegation (data-action).
 // ====================================================================
 
-import { escapeHTML } from '../utils/dom.js';
+import { escapeHTML, isIdEqual } from '../utils/dom.js';
+import { buildDriveFolderUrl, getSessionAttendeeMssvs } from '../services/api/apiHelpers.js';
 
 /**
  * @typedef {import('../types.js').Member} Member
@@ -96,14 +97,17 @@ export function uiButton({
 
 /**
  * Tự động ánh xạ trạng thái sang class .bht-badge chuẩn và nhãn tiếng Việt
- * @param {string} status Trạng thái (Open, Closed, Pending, Approved, Rejected, Active, Inactive...)
+ * Hỗ trợ cả giá trị boolean (true/false) và chuỗi (open, closed, pending, approved, rejected, active, inactive, cancelled, draft)
+ * @param {string|boolean} status Trạng thái
  * @param {string} [customText=''] Nhãn ghi đè tùy chọn
  * @returns {string} Chuỗi HTML badge trạng thái
  */
 export function uiStatusBadge(status = '', customText = '') {
-  const norm = String(status || '').trim().toLowerCase();
+  const norm = typeof status === 'boolean'
+    ? (status ? 'active' : 'inactive')
+    : String(status ?? '').trim().toLowerCase();
   let badgeClass = 'bg-subtle text-ink-muted';
-  let label = customText || status || 'Không rõ';
+  let label = customText || (typeof status === 'boolean' ? (status ? 'Active' : 'Inactive') : (status || 'Không rõ'));
 
   switch (norm) {
     case 'open':
@@ -128,12 +132,23 @@ export function uiStatusBadge(status = '', customText = '') {
       if (!customText) label = 'Cần sửa';
       break;
     case 'active':
+    case 'true':
       badgeClass = 'bht-badge-ok';
       if (!customText) label = 'Active';
       break;
     case 'inactive':
+    case 'false':
       badgeClass = 'bht-badge-err';
       if (!customText) label = 'Inactive';
+      break;
+    case 'cancelled':
+    case 'canceled':
+      badgeClass = 'bg-subtle text-ink-faint';
+      if (!customText) label = 'Đã hủy';
+      break;
+    case 'draft':
+      badgeClass = 'bg-subtle text-ink-muted';
+      if (!customText) label = 'Bản nháp';
       break;
     default:
       badgeClass = 'bg-subtle text-ink-muted';
@@ -144,7 +159,7 @@ export function uiStatusBadge(status = '', customText = '') {
 }
 
 /**
- * Sinh huy hiệu font Monospace chuyên dùng cho MSSV, SessionID, TaskID, PIN
+ * Sinh huy hiệu font Monospace chuyên dùng cho MSSV, session_id, task_id, PIN
  * @param {string|number} code Mã kỹ thuật
  * @param {string} [extraClass=''] Class CSS tùy biến bổ sung
  * @returns {string} Chuỗi HTML huy hiệu kỹ thuật
@@ -171,10 +186,10 @@ export const CORE_ACADEMIC_TOPICS = [
 /**
  * Trích xuất danh sách Tag độc nhất từ dữ liệu (tự động phát hiện tag tùy biến mới)
  * @param {Array} items Mảng dữ liệu (attendance hoặc documents)
- * @param {string} tagField Tên trường lưu tag ('TagChuyenDe' hoặc 'PhanLoai')
+ * @param {string} tagField Tên trường lưu tag ('category_tag' hoặc 'category')
  * @returns {Array} Danh sách topics gồm các topic cốt lõi + các topic tùy biến mới
  */
-export function extractDynamicTopics(items = [], tagField = 'TagChuyenDe') {
+export function extractDynamicTopics(items = [], tagField = 'category_tag') {
   const topicsMap = new Map();
   CORE_ACADEMIC_TOPICS.forEach(t => topicsMap.set(t.id, { ...t }));
 
@@ -236,11 +251,11 @@ export function matchesTopicCategory(itemTag = '', selectedCat = 'ALL') {
  * @param {Object} options
  * @param {string} [options.activeCat='ALL'] Tag đang được chọn
  * @param {Array} [options.items=[]] Danh sách dữ liệu để trích xuất tag độc nhất
- * @param {string} [options.tagField='TagChuyenDe'] Trường tag ('TagChuyenDe' hoặc 'PhanLoai')
+ * @param {string} [options.tagField='category_tag'] Trường tag ('category_tag' hoặc 'category')
  * @param {string} [options.actionName='filter-topics'] Tên data-action của nút bấm
  * @returns {string} Chuỗi HTML các nút .bht-category-pill
  */
-export function renderTopicFilterBarHtml({ activeCat = 'ALL', items = [], tagField = 'TagChuyenDe', actionName = 'filter-topics' } = {}) {
+export function renderTopicFilterBarHtml({ activeCat = 'ALL', items = [], tagField = 'category_tag', actionName = 'filter-topics' } = {}) {
   const topics = extractDynamicTopics(items, tagField);
   return topics.map(topic => {
     const isActive = String(topic.id || '').toUpperCase() === String(activeCat || 'ALL').toUpperCase();
@@ -269,7 +284,7 @@ export function uiTopicTagBadge(tagKey = '', customText = '') {
   const norm = String(tagKey || '').toUpperCase().trim();
   let label = customText;
   let icon = 'fa-tag';
-  let colorClass = 'bg-accent-soft text-accent border border-accent/20';
+  let colorClass = 'bht-badge bht-badge-info';
 
   switch (norm) {
     case 'CHUAN_DAU_RA':
@@ -300,7 +315,7 @@ export function uiTopicTagBadge(tagKey = '', customText = '') {
     case 'GENERAL':
       if (!label) label = 'Sinh hoạt & Học vụ';
       icon = 'fa-chalkboard-user';
-      colorClass = 'bg-accent-soft text-accent border border-accent/20';
+      colorClass = 'bht-badge bht-badge-info';
       break;
     default:
       // Hỗ trợ mọi Custom Tag mới do Admin nhập tự do
@@ -384,7 +399,7 @@ export function emptyStateTemplate(message = 'Chưa có dữ liệu nào!', icon
  * 
  * @param {Object} submission Bản ghi bài nộp
  * @param {Object} options Tùy chọn render
- * @param {boolean} [options.showTaskColumn=true] Hiển thị cột mã nhiệm vụ (TaskID)
+ * @param {boolean} [options.showTaskColumn=true] Hiển thị cột mã nhiệm vụ (task_id)
  * @param {boolean} [options.isProcessing=false] Vô hiệu hóa nút khi đang duyệt
  * @param {string} [options.memberName=''] Họ tên sinh viên ghi đè nếu có
  * @returns {string} Chuỗi HTML thẻ <tr>
@@ -393,45 +408,53 @@ export function renderSubmissionRow(submission = {}, options = {}) {
   const s = submission || {};
   const {
     showTaskColumn = true,
+    mergeMemberCell = false,
     isProcessing = false,
     memberName = ''
   } = options;
 
-  const subId = escapeHTML(s.SubID || s.SubmissionID || '');
-  const mssv = escapeHTML(s.MSSV || '');
-  const hoTen = escapeHTML(memberName || s.HoTen || `Sinh viên ${mssv}`);
-  const taskId = escapeHTML(s.TaskID || '');
-  const driveLink = escapeHTML(s.DriveLink || '#');
-  const tenFile = escapeHTML(s.TenFile || 'Tệp nộp');
-  const thoiGianNop = escapeHTML(s.ThoiGianNop ? s.ThoiGianNop.replace('T', ' ') : '');
-  const feedback = escapeHTML(s.Feedback || '');
-  const statusBadge = uiStatusBadge(s.TrangThaiDuyet || 'Pending');
-  const turn = Number(options.submissionTurn || s._submissionTurn || 0);
-  const turnBadge = turn > 0 ? `<span class="bht-badge-mono text-[9px] px-1 py-0.5 bg-subtle text-ink-muted border border-hairline ml-1 font-semibold">Lần ${turn}/3</span>` : '';
-  const hasGift2010 = s.giftCode || (s.TenFile && s.TenFile.includes('20/10')) || (s.Feedback && s.Feedback.includes('20/10'));
+  const subId = escapeHTML(String(s.id ?? ''));
+  const mssv = escapeHTML(String(s.mssv ?? ''));
+  const hoTen = escapeHTML(memberName || s.student_name || `Sinh viên ${mssv}`);
+  const taskId = escapeHTML(String(s.task_id ?? ''));
+  const rawDriveId = String(s.drive_file_id || '').trim();
+  const isDriveUploading = rawDriveId === 'UPLOADING' || rawDriveId === 'PENDING_UPLOAD';
+  const isDriveFailed = rawDriveId === 'UPLOAD_FAILED';
+  const resolvedDriveUrl = buildDriveFolderUrl(rawDriveId);
+  const driveLink = escapeHTML(resolvedDriveUrl || '#');
+  const rawFileName = String(s.file_name || 'Tệp nộp').trim();
+  const cleanFileName = rawFileName.replace(/^\[?\d{6,15}\]?_+/, '').trim() || rawFileName;
+  const fullTenFile = escapeHTML(rawFileName);
+  const tenFile = escapeHTML(cleanFileName);
+  const fileLinkHtml = isDriveUploading
+    ? `<span class="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium" title="Hệ thống đang tải tệp lên Google Drive"><i class="fa-solid fa-spinner fa-spin"></i><span class="truncate max-w-[190px]">${tenFile} (Đang tải Drive...)</span></span>`
+    : (isDriveFailed
+      ? `<span class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-medium" title="Tải tệp lên Google Drive thất bại"><i class="fa-solid fa-triangle-exclamation"></i><span class="truncate max-w-[190px]">${tenFile} (Lỗi tải Drive)</span></span>`
+      : `<a href="${driveLink}" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline font-medium inline-flex items-center gap-1.5" title="Mở thư mục bài nộp của ${hoTen} trên Google Drive"><i class="fa-solid fa-folder-open text-amber-500"></i><span class="truncate max-w-[190px]" title="${fullTenFile}">${tenFile}</span></a>`);
+  const thoiGianNop = s.submitted_at ? escapeHTML(formatSessionDateVN(s.submitted_at)) : '';
+  const feedback = escapeHTML(s.feedback || '');
+  const statusBadge = uiStatusBadge(s.status || 'pending');
+  const turn = Number(options.submissionTurn || s._submissionTurn || s.submission_count || 0);
+  const turnBadge = turn > 0 ? `<span class="bht-badge-mono text-[9px] px-1 py-0.5 bg-subtle text-ink-muted border border-hairline ml-1 font-semibold">Lần ${turn}</span>` : '';
+  const hasGift2010 = s.giftCode || (s.file_name && s.file_name.includes('20/10')) || (s.feedback && s.feedback.includes('20/10'));
   const giftBadge = hasGift2010 ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 ml-1" title="Bài nộp áp dụng đặc quyền Quà 20/10">🌸 Quà 20/10</span>` : '';
 
   // Nút duyệt Đạt / Sửa
   const disabledClass = isProcessing ? 'opacity-60 pointer-events-none' : '';
   const disabledAttr = isProcessing ? 'disabled' : '';
 
-  if (showTaskColumn) {
-    // 5 CỘT: [Thành viên (Họ tên + MSSV)] | [Nhiệm vụ] | [File nộp & Giờ] | [Trạng thái] | [Nhận xét & Duyệt]
+  if (showTaskColumn || mergeMemberCell) {
+    // 4 hoặc 5 CỘT: [Thành viên (Họ tên + MSSV)] | (Nhiệm vụ nếu showTaskColumn) | [File nộp & Giờ] | [Trạng thái] | [Nhận xét & Duyệt]
     return `
       <tr data-key="${subId}" class="hover:bg-subtle/40 transition-colors">
         <td class="py-3 px-4">
           <p class="font-semibold text-ink">${hoTen}</p>
           ${uiMonoBadge(mssv, 'text-[10px] mt-0.5')}
         </td>
-        <td class="py-3 px-4">
-          ${uiMonoBadge(taskId, 'text-accent font-semibold')}
-        </td>
+        ${showTaskColumn ? `<td class="py-3 px-4">${uiMonoBadge(taskId, 'text-accent font-semibold')}</td>` : ''}
         <td class="py-3 px-4">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <a href="${driveLink}" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline font-medium inline-flex items-center gap-1.5">
-              <i class="fa-solid fa-file-arrow-down text-ink-faint"></i>
-              <span class="truncate max-w-[190px]" title="${tenFile}">${tenFile}</span>
-            </a>
+            ${fileLinkHtml}
             ${turnBadge}
             ${giftBadge}
           </div>
@@ -460,7 +483,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
             <button 
               data-action="review-submission"
               data-id="${subId}"
-              data-status="Approved"
+              data-status="approved"
               ${disabledAttr}
               title="Duyệt Đạt nhanh"
               class="bht-btn bht-btn-xs bht-btn-success ${disabledClass}"
@@ -471,7 +494,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
             <button 
               data-action="review-submission"
               data-id="${subId}"
-              data-status="Rejected"
+              data-status="rejected"
               ${disabledAttr}
               title="Yêu cầu sửa lại"
               class="bht-btn bht-btn-xs bht-btn-danger ${disabledClass}"
@@ -492,10 +515,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
       <td class="py-3 px-3.5 font-medium text-ink">${hoTen}</td>
       <td class="py-3 px-3.5">
         <div class="font-mono text-xs text-accent truncate max-w-[200px] flex items-center gap-1.5 flex-wrap">
-          <a href="${driveLink}" target="_blank" rel="noopener noreferrer" class="hover:underline inline-flex items-center gap-1">
-            <i class="fa-solid fa-file-code"></i>
-            <span class="truncate" title="${tenFile}">${tenFile}</span>
-          </a>
+          ${fileLinkHtml}
           ${turnBadge}
         </div>
         <div class="text-[10px] text-ink-faint font-mono mt-0.5">${thoiGianNop}</div>
@@ -522,7 +542,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
           <button 
             data-action="review-submission"
             data-id="${subId}"
-            data-status="Approved"
+            data-status="approved"
             ${disabledAttr}
             title="Duyệt Đạt"
             class="bht-btn bht-btn-xs bht-btn-success ${disabledClass}"
@@ -533,7 +553,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
           <button 
             data-action="review-submission"
             data-id="${subId}"
-            data-status="Rejected"
+            data-status="rejected"
             ${disabledAttr}
             title="Yêu cầu sửa lại"
             class="bht-btn bht-btn-xs bht-btn-danger ${disabledClass}"
@@ -570,20 +590,28 @@ export function renderSessionCard(session = {}, options = {}) {
     isAdmin = false,
     hasAttended = false,
     userAbsence = null,
-    attendeeCount = 0,
-    isOpen = false,
+    attendeeCount = getSessionAttendeeMssvs(s).length,
+    isOpen = Boolean(s.is_open),
     taskTitle = '',
     taskStatusLabel = 'Không có bài tập',
     taskBadgeClass = 'bg-subtle text-ink-faint'
   } = options;
 
-  const sessionId = escapeHTML(s.SessionID || '');
-  const tenBuoiHop = escapeHTML(s.TenBuoiHop || 'Chưa đặt tên');
-  const ngayDienRa = escapeHTML(formatSessionDateVN(s.NgayDienRa));
-  const maPin = escapeHTML(s.MaPin || '------');
-  const phongHoc = escapeHTML(s.PhongHoc || 'Phòng Lab 02 - Tầng 3 Nhà A3');
-  const tagBadgeHtml = uiTopicTagBadge(s.TagChuyenDe || 'GENERAL');
-  const isClosed = String(s.TrangThai || '').trim().toLowerCase() === 'closed';
+  const sessionId = escapeHTML(String(s.id ?? ''));
+  const tenBuoiHop = escapeHTML(s.title || 'Chưa đặt tên');
+  const ngayDienRa = escapeHTML(formatSessionDateVN(s.session_date));
+  const maPin = escapeHTML(s.pin_code || '------');
+  const phongHoc = escapeHTML(s.location || 'Phòng Lab 02 - Tầng 3 Nhà A3');
+  const tagBadgeHtml = uiTopicTagBadge(s.category_tag || 'GENERAL');
+  const timeInfo = getSessionRemainingTime(s.session_date);
+  const isUpcoming = Boolean(!isOpen && timeInfo && timeInfo.diffMs > 0);
+  const isClosed = !isOpen && !isUpcoming;
+  const driveUrl = buildDriveFolderUrl(s.drive_folder_id);
+
+  const absenceStatus = userAbsence ? String(userAbsence.status || '').trim().toLowerCase() : '';
+  const isAbsenceApproved = absenceStatus === 'approved';
+  const isAbsenceRejected = absenceStatus === 'rejected';
+  const absenceTooltip = userAbsence ? escapeHTML(userAbsence.feedback || userAbsence.details || '') : '';
 
   if (isAdmin) {
     // Master Card Quản Trị Viên
@@ -659,14 +687,14 @@ export function renderSessionCard(session = {}, options = {}) {
       </div>
 
       <div 
-        class="bht-card p-4 sm:p-5 hover:border-strong transition-all group hover:shadow-md flex flex-col justify-between ${isOpen ? 'border-accent/40 shadow-[0_0_15px_-3px_rgba(15,98,86,0.15)] dark:shadow-[0_0_20px_-3px_rgba(45,212,191,0.15)] bg-surface' : ''}"
+        class="bht-card p-4 sm:p-5 hover:border-strong transition-all group hover:shadow-md flex flex-col justify-between ${isOpen ? 'border-[color:color-mix(in_srgb,var(--accent-base)_40%,transparent)] shadow-[0_0_15px_-3px_rgba(15,98,86,0.15)] dark:shadow-[0_0_20px_-3px_rgba(45,212,191,0.15)] bg-surface' : ''}"
       >
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
             <div class="flex flex-wrap items-center gap-1.5">
               ${tagBadgeHtml}
               ${isOpen ? `
-                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-soft text-accent border border-accent/20">
+                <span class="bht-badge bht-badge-info rounded-full px-2 py-0.5 text-[10px] font-bold">
                   <span class="w-1.5 h-1.5 rounded-full bg-accent animate-badge-dot"></span>
                   TUẦN NÀY
                 </span>
@@ -706,10 +734,21 @@ export function renderSessionCard(session = {}, options = {}) {
                 <i class="fa-solid fa-user-check text-[9px] mr-1"></i>Đã có mặt
               </span>
             ` : (userAbsence ? `
-              <span class="bht-badge ${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'bht-badge-ok bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/20' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'bht-badge-err' : 'bht-badge-warn')} text-[10px]" title="${escapeHTML(userAbsence.Feedback || userAbsence.ChiTiet || '')}">
-                <i class="fa-solid ${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'fa-envelope-circle-check' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'fa-circle-xmark' : 'fa-clock')} text-[9px] mr-1"></i>
-                ${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'Vắng có phép' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'Vắng không phép' : 'Vắng (Chờ duyệt)')}
+              <span class="bht-badge ${isAbsenceApproved ? 'bht-badge-info' : (isAbsenceRejected ? 'bht-badge-err' : 'bht-badge-warn')} text-[10px]" title="${absenceTooltip}">
+                <i class="fa-solid ${isAbsenceApproved ? 'fa-envelope-circle-check' : (isAbsenceRejected ? 'fa-circle-xmark' : 'fa-clock')} text-[9px] mr-1"></i>
+                ${isAbsenceApproved ? 'Vắng có phép' : (isAbsenceRejected ? 'Vắng không phép' : 'Vắng (Chờ duyệt)')}
               </span>
+              ${userAbsence.feedback ? `
+                <button
+                  type="button"
+                  data-action="open-member-session-detail"
+                  data-id="${sessionId}"
+                  class="bht-badge bht-badge-info text-[10px] hover:underline cursor-pointer"
+                  title="${escapeHTML(userAbsence.feedback)}"
+                >
+                  <i class="fa-solid fa-comment-dots text-[9px] mr-1"></i>Lời nhắn BCN
+                </button>
+              ` : ''}
             ` : `
               <span class="bht-badge bg-subtle text-ink-muted text-[10px]">
                 <i class="fa-solid fa-user-clock text-[9px] mr-1"></i>Chưa điểm danh
@@ -723,7 +762,7 @@ export function renderSessionCard(session = {}, options = {}) {
             </span>
 
             <!-- Chip Slide -->
-            ${s.LinkTaiLieu ? `
+            ${driveUrl ? `
               <span class="bht-badge bg-subtle text-accent text-[10px]" title="Có tài liệu / slide">
                 <i class="fa-solid fa-link text-[9px] mr-1"></i>Slide
               </span>
@@ -770,22 +809,18 @@ export function renderSessionCard(session = {}, options = {}) {
 
 /**
  * Chuẩn hóa ngày giờ học thuật sang định dạng hiển thị tiếng Việt 'HH:mm • DD/MM/YYYY' hoặc 'DD/MM/YYYY'
- * @param {string} dateStr Chuỗi ngày giờ thô (từ Sheet hoặc input datetime-local)
+ * @param {string} dateStr Chuỗi ngày giờ thô (từ Sheet, Supabase ISO, hoặc input datetime-local)
  * @returns {string} Chuỗi hiển thị chuẩn
  */
 export function formatSessionDateVN(dateStr) {
   if (!dateStr) return 'Chưa xếp lịch';
   const str = String(dateStr).trim();
 
-  // Khớp ISO format YYYY-MM-DDTHH:mm hoặc YYYY-MM-DD HH:mm hoặc YYYY-MM-DD
-  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{1,2}))?/);
-  if (isoMatch) {
-    const [, y, m, d, hh, mm] = isoMatch;
-    const dStr = `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
-    if (hh !== undefined) {
-      return `${hh.padStart(2, '0')}:${(mm || '00').padStart(2, '0')} • ${dStr}`;
-    }
-    return dStr;
+  // Khớp định dạng chỉ có ngày YYYY-MM-DD
+  const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnlyMatch) {
+    const [, y, m, d] = dateOnlyMatch;
+    return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
   }
 
   // Khớp định dạng VN DD/MM/YYYY HH:mm hoặc DD/MM/YYYY
@@ -799,7 +834,102 @@ export function formatSessionDateVN(dateStr) {
     return dStr;
   }
 
+  // Nếu chuỗi ISO có chứa múi giờ (+xx:xx, -xx:xx, Z), chuyển sang giờ Việt Nam (Asia/Ho_Chi_Minh - UTC+7)
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    try {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const formatter = new Intl.DateTimeFormat('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour12: false
+        });
+        const parts = formatter.formatToParts(d);
+        const getPart = (type) => (parts.find(p => p.type === type) || {}).value || '';
+        return `${getPart('hour')}:${getPart('minute')} • ${getPart('day')}/${getPart('month')}/${getPart('year')}`;
+      }
+    } catch (e) {}
+  }
+
+  // Khớp ISO format YYYY-MM-DDTHH:mm (naive không timezone)
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{1,2}):(\d{1,2})/);
+  if (isoMatch) {
+    const [, y, m, d, hh, mm] = isoMatch;
+    return `${hh.padStart(2, '0')}:${(mm || '00').padStart(2, '0')} • ${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+  }
+
   return str;
+}
+
+/**
+ * Trích xuất nhãn ngày (VD: '18 Th10') và giờ (VD: '19:30') từ chuỗi ngày giờ bất kỳ
+ * @param {string} dateStr
+ * @returns {{ dateChipLabel: string, timeStr: string }}
+ */
+export function extractSessionDateParts(dateStr) {
+  if (!dateStr) return { dateChipLabel: 'Chưa xếp lịch', timeStr: '19:30' };
+  const str = String(dateStr).trim();
+
+  // Nếu có múi giờ, ưu tiên convert qua Date theo múi giờ Việt Nam (UTC+7)
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    try {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const formatter = new Intl.DateTimeFormat('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+          hour12: false
+        });
+        const parts = formatter.formatToParts(d);
+        const getPart = (type) => (parts.find(p => p.type === type) || {}).value || '';
+        return {
+          dateChipLabel: `${getPart('day')} Th${getPart('month')}`,
+          timeStr: `${getPart('hour')}:${getPart('minute')}`
+        };
+      }
+    } catch (e) {}
+  }
+
+  // 1. Kiểm tra ISO dạng YYYY-MM-DDTHH:mm...
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{1,2}))?/);
+  if (isoMatch) {
+    const [, , m, d, hh, mm] = isoMatch;
+    const dateChipLabel = `${d.padStart(2, '0')} Th${m.padStart(2, '0')}`;
+    const timeStr = hh !== undefined ? `${hh.padStart(2, '0')}:${(mm || '00').padStart(2, '0')}` : '19:30';
+    return { dateChipLabel, timeStr };
+  }
+
+  // 2. Kiểm tra định dạng VN DD/MM/YYYY HH:mm...
+  const vnMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+  if (vnMatch) {
+    const [, d, m, , hh, mm] = vnMatch;
+    const dateChipLabel = `${d.padStart(2, '0')} Th${m.padStart(2, '0')}`;
+    const timeStr = hh !== undefined ? `${hh.padStart(2, '0')}:${(mm || '00').padStart(2, '0')}` : '19:30';
+    return { dateChipLabel, timeStr };
+  }
+
+  // 3. Fallback chuỗi văn bản thông thường
+  let datePart = str;
+  let timePart = '19:30';
+  if (str.includes(' • ')) {
+    const parts = str.split(' • ');
+    timePart = parts[0] || '19:30';
+    datePart = parts[1] || str;
+  } else if (str.includes(' ')) {
+    const parts = str.split(' ');
+    datePart = parts[0];
+    timePart = parts[1] || '19:30';
+  }
+  const dParts = datePart.split('/');
+  const dateChipLabel = dParts.length >= 2 ? `${dParts[0]} Th${dParts[1]}` : datePart;
+  return { dateChipLabel, timeStr: timePart };
 }
 
 /**
@@ -813,15 +943,28 @@ export function getSessionRemainingTime(dateStr) {
   const str = String(dateStr).trim();
 
   let targetDate = null;
-  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{1,2}))?/);
-  if (isoMatch) {
-    const year = parseInt(isoMatch[1], 10);
-    const month = parseInt(isoMatch[2], 10) - 1;
-    const day = parseInt(isoMatch[3], 10);
-    const hour = isoMatch[4] !== undefined ? parseInt(isoMatch[4], 10) : 19;
-    const minute = isoMatch[5] !== undefined ? parseInt(isoMatch[5], 10) : 30;
-    targetDate = new Date(year, month, day, hour, minute);
-  } else {
+
+  // 1. Chuỗi ISO có chỉ định múi giờ rõ ràng (Z hoặc +HH:mm / -HH:mm)
+  if (/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(str)) {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) targetDate = parsed;
+  }
+
+  // 2. Chuỗi ISO không múi giờ: YYYY-MM-DD hoặc YYYY-MM-DDTHH:mm
+  if (!targetDate) {
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{1,2}))?/);
+    if (isoMatch) {
+      const year = parseInt(isoMatch[1], 10);
+      const month = parseInt(isoMatch[2], 10) - 1;
+      const day = parseInt(isoMatch[3], 10);
+      const hour = isoMatch[4] !== undefined ? parseInt(isoMatch[4], 10) : 19;
+      const minute = isoMatch[5] !== undefined ? parseInt(isoMatch[5], 10) : 30;
+      targetDate = new Date(year, month, day, hour, minute);
+    }
+  }
+
+  // 3. Chuỗi Việt Nam: DD/MM/YYYY HH:mm
+  if (!targetDate) {
     const vnMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2}))?/);
     if (vnMatch) {
       const day = parseInt(vnMatch[1], 10);
@@ -830,10 +973,12 @@ export function getSessionRemainingTime(dateStr) {
       const hour = vnMatch[4] ? parseInt(vnMatch[4], 10) : 19;
       const minute = vnMatch[5] ? parseInt(vnMatch[5], 10) : 30;
       targetDate = new Date(year, month, day, hour, minute);
-    } else {
-      const parsed = new Date(str);
-      if (!isNaN(parsed.getTime())) targetDate = parsed;
     }
+  }
+
+  if (!targetDate) {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) targetDate = parsed;
   }
 
   if (!targetDate) return null;
@@ -904,7 +1049,7 @@ export function getSessionRemainingTime(dateStr) {
  * @returns {string} Chuỗi HTML card
  */
 export function renderMemberSpotlightCard(session, userAttended = false, userAbsence = null) {
-  if (!session || !session.SessionID) {
+  if (!session || session.id === undefined || session.id === null || session.id === '') {
     return `
       <div class="glass-bento-card p-6 rounded-2xl flex flex-col items-center justify-center text-center py-10 h-full">
         <i class="fa-solid fa-calendar-check text-3xl text-ink-muted mb-2"></i>
@@ -915,100 +1060,109 @@ export function renderMemberSpotlightCard(session, userAttended = false, userAbs
   }
 
   const s = session;
-  const sessionId = escapeHTML(s.SessionID || '');
-  const tenBuoiHop = escapeHTML(s.TenBuoiHop || 'Chưa đặt tên');
-  const formattedDate = escapeHTML(formatSessionDateVN(s.NgayDienRa));
-  const phongHoc = escapeHTML(s.PhongHoc || 'Lab 02 - A3 (Tòa CNTT)');
-  const isTrangThaiOpen = String(s.TrangThai || '').toLowerCase() === 'open';
-  const isClosed = String(s.TrangThai || '').trim().toLowerCase() === 'closed';
-  const tagBadgeHtml = uiTopicTagBadge(s.TagChuyenDe || 'GENERAL');
+  const sessionId = escapeHTML(String(s.id ?? ''));
+  const tenBuoiHop = escapeHTML(s.title || 'Chưa đặt tên');
+  const formattedDate = escapeHTML(formatSessionDateVN(s.session_date));
+  const phongHoc = escapeHTML(s.location || 'Lab 02 - A3 (Tòa CNTT)');
+  const isSessionOpen = Boolean(s.is_open);
+  const tagBadgeHtml = uiTopicTagBadge(s.category_tag || 'GENERAL');
 
-  const timeInfo = getSessionRemainingTime(s.NgayDienRa);
+  const timeInfo = getSessionRemainingTime(s.session_date);
   const diffMs = timeInfo ? timeInfo.diffMs : null;
 
   // Buổi học chỉ thực sự "ĐANG DIỄN RA" khi:
-  // 1. Trạng thái là Open
-  // 2. VÀ thời gian thực tế đã tới giờ (diffMs <= 0) và chưa kết thúc quá 4 tiếng (hoặc không xác định ngày giờ cụ thể)
-  const isActuallyLive = isTrangThaiOpen && (diffMs === null || (diffMs <= 0 && diffMs > -4 * 3600 * 1000));
-  const isUpcoming = Boolean(diffMs !== null && diffMs > 0);
-  const isImminent = Boolean(timeInfo && timeInfo.diffMs > 0 && timeInfo.isImminent);
+  // 1. Trạng thái là Open (is_open = true)
+  // 2. VÀ thời gian thực tế đã tới giờ (diffMs <= 0) và chưa kết thúc quá 6 tiếng (hoặc không xác định ngày giờ cụ thể)
+  const isActuallyLive = isSessionOpen && (diffMs === null || (diffMs <= 0 && diffMs > -6 * 3600 * 1000));
+  const isUpcoming = Boolean(!isActuallyLive && diffMs !== null && diffMs > 0);
+  const isImminent = Boolean(timeInfo && timeInfo.diffMs > 0 && timeInfo.isImminent && !isActuallyLive);
+  const isClosed = !isSessionOpen && !isUpcoming;
+
+  const absenceStatus = userAbsence ? String(userAbsence.status || '').trim().toLowerCase() : '';
+  const isAbsenceApproved = absenceStatus === 'approved';
+  const isAbsenceRejected = absenceStatus === 'rejected';
+  const absenceTooltip = userAbsence ? escapeHTML(userAbsence.feedback || userAbsence.details || '') : '';
 
   return `
-    <div class="relative overflow-hidden rounded-2xl border ${isActuallyLive ? 'border-emerald-500/35 shadow-[0_0_30px_rgba(16,185,129,0.2)]' : (isImminent ? 'border-amber-500/40 shadow-[0_0_25px_rgba(245,158,11,0.2)]' : 'border-emerald-500/20')} bg-gradient-to-br from-[#0B0F17] via-[#07241d] to-[#041a15] p-5 sm:p-6 flex flex-col justify-between emerald-glow-box h-full group">
-      <!-- Ambient Glows -->
-      <div class="absolute -top-20 -right-20 w-64 h-64 ${isActuallyLive ? 'bg-emerald-500/15' : (isImminent ? 'bg-amber-500/15' : 'bg-teal-500/10')} rounded-full blur-3xl pointer-events-none"></div>
-      <div class="absolute -bottom-16 -left-16 w-48 h-48 bg-teal-500/10 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="relative overflow-hidden rounded-2xl bht-spotlight-surface bht-dot-grid ${isActuallyLive ? 'border-emerald-500/45' : (isImminent ? 'border-amber-500/50' : '')} p-5 sm:p-6 flex flex-col justify-between h-full group">
+      <!-- Top Architectural Accent Strip -->
+      <div class="absolute top-0 inset-x-0 h-[3px] ${isActuallyLive ? 'bg-emerald-500' : (isImminent ? 'bg-amber-500' : 'bg-[var(--accent-base)]')} opacity-90 pointer-events-none"></div>
 
       <div>
         <!-- Top Status Row -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
           <div class="flex flex-wrap items-center gap-2">
             ${isActuallyLive ? `
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] font-bold">
                 <span class="relative flex h-2 w-2">
-                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
                 ĐANG DIỄN RA
               </span>
+            ` : (isSessionOpen ? `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] font-bold">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                ĐANG MỞ ĐIỂM DANH
+              </span>
             ` : (isUpcoming ? `
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${isImminent ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)] animate-pulse' : 'bg-teal-500/15 border border-teal-500/30 text-teal-300 shadow-[0_0_12px_rgba(45,212,191,0.15)]'} font-mono text-[11px] font-bold">
-                <i class="fa-solid ${isImminent ? 'fa-hourglass-half' : 'fa-clock'} ${isImminent ? 'text-amber-400' : 'text-teal-400'}"></i>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${isImminent ? 'bg-amber-500/15 border-amber-500/45 text-amber-700 dark:text-amber-300 animate-pulse' : 'bg-teal-500/15 border-teal-500/35 text-teal-700 dark:text-teal-300'} border font-mono text-[11px] font-bold">
+                <i class="fa-solid ${isImminent ? 'fa-hourglass-half' : 'fa-clock'}"></i>
                 <span>${isImminent ? 'SẮP BẮT ĐẦU:' : 'SẮP DIỄN RA:'} ${timeInfo.badgeText}</span>
               </span>
             ` : `
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800/80 border border-white/10 text-slate-400 font-mono text-[11px]">
-                <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                ${s.TrangThai === 'Closed' ? 'Đã kết thúc' : 'Sắp diễn ra'}
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-subtle border border-hairline text-ink-muted font-mono text-[11px] font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-current opacity-60"></span>
+                ${(isClosed || (diffMs !== null && diffMs <= 0)) ? 'Đã kết thúc' : 'Sắp diễn ra'}
               </span>
-            `)}
+            `))}
             ${tagBadgeHtml}
           </div>
         </div>
 
-        <!-- Main Title (Strictly Sans-serif) -->
+        <!-- Main Title (Strictly Sans-serif, Adaptive Contrast) -->
         <h2 
-          class="text-lg sm:text-xl md:text-2xl font-bold font-sans text-slate-100 hover:text-emerald-400 transition-colors tracking-tight leading-snug mb-3 cursor-pointer"
+          class="text-lg sm:text-xl md:text-2xl font-bold font-sans text-ink hover:text-accent transition-colors tracking-tight leading-snug mb-3.5 cursor-pointer"
           data-action="open-member-session-detail" 
           data-id="${sessionId}"
         >
           ${tenBuoiHop}
         </h2>
 
-        <!-- Khung Hero Countdown Box Siêu Nổi Bật khi Buổi Học Chưa Diễn Ra -->
+        <!-- Hero Countdown Box khi Buổi Học Chưa Diễn Ra -->
         ${isUpcoming ? `
-          <div class="p-3.5 sm:p-4 rounded-xl bg-gradient-to-r ${isImminent ? 'from-amber-950/40 via-slate-900/80 to-amber-950/40 border-amber-500/35 shadow-[0_0_20px_rgba(245,158,11,0.15)]' : 'from-emerald-950/50 via-slate-900/80 to-teal-950/50 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.15)]'} border flex items-center justify-between gap-3 mb-3.5">
+          <div class="p-3.5 sm:p-4 rounded-xl bg-subtle/85 ${isImminent ? 'border-amber-500/45' : 'border-emerald-500/35'} border flex items-center justify-between gap-3 mb-3.5">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl ${isImminent ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'} flex items-center justify-center text-lg shrink-0 shadow-sm">
+              <div class="w-10 h-10 rounded-xl ${isImminent ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/35' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'} border flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-hourglass-half ${isImminent ? 'animate-pulse' : ''}"></i>
               </div>
               <div>
-                <p class="text-[10px] uppercase font-mono tracking-wider ${isImminent ? 'text-amber-300/80' : 'text-emerald-300/80'} font-bold">Thời gian đếm ngược bắt đầu</p>
-                <p class="text-base sm:text-lg md:text-xl font-mono font-black ${isImminent ? 'text-amber-300' : 'text-emerald-300'} tracking-tight">
+                <p class="text-[10px] uppercase font-mono tracking-wider text-ink-muted font-bold">Thời gian đếm ngược bắt đầu</p>
+                <p class="text-base sm:text-lg md:text-xl font-mono font-black ${isImminent ? 'text-amber-600 dark:text-amber-300' : 'text-accent'} tracking-tight">
                   ${timeInfo.badgeText}
                 </p>
               </div>
             </div>
-            <div class="hidden sm:flex flex-col items-end text-right font-mono text-xs text-slate-300">
-              <span class="text-[10px] text-slate-400 uppercase tracking-wider">Khởi hành lúc</span>
-              <span class="font-bold text-white">${formattedDate}</span>
+            <div class="hidden sm:flex flex-col items-end text-right font-mono text-xs text-ink-muted">
+              <span class="text-[10px] uppercase tracking-wider opacity-80">Khởi hành lúc</span>
+              <span class="font-bold text-ink">${formattedDate}</span>
             </div>
           </div>
         ` : ''}
 
         <!-- Single-line Compact Metadata Strip with Icons -->
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300 font-mono p-3 rounded-xl bg-slate-950/60 border border-white/5 backdrop-blur-sm mb-4">
-          <span class="flex items-center gap-1.5">
-            <i class="fa-regular fa-calendar-check text-emerald-400"></i>
-            <span>${formattedDate}</span>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted font-mono px-3.5 py-2.5 rounded-xl bg-subtle/80 border border-hairline mb-4">
+          <span class="flex items-center gap-1.5 text-ink">
+            <i class="fa-regular fa-calendar-check text-accent"></i>
+            <span class="font-medium">${formattedDate}</span>
           </span>
-          <span class="flex items-center gap-1.5 font-sans">
+          <span class="flex items-center gap-1.5 font-sans text-ink">
             <i class="fa-solid fa-location-dot text-rose-500"></i>
-            <span class="text-slate-200 font-medium">${phongHoc}</span>
+            <span class="font-medium">${phongHoc}</span>
           </span>
           ${isActuallyLive ? `
-            <div class="sm:ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold text-xs">
-              <i class="fa-solid fa-door-open text-emerald-400"></i>
+            <div class="sm:ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+              <i class="fa-solid fa-door-open"></i>
               <span>Phòng học đang mở</span>
             </div>
           ` : ''}
@@ -1016,40 +1170,40 @@ export function renderMemberSpotlightCard(session, userAttended = false, userAbs
       </div>
 
       <!-- Action Footer -->
-      <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+      <div class="pt-3.5 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
         <!-- Attendance Verification Badge / Quick PIN & Absence Actions -->
         <div class="flex flex-wrap items-center gap-2">
           ${userAttended ? `
-            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+            <span class="bht-badge bht-badge-ok px-3 py-1.5 rounded-lg text-xs font-semibold">
               <i class="fa-solid fa-circle-check"></i>
               <span>Bạn đã điểm danh có mặt</span>
             </span>
           ` : (userAbsence ? `
-            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'bht-badge-ok bg-teal-500/15 border-teal-500/30 text-teal-300' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'bht-badge-err bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bht-badge-warn bg-amber-500/15 border-amber-500/30 text-amber-300')} border text-xs font-semibold" title="${escapeHTML(userAbsence.Feedback || userAbsence.ChiTiet || '')}">
-              <i class="fa-solid ${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'fa-envelope-circle-check' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'fa-circle-xmark' : 'fa-clock-rotate-left')}"></i>
-              <span>${(userAbsence.TrangThai === 'Approved' || userAbsence.TrangThaiDuyet === 'Approved') ? 'Đã duyệt nghỉ có phép' : ((userAbsence.TrangThai === 'Rejected' || userAbsence.TrangThaiDuyet === 'Rejected') ? 'Đơn xin vắng bị từ chối' : 'Chờ duyệt đơn vắng')}</span>
+            <span class="bht-badge ${isAbsenceApproved ? 'bht-badge-ok' : (isAbsenceRejected ? 'bht-badge-err' : 'bht-badge-warn')} px-3 py-1.5 rounded-lg text-xs font-semibold" title="${absenceTooltip}">
+              <i class="fa-solid ${isAbsenceApproved ? 'fa-envelope-circle-check' : (isAbsenceRejected ? 'fa-circle-xmark' : 'fa-clock-rotate-left')}"></i>
+              <span>${isAbsenceApproved ? 'Đã duyệt nghỉ có phép' : (isAbsenceRejected ? 'Đơn xin vắng bị từ chối' : 'Chờ duyệt đơn vắng')}</span>
             </span>
           ` : `
-            ${isActuallyLive ? `
+            ${(isSessionOpen || isActuallyLive) ? `
               <button 
                 data-action="open-quick-pin-modal" 
                 data-id="${sessionId}"
-                class="bht-btn bht-btn-primary bht-btn-sm font-semibold shadow-[0_0_15px_rgba(16,185,129,0.3)] animate-pulse"
+                class="bht-btn bht-btn-primary bht-btn-sm font-semibold"
               >
                 <i class="fa-solid fa-qrcode mr-1"></i>
                 <span>Điểm danh ngay (Nhập PIN)</span>
               </button>
             ` : `
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/60 border border-white/5 text-slate-400 text-xs font-medium">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-hairline text-ink-muted text-xs font-medium">
                 <i class="fa-solid fa-clock"></i>
                 <span>${isUpcoming ? 'Điểm danh chưa mở (Sắp diễn ra)' : 'Điểm danh đã đóng'}</span>
               </span>
             `}
-            ${(!isClosed && (isActuallyLive || isUpcoming)) ? `
+            ${(!isClosed && (isSessionOpen || isUpcoming)) ? `
               <button 
                 data-action="open-quick-absence-modal" 
                 data-id="${sessionId}"
-                class="bht-btn bht-btn-ghost bht-btn-sm text-slate-300 hover:text-amber-300 border border-white/10 hover:border-amber-400/40 text-xs transition-colors"
+                class="bht-btn bht-btn-secondary bht-btn-sm text-xs"
                 title="Gửi thư xin vắng mặt nếu không thể tham gia"
               >
                 <i class="fa-regular fa-paper-plane mr-1 text-[11px]"></i>
@@ -1063,10 +1217,10 @@ export function renderMemberSpotlightCard(session, userAttended = false, userAbs
         <button 
           data-action="open-member-session-detail" 
           data-id="${sessionId}"
-          class="bht-btn bht-btn-primary bht-btn-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold shadow-[0_0_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-all"
+          class="bht-btn bht-btn-primary bht-btn-sm"
         >
           <span>Xem chi tiết &amp; Slide</span>
-          <i class="fa-solid fa-arrow-right text-[11px] ml-1.5"></i>
+          <i class="fa-solid fa-arrow-right text-[11px] ml-1"></i>
         </button>
       </div>
     </div>
@@ -1094,14 +1248,14 @@ export function renderMemberAttendanceAuditTable(sessions = [], currentMssv = ''
   const cleanMssv = String(currentMssv || '').trim().toUpperCase();
   const allAbsences = Array.isArray(absences) && absences.length > 0
     ? absences
-    : ((typeof appState !== 'undefined' && Array.isArray(appState.absences)) ? appState.absences : []);
+    : ((typeof globalThis !== 'undefined' && globalThis.appState && Array.isArray(globalThis.appState.absences)) ? globalThis.appState.absences : []);
 
   // Áp dụng filter tab nếu có
   const filtered = sessions.filter(s => {
-    if (filter === 'OPEN') return String(s.TrangThai || '').toLowerCase() === 'open';
-    if (filter === 'CLOSED') return String(s.TrangThai || '').toLowerCase() === 'closed';
+    if (filter === 'OPEN') return Boolean(s.is_open);
+    if (filter === 'CLOSED') return !s.is_open;
     if (filter && filter !== 'ALL') {
-      const tag = String(s.TagChuyenDe || '').toUpperCase();
+      const tag = String(s.category_tag || '').toUpperCase();
       return tag === String(filter).toUpperCase();
     }
     return true;
@@ -1118,40 +1272,32 @@ export function renderMemberAttendanceAuditTable(sessions = [], currentMssv = ''
   }
 
   return filtered.map(s => {
-    const sid = escapeHTML(s.SessionID || '');
-    const title = escapeHTML(s.TenBuoiHop || 'Chưa đặt tên');
-    const fullDate = String(s.NgayDienRa || '---');
-    const room = escapeHTML(s.PhongHoc || 'Lab CNTT');
-    const tagBadge = uiTopicTagBadge(s.TagChuyenDe || 'GENERAL');
+    const sid = escapeHTML(String(s.id ?? ''));
+    const title = escapeHTML(s.title || 'Chưa đặt tên');
+    const fullDate = String(s.session_date || '---');
+    const room = escapeHTML(s.location || 'Lab CNTT');
+    const tagBadge = uiTopicTagBadge(s.category_tag || 'GENERAL');
 
-    // Parse ngày giờ gọn cho Date Badge Chip (ví dụ: '15/10/2026 19:30' -> '15 Th10' & '19:30')
-    let dateStr = fullDate;
-    let timeStr = '19:30';
-    if (fullDate.includes(' ')) {
-      const parts = fullDate.split(' ');
-      dateStr = parts[0];
-      timeStr = parts[1] || '19:30';
-    }
-    const dParts = dateStr.split('/');
-    const dateChipLabel = dParts.length >= 2 ? `${dParts[0]} Th${dParts[1]}` : dateStr;
+    // Parse ngày giờ chuẩn xác với extractSessionDateParts
+    const { dateChipLabel, timeStr } = extractSessionDateParts(fullDate);
 
-    let hasAttended = false;
-    try {
-      const ds = JSON.parse(s.DS_CoMat || '[]');
-      hasAttended = Array.isArray(ds) && ds.includes(cleanMssv);
-    } catch (_) {
-      hasAttended = false;
-    }
+    const attendeeMssvs = getSessionAttendeeMssvs(s);
+    const hasAttended = Boolean(cleanMssv && attendeeMssvs.includes(cleanMssv));
 
-    const isOpen = String(s.TrangThai || '').toLowerCase() === 'open';
-    const isClosed = String(s.TrangThai || '').toLowerCase() === 'closed';
+    const isOpen = Boolean(s.is_open);
+    const timeInfo = getSessionRemainingTime(s.session_date);
+    const isUpcoming = Boolean(!isOpen && timeInfo && timeInfo.diffMs > 0);
+    const isClosed = !isOpen && !isUpcoming;
 
     // Tìm đơn xin vắng của thành viên cho buổi này
-    const userAbsence = allAbsences.find(a => 
-      a.SessionID === s.SessionID && 
-      String(a.MSSV || '').trim().toUpperCase() === cleanMssv && 
-      a.TrangThaiDuyet !== 'Cancelled'
+    const userAbsence = allAbsences.find(a =>
+      isIdEqual(a.session_id, s.id) &&
+      String(a.mssv || '').trim().toUpperCase() === cleanMssv &&
+      String(a.status || '').trim().toLowerCase() !== 'cancelled'
     );
+    const absenceStatus = userAbsence ? String(userAbsence.status || '').trim().toLowerCase() : '';
+    const isAbsenceApproved = absenceStatus === 'approved';
+    const isAbsenceRejected = absenceStatus === 'rejected';
 
     return `
       <tr class="hover:bg-subtle/30 transition-colors">
@@ -1198,25 +1344,25 @@ export function renderMemberAttendanceAuditTable(sessions = [], currentMssv = ''
         <!-- Attendance & Absence Status -->
         <td class="py-2.5 sm:py-3 px-2 sm:px-4 text-center whitespace-nowrap">
           ${hasAttended ? `
-            <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-ok-soft text-ok font-semibold text-[11px] border border-ok/20 whitespace-nowrap">
+            <span class="bht-badge bht-badge-ok rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap">
               <i class="fa-solid fa-check text-[9px]"></i> Có mặt
             </span>
           ` : (userAbsence ? `
-            ${(userAbsence.TrangThaiDuyet === 'Approved' || userAbsence.TrangThai === 'Approved') ? `
-              <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-accent-soft text-accent font-semibold text-[11px] border border-accent/20 whitespace-nowrap" title="${escapeHTML(userAbsence.Feedback || userAbsence.ChiTiet || 'Vắng có phép')}">
+            ${isAbsenceApproved ? `
+              <span class="bht-badge bht-badge-info rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap" title="${escapeHTML(userAbsence.feedback || userAbsence.details || 'Vắng có phép')}">
                 <i class="fa-solid fa-envelope-circle-check text-[9px]"></i> Vắng có phép
               </span>
-            ` : ((userAbsence.TrangThaiDuyet === 'Rejected' || userAbsence.TrangThai === 'Rejected') ? `
-              <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-500 font-semibold text-[11px] border border-rose-500/30 whitespace-nowrap" title="${escapeHTML(userAbsence.Feedback || 'Đơn bị từ chối')}">
+            ` : (isAbsenceRejected ? `
+              <span class="bht-badge bht-badge-err rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap" title="${escapeHTML(userAbsence.feedback || 'Đơn bị từ chối')}">
                 <i class="fa-solid fa-circle-xmark text-[9px]"></i> Không phép
               </span>
             ` : `
-              <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-500 font-semibold text-[11px] border border-amber-500/30 whitespace-nowrap" title="Đang chờ Ban tổ chức phê duyệt">
+              <span class="bht-badge bht-badge-warn rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap" title="Đang chờ Ban tổ chức phê duyệt">
                 <i class="fa-solid fa-clock-rotate-left text-[9px]"></i> Chờ duyệt vắng
               </span>
             `)}
           ` : (isClosed ? `
-            <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full bg-subtle text-ink-muted text-[11px] border border-hairline font-mono whitespace-nowrap" title="Không tham gia và không có đơn xin vắng">
+            <span class="bht-badge rounded-full px-2.5 py-1 bg-subtle text-ink-muted text-[11px] border border-hairline font-mono whitespace-nowrap" title="Không tham gia và không có đơn xin vắng">
               <i class="fa-solid fa-minus text-[8px] text-ink-faint"></i> Vắng
             </span>
           ` : `
@@ -1231,7 +1377,7 @@ export function renderMemberAttendanceAuditTable(sessions = [], currentMssv = ''
           <button 
             data-action="open-member-session-detail" 
             data-id="${sid}"
-            class="w-7 h-7 sm:w-8 sm:h-8 mx-auto rounded-lg bg-subtle hover:bg-accent-soft text-ink-muted hover:text-accent border border-hairline hover:border-accent/30 flex items-center justify-center transition-all group"
+            class="w-7 h-7 sm:w-8 sm:h-8 mx-auto rounded-lg bg-subtle hover:bg-accent-soft text-ink-muted hover:text-accent border border-hairline hover:border-[color:color-mix(in_srgb,var(--accent-base)_35%,transparent)] flex items-center justify-center transition-all group"
             title="Xem chi tiết & Slide"
           >
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] sm:text-xs group-hover:scale-110 transition-transform"></i>
@@ -1383,17 +1529,100 @@ export const memberSessionCardTemplate = (session, arg2 = {}, arg3 = {}) => {
 export const adminSessionCardTemplate = (session, options = {}) => renderSessionCard(session, { isAdmin: true, ...options });
 
 /**
+ * Định dạng thời gian checkin điểm danh: HH:mm DD/MM/YYYY
+ * @param {string} dateStr Thời gian checkin
+ * @param {string} [fallbackDate=''] Ngày diễn ra buổi học dự phòng
+ * @returns {string}
+ */
+export function formatCheckinTimestamp(dateStr, fallbackDate = '') {
+  const target = dateStr || fallbackDate;
+  if (!target) return 'Trong buổi học';
+  const str = String(target).trim();
+
+  const d = new Date(str);
+  if (!isNaN(d.getTime())) {
+    try {
+      const formatter = new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      const parts = formatter.formatToParts(d);
+      const getPart = type => (parts.find(p => p.type === type) || {}).value || '';
+      const day = getPart('day');
+      const month = getPart('month');
+      const year = getPart('year');
+      const hh = getPart('hour');
+      const mm = getPart('minute');
+      if (str.includes(':') || str.includes('T')) {
+        return `${hh}:${mm} ${day}/${month}/${year}`;
+      }
+      return `${day}/${month}/${year}`;
+    } catch (e) {
+      // Fallback nếu không hỗ trợ options
+      const pad = n => String(n).padStart(2, '0');
+      const hh = pad(d.getHours());
+      const mm = pad(d.getMinutes());
+      const day = pad(d.getDate());
+      const month = pad(d.getMonth() + 1);
+      const year = d.getFullYear();
+      if (str.includes(':') || str.includes('T')) {
+        return `${hh}:${mm} ${day}/${month}/${year}`;
+      }
+      return `${day}/${month}/${year}`;
+    }
+  }
+
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{1,2}))?/);
+  if (isoMatch) {
+    const [, y, m, day, hh, mm] = isoMatch;
+    const dStr = `${day.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+    return hh !== undefined ? `${hh.padStart(2, '0')}:${(mm || '00').padStart(2, '0')} ${dStr}` : dStr;
+  }
+
+  const vnMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+  if (vnMatch) {
+    const [, day, m, y, hh, mm] = vnMatch;
+    const dStr = `${day.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+    return hh !== undefined ? `${hh.padStart(2, '0')}:${mm.padStart(2, '0')} ${dStr}` : dStr;
+  }
+
+  return str;
+}
+
+/**
  * Render một dòng sinh viên có mặt trong Bảng Điểm danh của Buổi học
- * @param {Object} member Bản ghi thành viên { MSSV, HoTen, Email }
- * @param {string} [checkinTime='Trong buổi học'] Thời gian điểm danh hoặc ngày diễn ra
+ * Hỗ trợ truyền bản ghi session_attendees (kèm hoặc không kèm object thành viên) hoặc (member, checkinTime, method)
+ * @param {Object} attendee Bản ghi session_attendees { mssv, checkin_at, method, note } hoặc member { mssv, full_name, email }
+ * @param {string|Object} [checkinTime=''] Thời gian điểm danh đã format HOẶC object member { full_name, email }
+ * @param {string} [method=''] Phương thức điểm danh ('pin' / 'admin_manual') hoặc ngày diễn ra dự phòng (khi tham số 2 là object member)
  * @returns {string} Chuỗi HTML <tr>
  */
-export function renderAttendeeRow(member = {}, checkinTime = '') {
-  const m = member || {};
-  const mssv = escapeHTML(String(m.MSSV || ''));
-  const hoTen = escapeHTML(m.HoTen || `Sinh viên ${mssv}`);
-  const email = m.Email ? escapeHTML(m.Email) : '';
-  const timeStr = escapeHTML(checkinTime || 'Trong buổi học');
+export function renderAttendeeRow(attendee = {}, checkinTime = '', method = '') {
+  const a = attendee || {};
+  const isMemberArg = checkinTime && typeof checkinTime === 'object';
+  const m = isMemberArg ? checkinTime : a;
+
+  const mssv = escapeHTML(String(a.mssv || m.mssv || ''));
+  const hoTen = escapeHTML(m.full_name || a.full_name || `Sinh viên ${mssv}`);
+  const rawEmail = m.email || a.email || '';
+  const email = rawEmail ? escapeHTML(rawEmail) : '';
+  const note = a.note ? escapeHTML(a.note) : '';
+
+  const resolvedTimeStr = isMemberArg
+    ? formatCheckinTimestamp(a.checkin_at, typeof method === 'string' ? method : '')
+    : (checkinTime || (a.checkin_at ? formatCheckinTimestamp(a.checkin_at) : ''));
+  const timeStr = escapeHTML(resolvedTimeStr || 'Trong buổi học');
+
+  const resolvedMethod = isMemberArg ? (a.method || 'pin') : (method || a.method || 'pin');
+  const isManual = String(resolvedMethod).toUpperCase() === 'MANUAL' || String(resolvedMethod).toUpperCase().includes('ADMIN');
+  const methodBadge = isManual
+    ? `<span class="bht-badge bht-badge-warn text-[11px]"${note ? ` title="${note}"` : ''}><i class="fa-solid fa-user-shield mr-1 text-[9px]"></i>Admin ghi nhận</span>`
+    : `<span class="bht-badge bht-badge-ok text-[11px]"${note ? ` title="${note}"` : ''}><i class="fa-solid fa-key mr-1 text-[9px]"></i>Mã PIN</span>`;
 
   return `
     <tr data-key="${mssv}" class="hover:bg-subtle/30 transition-colors">
@@ -1401,8 +1630,10 @@ export function renderAttendeeRow(member = {}, checkinTime = '') {
       <td class="py-3 px-3.5">
         <div class="font-semibold text-ink">${hoTen}</div>
         ${email ? `<div class="text-[11px] text-ink-muted">${email}</div>` : ''}
+        ${note ? `<div class="text-[10px] text-ink-faint italic mt-0.5">${note}</div>` : ''}
       </td>
       <td class="py-3 px-3.5 font-mono text-xs text-ink-muted">${timeStr}</td>
+      <td class="py-3 px-3.5 text-center">${methodBadge}</td>
       <td class="py-3 px-3.5 text-center">
         <span class="bht-badge bht-badge-ok text-[11px]">
           <i class="fa-solid fa-check mr-1 text-[9px]"></i>Có mặt
@@ -1413,8 +1644,8 @@ export function renderAttendeeRow(member = {}, checkinTime = '') {
 }
 
 /**
- * Render một dòng Thành viên trong Bảng Nhân sự của Quản trị viên
- * @param {Object} member Thành viên
+ * Render một dòng Thành viên trong Bảng Nhân sự của Quản trị viên (Supabase v2.2 snake_case)
+ * @param {Object} member Thành viên { mssv, full_name, email, class_name, department, role, is_active, gender, joined_at, coins_balance, member_gifts }
  * @param {Object} options { isStatusBusy, isResetBusy }
  * @returns {string} Chuỗi HTML <tr>
  */
@@ -1422,25 +1653,36 @@ export function renderMemberRow(member = {}, options = {}) {
   const m = member || {};
   const { isStatusBusy = false, isResetBusy = false } = options;
 
-  const mssv = escapeHTML(m.MSSV || '');
-  const hoTen = escapeHTML(m.HoTen || 'Thành viên');
-  const email = m.Email ? escapeHTML(m.Email) : '<span class="text-warn italic">Chưa liên kết</span>';
-  const role = escapeHTML(m.Role || 'MEMBER');
-  const isActive = String(m.TrangThai || 'Active').toLowerCase() === 'active';
+  const mssv = escapeHTML(m.mssv || '');
+  const hoTen = escapeHTML(m.full_name || 'Thành viên');
+  const email = m.email ? escapeHTML(m.email) : '<span class="text-warn italic">Chưa liên kết</span>';
+  const className = m.class_name ? escapeHTML(m.class_name) : '';
+  const department = m.department ? escapeHTML(m.department) : '';
+  const isAdmin = String(m.role || 'member').trim().toLowerCase() === 'admin';
+  const roleLabel = isAdmin ? 'ADMIN' : 'MEMBER';
+  const isActive = Boolean(m.is_active);
+  const genderLabel = m.gender === 'female' ? 'Nữ' : (m.gender === 'male' ? 'Nam' : '');
+  const joinedAt = m.joined_at ? escapeHTML(formatSessionDateVN(m.joined_at)) : '';
+  const coinsBalance = Number(m.coins_balance) || 0;
 
-  // Badge quà 20/10 nếu thành viên đã nhận quà
-  const rawGift = m.gift2010 || m.Gift2010;
-  let giftData = null;
-  if (typeof rawGift === 'string' && rawGift.trim()) {
-    try { giftData = JSON.parse(rawGift); } catch (e) {}
-  } else if (typeof rawGift === 'object' && rawGift !== null) {
-    giftData = rawGift;
-  }
+  const metaParts = [className, department].filter(Boolean).join(' • ');
+  const memberTooltip = [
+    hoTen,
+    genderLabel ? `(${genderLabel})` : '',
+    metaParts,
+    joinedAt ? `Tham gia: ${joinedAt}` : ''
+  ].filter(Boolean).join(' — ');
 
-  const giftBadge = giftData && giftData.claimCode 
-    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20" title="${escapeHTML(giftData.giftTitle || 'Quà 20/10')} (Mã: ${escapeHTML(giftData.claimCode)})">
+  // Badge quà tặng từ danh sách member_gifts (Supabase v2.2)
+  const gifts = Array.isArray(m.member_gifts) ? m.member_gifts : [];
+  const activeGift = gifts.find(g => g && g.claim_code && String(g.status || '').toLowerCase() !== 'used' && !g.used_at)
+    || gifts.find(g => g && g.claim_code)
+    || null;
+
+  const giftBadge = activeGift && activeGift.claim_code
+    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20" title="${escapeHTML(activeGift.gift_name || activeGift.gift_id || 'Quà tặng')} (Mã: ${escapeHTML(activeGift.claim_code)})">
          <span>🎁</span>
-         <span>${escapeHTML(giftData.claimCode)}</span>
+         <span>${escapeHTML(activeGift.claim_code)}</span>
        </span>`
     : '';
 
@@ -1448,20 +1690,26 @@ export function renderMemberRow(member = {}, options = {}) {
     <tr data-key="${mssv}" class="hover:bg-subtle/40 transition-colors">
       <td class="py-3 px-4 font-mono font-bold text-ink">${mssv}</td>
       <td class="py-3 px-4">
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5" title="${memberTooltip}">
           ${uiInitialsAvatar(hoTen, 'sm')}
-          <span class="font-medium text-ink">${hoTen}</span>
-          ${giftBadge}
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-medium text-ink">${hoTen}</span>
+              ${coinsBalance > 0 ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20" title="Số dư Xu CLB"><i class="fa-solid fa-coins text-[9px]"></i>${coinsBalance}</span>` : ''}
+              ${giftBadge}
+            </div>
+            ${metaParts ? `<div class="text-[11px] text-ink-muted truncate">${metaParts}</div>` : ''}
+          </div>
         </div>
       </td>
       <td class="py-3 px-4 font-mono text-ink-muted text-xs">${email}</td>
       <td class="py-3 px-4">
-        <span class="bht-badge ${role === 'ADMIN' ? 'bht-badge-warn' : 'bg-subtle text-ink-muted'}">
-          ${role}
+        <span class="bht-badge ${isAdmin ? 'bht-badge-warn' : 'bg-subtle text-ink-muted'}">
+          ${roleLabel}
         </span>
       </td>
       <td class="py-3 px-4 text-center">
-        ${uiStatusBadge(isActive ? 'Active' : 'Inactive')}
+        ${uiStatusBadge(isActive)}
       </td>
       <td class="py-3 px-4 text-center">
         <div class="inline-flex items-center justify-center gap-1.5 min-w-[245px]">
@@ -1480,7 +1728,7 @@ export function renderMemberRow(member = {}, options = {}) {
 
           <!-- Cột 2: Reset Email (Độ rộng cố định 104px, giữ nguyên trục kể cả khi chưa có email) -->
           <div class="w-[104px] flex justify-center shrink-0">
-            ${m.Email ? `
+            ${m.email ? `
               <button 
                 data-action="reset-member-email"
                 data-id="${mssv}"
@@ -1499,7 +1747,8 @@ export function renderMemberRow(member = {}, options = {}) {
             <button 
               data-action="toggle-member-status"
               data-id="${mssv}"
-              data-status="${isActive ? 'Inactive' : 'Active'}"
+              data-status="${isActive ? 'inactive' : 'active'}"
+              data-is-active="${isActive ? 'false' : 'true'}"
               ${isStatusBusy ? 'disabled' : ''}
               class="bht-btn bht-btn-ghost bht-btn-xs w-full justify-center ${isActive ? 'text-err hover:bg-err-soft' : 'text-ok hover:bg-ok-soft'} ${isStatusBusy ? 'opacity-60 pointer-events-none' : ''}"
             >
@@ -1534,7 +1783,7 @@ export function uiInitialsAvatar(name = '', size = 'sm') {
 
   // Bảng màu pastel học thuật cho avatar
   const colors = [
-    'bg-accent-soft text-accent border-accent/20',
+    'bg-accent-soft text-accent border-[color:color-mix(in_srgb,var(--accent-base)_24%,transparent)]',
     'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
     'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
     'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
@@ -1563,18 +1812,18 @@ export function uiInitialsAvatar(name = '', size = 'sm') {
 export function renderDocCard(doc = {}, options = {}) {
   const d = doc || {};
   const { isAdmin = false } = options;
-  const docId = escapeHTML(d.DocID || '');
-  const tenTaiLieu = escapeHTML(d.TenTaiLieu || 'Tài liệu học thuật');
-  const phanLoai = escapeHTML(d.PhanLoai || 'Slide');
-  const linkDrive = escapeHTML(d.LinkDrive || '#');
-  const moTa = escapeHTML(d.MoTa || '');
+  const docId = escapeHTML(String(d.id ?? ''));
+  const tenTaiLieu = escapeHTML(d.title || 'Tài liệu học thuật');
+  const phanLoai = escapeHTML(d.category || 'Slide');
+  const linkDrive = escapeHTML(buildDriveFolderUrl(d.drive_folder_id) || '#');
+  const moTa = escapeHTML(d.description || '');
 
   // Phân loại định dạng tài liệu để gán icon và màu sắc đặc trưng
   const normCategory = (phanLoai || '').toLowerCase();
   const normType = (normCategory + ' ' + (tenTaiLieu || '')).toLowerCase();
   
   let iconClass = 'fa-folder-open text-accent';
-  let badgeStyleClass = 'bg-accent-soft text-accent border border-accent/20';
+  let badgeStyleClass = 'bg-accent-soft text-accent border-[color:color-mix(in_srgb,var(--accent-base)_24%,transparent)]';
   let typeLabel = phanLoai || 'Slide';
 
   if (normCategory.includes('chuẩn đầu ra') || normCategory.includes('mos') || normCategory.includes('ic3')) {
@@ -1696,12 +1945,13 @@ export function renderDocCard(doc = {}, options = {}) {
  */
 export function renderAdminTaskItem(task = {}) {
   const t = task || {};
-  const taskId = escapeHTML(t.TaskID || '');
-  const tieuDe = escapeHTML(t.TieuDe || 'Nhiệm vụ chưa đặt tên');
-  const deadline = escapeHTML(t.Deadline ? t.Deadline.replace('T', ' ') : 'Chưa có hạn');
-  const nguoiNhan = escapeHTML(t.NguoiNhan || 'ALL');
-  const moTa = escapeHTML(t.MoTa || '');
-  const isOpen = String(t.TrangThai || 'Open').toLowerCase() === 'open';
+  const taskId = escapeHTML(String(t.id ?? ''));
+  const tieuDe = escapeHTML(t.title || 'Nhiệm vụ chưa đặt tên');
+  const deadline = escapeHTML(t.deadline ? formatSessionDateVN(t.deadline) : 'Chưa có hạn');
+  const nguoiNhan = escapeHTML(t.assignee_type || 'ALL');
+  const moTa = escapeHTML(t.description || '');
+  const isOpen = Boolean(t.is_open);
+  const folderUrl = buildDriveFolderUrl(t.folder_id);
 
   return `
     <div data-key="${taskId}" class="bht-card p-4 sm:p-5 bg-surface border border-hairline space-y-3">
@@ -1716,9 +1966,9 @@ export function renderAdminTaskItem(task = {}) {
           </span>
         </div>
         <div class="flex items-center gap-1.5">
-          ${t.FolderID ? `
+          ${folderUrl ? `
             <a 
-              href="https://drive.google.com/drive/folders/${encodeURIComponent(t.FolderID)}" 
+              href="${escapeHTML(folderUrl)}" 
               target="_blank" 
               rel="noopener noreferrer" 
               class="bht-btn bht-btn-secondary bht-btn-xs text-accent"

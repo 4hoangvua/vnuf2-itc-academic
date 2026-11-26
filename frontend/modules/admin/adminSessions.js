@@ -7,18 +7,23 @@ import { callApi } from '../../services/api.js';
 import { 
   appState, 
   uiActionLocks, 
+  isIdEqual,
+  buildDriveFolderUrl,
+  getSessionAttendeeMssvs,
   showToast, 
   escapeHtml, 
   setFormControlsDisabled, 
   setButtonLoading, 
   showFormError, 
   clearFormError, 
-  diffRenderList 
+  diffRenderList,
+  formatForDateTimeLocal 
 } from '../ui.js';
 import { 
   adminSessionCardTemplate, 
   emptyStateTemplate, 
   renderAttendeeRow, 
+  formatCheckinTimestamp,
   renderSubmissionRow, 
   uiTopicTagBadge, 
   formatSessionDateVN, 
@@ -49,27 +54,27 @@ export function renderAdminTasksGrid() {
   }
 
   container.innerHTML = tasks.map(t => {
-    const isOpen = String(t.TrangThai || '').toLowerCase() === 'open';
-    const isProcessing = uiActionLocks.activeTaskToggleIds.has(t.TaskID);
+    const isOpen = Boolean(t.is_open);
+    const isProcessing = uiActionLocks.activeTaskToggleIds.has(String(t.id));
 
     return `
       <div class="bht-card p-5 flex flex-col justify-between hover:border-strong transition-colors">
         <div>
           <div class="flex items-start justify-between">
-            <span class="bht-badge-mono text-accent font-bold">${t.TaskID}</span>
+            <span class="bht-badge-mono text-accent font-bold">${escapeHtml(t.id)}</span>
             <span class="bht-badge ${isOpen ? 'bht-badge-ok' : 'bg-subtle text-ink-faint'}">
               ${isOpen ? 'Đang mở' : 'Đã đóng'}
             </span>
           </div>
-          <h4 class="bht-heading-serif text-sm sm:text-base font-semibold text-ink mt-2">${escapeHtml(t.TieuDe)}</h4>
-          <p class="text-xs text-ink-muted mt-1 line-clamp-2 leading-relaxed">${escapeHtml(t.MoTa || '')}</p>
+          <h4 class="bht-heading-serif text-sm sm:text-base font-semibold text-ink mt-2">${escapeHtml(t.title)}</h4>
+          <p class="text-xs text-ink-muted mt-1 line-clamp-2 leading-relaxed">${escapeHtml(t.description || '')}</p>
         </div>
         <div class="mt-4 pt-3 border-hairline flex items-center justify-between text-xs border-t">
-          <span class="text-ink-faint font-mono text-[11px]">Hạn: ${t.Deadline ? t.Deadline.replace('T', ' ') : 'N/A'}</span>
+          <span class="text-ink-faint font-mono text-[11px]">Hạn: ${t.deadline ? formatSessionDateVN(t.deadline) : 'N/A'}</span>
           <button 
             data-action="toggle-task-status"
-            data-id="${t.TaskID}"
-            data-status="${isOpen ? 'Closed' : 'Open'}"
+            data-id="${escapeHtml(t.id)}"
+            data-status="${isOpen ? 'false' : 'true'}"
             ${isProcessing ? 'disabled' : ''}
             class="bht-btn bht-btn-secondary bht-btn-xs ${isProcessing ? 'opacity-60 pointer-events-none' : ''}"
           >
@@ -83,33 +88,49 @@ export function renderAdminTasksGrid() {
 }
 
 export async function handleToggleTaskStatus(taskId, targetStatus) {
-  if (uiActionLocks.activeTaskToggleIds.has(taskId)) return;
+  const lockKey = String(taskId);
+  if (uiActionLocks.activeTaskToggleIds.has(lockKey)) return;
 
-  uiActionLocks.activeTaskToggleIds.add(taskId);
+  const isTargetOpen = typeof targetStatus === 'boolean'
+    ? targetStatus
+    : (String(targetStatus).toLowerCase() === 'open' || String(targetStatus).toLowerCase() === 'true');
+
+  uiActionLocks.activeTaskToggleIds.add(lockKey);
   renderAdminTasksGrid();
 
   try {
     const res = await callApi('toggleTaskStatus', {
-      taskId: taskId,
-      targetStatus: targetStatus
+      id: taskId,
+      is_open: isTargetOpen
     });
 
-    uiActionLocks.activeTaskToggleIds.delete(taskId);
+    uiActionLocks.activeTaskToggleIds.delete(lockKey);
 
     if (res && res.success) {
       showToast(res.message, 'success');
       // Cập nhật State cục bộ
-      const target = (appState.tasks || []).find(t => t.TaskID === taskId);
-      if (target) target.TrangThai = targetStatus;
-      // CHỈ VẼ LẠI GRID NHIỆM VỤ (KHÔNG TẢI LẠI TRANG)
+      const target = (appState.tasks || []).find(t => isIdEqual(t.id, taskId));
+      if (target) target.is_open = isTargetOpen;
+      // Cập nhật session.tasks nếu có
+      (appState.attendance || []).forEach(s => {
+        if (Array.isArray(s.tasks)) {
+          const st = s.tasks.find(item => isIdEqual(item.id, taskId));
+          if (st) st.is_open = isTargetOpen;
+        }
+      });
+      // CHỈ VẼ LẠI GRID NHIỆM VỤ & PANEL CHI TIẾT (KHÔNG TẢI LẠI TRANG)
       renderAdminTasksGrid();
+      if (currentAdminActiveSessionId) {
+        const currentSession = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
+        if (currentSession) renderDetailTaskPanel(currentSession);
+      }
       updateAdminStats();
     } else {
       showToast((res && res.message) ? res.message : 'Không thể cập nhật nhiệm vụ!', 'error');
       renderAdminTasksGrid();
     }
   } catch (err) {
-    uiActionLocks.activeTaskToggleIds.delete(taskId);
+    uiActionLocks.activeTaskToggleIds.delete(lockKey);
     showToast('Lỗi: ' + (err.message || err.toString()), 'error');
     renderAdminTasksGrid();
   }
@@ -129,8 +150,8 @@ export function openCreateTaskModal(defaultSessionId = 'GENERAL') {
     sessionSelect.innerHTML = `
       <option value="GENERAL">Nhiệm vụ chung (Không thuộc buổi sinh hoạt nào)</option>
       ${sessions.map(s => `
-        <option value="${escapeHtml(s.SessionID)}" ${s.SessionID === defaultSessionId ? 'selected' : ''}>
-          ${escapeHtml(s.SessionID)} - ${escapeHtml(s.TenBuoiHop)}
+        <option value="${escapeHtml(s.id)}" ${isIdEqual(s.id, defaultSessionId) ? 'selected' : ''}>
+          ${escapeHtml(s.id)} - ${escapeHtml(s.title)}
         </option>
       `).join('')}
     `;
@@ -162,21 +183,21 @@ export async function handleCreateTask(e) {
   const assigneeInput = document.getElementById('task-input-assignee');
   const sessionSelect = document.getElementById('task-input-session');
 
-  const tieuDe = titleInput ? titleInput.value.trim() : '';
+  const title = titleInput ? titleInput.value.trim() : '';
   const deadline = deadlineInput ? deadlineInput.value : '';
-  const moTa = descInput ? descInput.value.trim() : '';
-  const nguoiNhan = assigneeInput ? assigneeInput.value.trim() || 'ALL' : 'ALL';
+  const description = descInput ? descInput.value.trim() : '';
+  const assigneeType = assigneeInput ? assigneeInput.value.trim() || 'ALL' : 'ALL';
   const sessionId = sessionSelect ? sessionSelect.value : 'GENERAL';
 
   clearFormError(form);
 
-  if (!tieuDe) {
+  if (!title) {
     showFormError(form, 'Vui lòng nhập tiêu đề bài tập / nhiệm vụ!', titleInput);
     return;
   }
 
   if (!deadline) {
-    showFormError(form, 'Vui lòng chọn hạn nộp (Deadline) cho bài tập!', deadlineInput);
+    showFormError(form, 'Vui lòng chọn hạn nộp cho bài tập!', deadlineInput);
     return;
   }
 
@@ -185,11 +206,11 @@ export async function handleCreateTask(e) {
   if (btn) setButtonLoading(btn, true);
 
   const payload = {
-    tieuDe,
-    moTa,
-    nguoiNhan,
+    title,
+    description,
+    assignee_type: assigneeType,
     deadline,
-    sessionId
+    session_id: sessionId === 'GENERAL' ? null : sessionId
   };
 
   try {
@@ -204,15 +225,16 @@ export async function handleCreateTask(e) {
       closeCreateTaskModal();
 
       // Thêm ngay nhiệm vụ mới vào State
-      const newTask = {
-        TaskID: res.taskId || ('TASK_' + Date.now()),
-        TieuDe: payload.tieuDe,
-        MoTa: payload.moTa,
-        NguoiNhan: payload.nguoiNhan,
-        Deadline: payload.deadline,
-        FolderID: res.folderId || '',
-        TrangThai: 'Open',
-        SessionID: payload.sessionId
+      const createdTaskId = (res.data && res.data.id) || res.id || (Date.now() % 2147483647);
+      const newTask = (res.data && res.data.id !== undefined) ? res.data : {
+        id: createdTaskId,
+        session_id: payload.session_id,
+        title: payload.title,
+        description: payload.description,
+        assignee_type: payload.assignee_type,
+        deadline: payload.deadline,
+        folder_id: (res.data && res.data.folder_id) || res.folder_id || '',
+        is_open: true
       };
       appState.tasks.unshift(newTask);
 
@@ -261,25 +283,25 @@ export function renderAdminAttendanceGrid() {
     filterContainer.innerHTML = renderTopicFilterBarHtml({
       activeCat: cat,
       items: sessions,
-      tagField: 'TagChuyenDe',
+      tagField: 'category_tag',
       actionName: 'filter-admin-attendance'
     });
   }
 
   const filtered = sessions.filter(s => {
     // 1. Lọc theo danh mục / tag
-    if (cat !== 'ALL' && !matchesTopicCategory(s.TagChuyenDe, cat)) {
+    if (cat !== 'ALL' && !matchesTopicCategory(s.category_tag, cat)) {
       return false;
     }
 
     // 2. Lọc theo từ khóa tìm kiếm
     if (search) {
       const matchText = (
-        (s.TenBuoiHop || '') + ' ' +
-        (s.PhongHoc || '') + ' ' +
-        (s.NoiDungChuyenDe || '') + ' ' +
-        (s.TagChuyenDe || '') + ' ' +
-        (s.SessionID || '')
+        (s.title || '') + ' ' +
+        (s.location || '') + ' ' +
+        (s.description || '') + ' ' +
+        (s.category_tag || '') + ' ' +
+        (s.id || '')
       ).toLowerCase();
       if (!matchText.includes(search)) return false;
     }
@@ -305,15 +327,12 @@ export function renderAdminAttendanceGrid() {
     onPageChange: () => renderAdminAttendanceGrid()
   });
 
-  diffRenderList(container, pagedItems, 'SessionID', s => {
-    const isOpen = String(s.TrangThai || '').toLowerCase() === 'open';
-    let attendeeCount = 0;
-    try { attendeeCount = JSON.parse(s.DS_CoMat || '[]').length; } catch (e) {
-      attendeeCount = s.DS_CoMat ? s.DS_CoMat.split(',').length : 0;
-    }
+  diffRenderList(container, pagedItems, 'id', s => {
+    const isOpen = Boolean(s.is_open);
+    const attendeeCount = getSessionAttendeeMssvs(s).length;
 
-    const task = s.BaiTap || allTasks.find(t => t.SessionID === s.SessionID);
-    return adminSessionCardTemplate(s, { attendeeCount, isOpen, taskTitle: task ? task.TieuDe : '' });
+    const task = (Array.isArray(s.tasks) && s.tasks[0]) || allTasks.find(t => isIdEqual(t.session_id, s.id));
+    return adminSessionCardTemplate(s, { attendeeCount, isOpen, taskTitle: task ? (task.title || '') : '' });
   });
 
   if (pagEl) {
@@ -342,7 +361,7 @@ export function populateAttendanceTagSelect(selectId, selectedValue = 'GENERAL')
     { value: 'OLYMPIC', label: 'Olympic & Thuật toán' }
   ];
 
-  const dynamicTopics = extractDynamicTopics(sessions, 'TagChuyenDe');
+  const dynamicTopics = extractDynamicTopics(sessions, 'category_tag');
   const customTopics = dynamicTopics.filter(t => t.isCustom);
 
   let html = baseOptions.map(opt => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`).join('\n');
@@ -431,31 +450,40 @@ export async function handleCreateAttendanceSession(e) {
 
   try {
     const res = await callApi('createAttendanceSession', {
-      tenBuoiHop: title,
-      maPin: pin,
-      ngayDienRa: date,
-      tagChuyenDe: tag,
-      phongHoc: room,
-      noiDungChuyenDe: desc,
-      linkTaiLieu: link
+      title: title,
+      pin_code: pin,
+      session_date: date,
+      category_tag: tag,
+      location: room,
+      description: desc,
+      drive_folder_id: link
     });
 
     if (res && res.success) {
       closeCreateAttendanceModal();
 
-      const newSession = {
-        SessionID: res.sessionId || ('MEET_' + Date.now()),
-        TenBuoiHop: title,
-        MaPin: pin,
-        TrangThai: 'Open',
-        DS_CoMat: '[]',
-        NgayDienRa: date,
-        TagChuyenDe: tag,
-        PhongHoc: room,
-        NoiDungChuyenDe: desc,
-        LinkTaiLieu: link,
-        BaiTap: null
+      const resData = (res && res.data && res.data.data) ? res.data.data : (res && res.data ? res.data : null);
+      const createdId = (resData && resData.id) || (res && (res.id || res.session_id)) || (Date.now() % 2147483647);
+
+      const newSession = (resData && resData.id !== undefined) ? {
+        ...resData,
+        id: resData.id,
+        session_attendees: Array.isArray(resData.session_attendees) ? resData.session_attendees : [],
+        tasks: Array.isArray(resData.tasks) ? resData.tasks : []
+      } : {
+        id: createdId,
+        title: title,
+        pin_code: pin,
+        is_open: true,
+        session_attendees: [],
+        session_date: date,
+        category_tag: tag,
+        location: room,
+        description: desc,
+        drive_folder_id: link,
+        tasks: []
       };
+
       appState.attendance.unshift(newSession);
       appState.adminAttendanceCategory = 'ALL';
       appState.adminAttendanceSearchQuery = '';
@@ -464,7 +492,7 @@ export async function handleCreateAttendanceSession(e) {
       showToast('Đã tạo buổi học! Bạn có thể thiết lập mã PIN và bài tập ngay.', 'success');
 
       // Tự động mở modal chi tiết buổi học vừa tạo
-      openAdminSessionDetailModal(newSession.SessionID);
+      openAdminSessionDetailModal(newSession.id);
     } else {
       showToast((res && res.message) ? res.message : 'Không thể tạo buổi sinh hoạt!', 'error');
     }
@@ -497,7 +525,7 @@ export function setCurrentAdminActiveSessionId(id) {
  * @param {string} sessionId
  */
 export function openAdminSessionDetail(sessionId, updateHash = true) {
-  const session = (appState.attendance || []).find(s => s.SessionID === sessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, sessionId));
   if (!session) {
     showToast('Không tìm thấy thông tin buổi học!', 'error');
     return;
@@ -527,13 +555,13 @@ export function openAdminSessionDetail(sessionId, updateHash = true) {
   const dateEl = document.getElementById('admin-detail-session-date');
   const statusEl = document.getElementById('admin-detail-session-status');
 
-  if (idEl) idEl.textContent = session.SessionID;
-  if (tagEl) tagEl.innerHTML = uiTopicTagBadge(session.TagChuyenDe || 'GENERAL');
-  if (roomEl) roomEl.textContent = session.PhongHoc || 'Phòng Lab 02 - Nhà A3';
-  if (titleEl) titleEl.textContent = session.TenBuoiHop;
-  if (dateEl) dateEl.textContent = formatSessionDateVN(session.NgayDienRa);
+  if (idEl) idEl.textContent = session.id;
+  if (tagEl) tagEl.innerHTML = uiTopicTagBadge(session.category_tag || 'GENERAL');
+  if (roomEl) roomEl.textContent = session.location || 'Phòng Lab 02 - Nhà A3';
+  if (titleEl) titleEl.textContent = session.title;
+  if (dateEl) dateEl.textContent = formatSessionDateVN(session.session_date);
 
-  const isOpen = String(session.TrangThai || '').toLowerCase() === 'open';
+  const isOpen = Boolean(session.is_open);
   if (statusEl) {
     statusEl.className = isOpen ? 'bht-badge bht-badge-ok text-xs' : 'bht-badge bg-subtle text-ink-faint text-xs';
     statusEl.textContent = isOpen ? 'Đang mở điểm danh' : 'Đã khóa PIN';
@@ -552,11 +580,12 @@ export function openAdminSessionDetail(sessionId, updateHash = true) {
   const descInput = document.getElementById('detail-info-desc');
   const slideExtBtn = document.getElementById('btn-open-slide-external');
 
-  if (linkInput) linkInput.value = session.LinkTaiLieu || '';
-  if (descInput) descInput.value = session.NoiDungChuyenDe || '';
+  const driveUrl = buildDriveFolderUrl(session.drive_folder_id);
+  if (linkInput) linkInput.value = driveUrl || '';
+  if (descInput) descInput.value = session.description || '';
   if (slideExtBtn) {
-    if (session.LinkTaiLieu) {
-      slideExtBtn.href = session.LinkTaiLieu;
+    if (driveUrl) {
+      slideExtBtn.href = driveUrl;
       slideExtBtn.classList.remove('hidden');
     } else {
       slideExtBtn.classList.add('hidden');
@@ -565,7 +594,7 @@ export function openAdminSessionDetail(sessionId, updateHash = true) {
 
   // 2. Tab Điểm danh & PIN
   const pinDisplay = document.getElementById('admin-detail-pin-display');
-  if (pinDisplay) pinDisplay.textContent = session.MaPin || '------';
+  if (pinDisplay) pinDisplay.textContent = session.pin_code || '------';
   renderDetailAttendanceList(session);
   renderDetailAbsenceList(session);
 
@@ -632,7 +661,7 @@ export function switchAdminSessionSubTab(tab) {
  */
 export function openAdminPinModal() {
   if (!currentAdminActiveSessionId) return;
-  const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
   if (!session) return;
 
   const modal = document.getElementById('modal-admin-pin-quickview');
@@ -641,10 +670,10 @@ export function openAdminPinModal() {
   const badgeEl = document.getElementById('admin-modal-pin-status-badge');
   const btnToggleText = document.getElementById('admin-modal-pin-toggle-text');
 
-  if (idEl) idEl.textContent = session.SessionID;
-  if (pinEl) pinEl.textContent = session.MaPin || '------';
+  if (idEl) idEl.textContent = session.id;
+  if (pinEl) pinEl.textContent = session.pin_code || '------';
 
-  const isOpen = String(session.TrangThai || '').toLowerCase() === 'open';
+  const isOpen = Boolean(session.is_open);
   if (badgeEl) {
     badgeEl.className = isOpen ? 'bht-badge bht-badge-ok text-[10px]' : 'bht-badge bg-subtle text-ink-faint text-[10px]';
     badgeEl.textContent = isOpen ? 'Đang mở điểm danh' : 'Đã khóa PIN';
@@ -670,7 +699,7 @@ export function closeAdminPinModal() {
  */
 export function filterSessionAttendees(query) {
   if (!currentAdminActiveSessionId) return;
-  const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
   resetPagination('admin-detail-attendees');
   if (session) renderDetailAttendanceList(session, (query || '').trim().toLowerCase());
 }
@@ -684,17 +713,24 @@ function renderDetailAttendanceList(session, filterQuery = '') {
   const pagEl = document.getElementById('admin-detail-attendance-pagination');
   if (!tbody) return;
 
-  let list = [];
-  try { list = JSON.parse(session.DS_CoMat || '[]'); } catch (e) {
-    list = session.DS_CoMat ? session.DS_CoMat.split(',').map(x => x.trim()) : [];
-  }
+  // Cấu trúc quan hệ chuẩn v2.2 session.session_attendees
+  const rawAttendees = Array.isArray(session.session_attendees) ? session.session_attendees : [];
+  const attendeeMap = new Map();
+  rawAttendees.forEach(item => {
+    const rec = (typeof item === 'object' && item !== null) ? item : { mssv: String(item || '').trim() };
+    const cleanMssv = String(rec.mssv || '').trim().toUpperCase();
+    if (cleanMssv && !attendeeMap.has(cleanMssv)) {
+      attendeeMap.set(cleanMssv, { ...rec, mssv: cleanMssv });
+    }
+  });
+  const attendeeList = Array.from(attendeeMap.values());
 
-  if (countEl) countEl.textContent = list.length;
+  if (countEl) countEl.textContent = getSessionAttendeeMssvs(session).length;
 
-  if (list.length === 0) {
+  if (attendeeList.length === 0) {
     tbody.innerHTML = uiEmptyState({
       isTableRow: true,
-      colspan: 4,
+      colspan: 5,
       title: 'Chưa có sinh viên nào điểm danh trong buổi học này.'
     });
     if (pagEl) pagEl.innerHTML = '';
@@ -702,20 +738,21 @@ function renderDetailAttendanceList(session, filterQuery = '') {
   }
 
   const allMembers = appState.members || [];
-  let filtered = list;
+  let filtered = attendeeList;
 
   if (filterQuery) {
-    filtered = list.filter(mssv => {
-      const mem = allMembers.find(m => m.MSSV === mssv);
-      const name = mem ? mem.HoTen.toLowerCase() : '';
-      return mssv.toLowerCase().includes(filterQuery) || name.includes(filterQuery);
+    filtered = attendeeList.filter(item => {
+      const mssv = String(item.mssv || '').toLowerCase();
+      const mem = allMembers.find(m => String(m.mssv || '').toLowerCase() === mssv);
+      const name = mem ? (mem.full_name || '').toLowerCase() : '';
+      return mssv.includes(filterQuery) || name.includes(filterQuery);
     });
   }
 
   if (filtered.length === 0) {
     tbody.innerHTML = uiEmptyState({
       isTableRow: true,
-      colspan: 4,
+      colspan: 5,
       title: `Không tìm thấy sinh viên nào khớp với "${escapeHtml(filterQuery)}".`
     });
     if (pagEl) pagEl.innerHTML = '';
@@ -728,9 +765,12 @@ function renderDetailAttendanceList(session, filterQuery = '') {
     onPageChange: () => renderDetailAttendanceList(session, filterQuery)
   });
 
-  tbody.innerHTML = pagedItems.map(mssv => {
-    const mem = allMembers.find(m => m.MSSV === mssv) || { MSSV: mssv, HoTen: 'Sinh viên ' + mssv, Email: '' };
-    return renderAttendeeRow(mem, session.NgayDienRa);
+  tbody.innerHTML = pagedItems.map(item => {
+    const mssv = String(item.mssv || '').trim();
+    const mem = allMembers.find(m => isIdEqual(m.mssv, mssv)) || { mssv, full_name: 'Sinh viên ' + mssv, email: '' };
+    const checkinTime = formatCheckinTimestamp(item.checkin_at, session.session_date);
+    const method = item.method || 'pin';
+    return renderAttendeeRow(mem, checkinTime, method);
   }).join('');
 
   if (pagEl) {
@@ -757,11 +797,11 @@ export function renderDetailAbsenceList(session) {
   if (!tbody) return;
 
   const allAbsences = appState.absences || [];
-  const absencesForSession = allAbsences.filter(a => a.SessionID === session.SessionID);
+  const absencesForSession = allAbsences.filter(a => isIdEqual(a.session_id, session.id));
 
   if (countEl) countEl.textContent = absencesForSession.length;
 
-  const pendingCount = absencesForSession.filter(a => (a.TrangThaiDuyet || a.TrangThai || 'Pending') === 'Pending').length;
+  const pendingCount = absencesForSession.filter(a => String(a.status || 'pending').toLowerCase() === 'pending').length;
   if (pendingBadgeEl) {
     if (pendingCount > 0) {
       pendingBadgeEl.textContent = `${pendingCount} chờ duyệt`;
@@ -793,38 +833,38 @@ export function renderDetailAbsenceList(session) {
   const allMembers = appState.members || [];
 
   tbody.innerHTML = pagedItems.map(a => {
-    const cleanMssv = String(a.MSSV || '').trim().toUpperCase();
-    const mem = allMembers.find(m => String(m.MSSV || '').trim().toUpperCase() === cleanMssv);
-    const studentName = (mem && (mem.HoTen || mem.hoTen)) || a.HoTen || a.hoTen || ('Sinh viên ' + cleanMssv);
-    const reasonLabel = ABSENCE_REASON_LABELS[a.LyDo] || a.LyDo || 'Lý do khác';
-    const status = a.TrangThaiDuyet || a.TrangThai || 'Pending';
+    const cleanMssv = String(a.mssv || '').trim().toUpperCase();
+    const mem = allMembers.find(m => isIdEqual(m.mssv, cleanMssv));
+    const studentName = (mem && mem.full_name) || a.student_name || ('Sinh viên ' + cleanMssv);
+    const reasonLabel = ABSENCE_REASON_LABELS[a.reason] || a.reason || 'Lý do khác';
+    const status = String(a.status || 'pending').toLowerCase();
 
     let statusBadge = '';
-    if (status === 'Approved') {
+    if (status === 'approved') {
       statusBadge = '<span class="bht-badge bht-badge-ok text-[10px]">Có phép</span>';
-    } else if (status === 'Rejected') {
+    } else if (status === 'rejected') {
       statusBadge = '<span class="bht-badge bht-badge-err text-[10px]">Từ chối</span>';
-    } else if (status === 'Cancelled') {
+    } else if (status === 'cancelled') {
       statusBadge = '<span class="bht-badge bg-subtle text-ink-muted text-[10px]">Đã hủy</span>';
     } else {
       statusBadge = '<span class="bht-badge bht-badge-warn text-[10px]">Chờ duyệt</span>';
     }
 
-    const proofLink = a.MinhChungLink ? `
-      <a href="${escapeHtml(a.MinhChungLink)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent" title="Xem link minh chứng">
+    const proofLink = a.evidence_link ? `
+      <a href="${escapeHtml(a.evidence_link)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent" title="Xem link minh chứng">
         <i class="fa-solid fa-arrow-up-right-from-square"></i>
       </a>
     ` : '<span class="text-ink-faint text-[11px]">—</span>';
 
     return `
       <tr class="hover:bg-subtle/30 transition-colors">
-        <td class="font-mono text-accent font-semibold">${escapeHtml(a.MSSV)}</td>
+        <td class="font-mono text-accent font-semibold">${escapeHtml(a.mssv)}</td>
         <td class="font-medium text-ink">${escapeHtml(studentName)}</td>
         <td>
           <span class="bht-badge bg-subtle text-ink-muted text-[10px]">${escapeHtml(reasonLabel)}</span>
         </td>
         <td class="text-xs text-ink-muted max-w-xs break-words whitespace-pre-line leading-relaxed">
-          ${escapeHtml(a.ChiTiet || '—')}
+          ${escapeHtml(a.details || '—')}
         </td>
         <td class="text-center">${proofLink}</td>
         <td class="text-center">${statusBadge}</td>
@@ -833,7 +873,7 @@ export function renderDetailAbsenceList(session) {
             <button 
               type="button"
               data-action="open-admin-review-absence-modal" 
-              data-id="${escapeHtml(a.AbsenceID)}" 
+              data-id="${escapeHtml(a.id)}" 
               class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-medium hover:bg-accent-soft" 
               title="Xem toàn văn đơn và xét duyệt"
             >
@@ -842,9 +882,9 @@ export function renderDetailAbsenceList(session) {
             <button 
               type="button"
               data-action="admin-review-absence" 
-              data-id="${escapeHtml(a.AbsenceID)}" 
-              data-status="Approved"
-              class="bht-btn bht-btn-ghost bht-btn-icon text-ok hover:bg-emerald-500/10 ${status === 'Approved' ? 'opacity-30 pointer-events-none' : ''}" 
+              data-id="${escapeHtml(a.id)}" 
+              data-status="approved"
+              class="bht-btn bht-btn-ghost bht-btn-icon text-ok hover:bg-emerald-500/10 ${status === 'approved' ? 'opacity-30 pointer-events-none' : ''}" 
               title="Duyệt nhanh có phép"
             >
               <i class="fa-solid fa-check"></i>
@@ -852,9 +892,9 @@ export function renderDetailAbsenceList(session) {
             <button 
               type="button"
               data-action="admin-review-absence" 
-              data-id="${escapeHtml(a.AbsenceID)}" 
-              data-status="Rejected"
-              class="bht-btn bht-btn-ghost bht-btn-icon text-err hover:bg-rose-500/10 ${status === 'Rejected' ? 'opacity-30 pointer-events-none' : ''}" 
+              data-id="${escapeHtml(a.id)}" 
+              data-status="rejected"
+              class="bht-btn bht-btn-ghost bht-btn-icon text-err hover:bg-rose-500/10 ${status === 'rejected' ? 'opacity-30 pointer-events-none' : ''}" 
               title="Từ chối nhanh"
             >
               <i class="fa-solid fa-xmark"></i>
@@ -880,22 +920,22 @@ export function openAdminReviewAbsenceModal(absenceId) {
   if (!modal) return;
 
   const allAbsences = appState.absences || [];
-  const absence = allAbsences.find(a => a.AbsenceID === absenceId);
+  const absence = allAbsences.find(a => isIdEqual(a.id, absenceId));
   if (!absence) {
     showToast('Không tìm thấy thông tin đơn xin vắng!', 'error');
     return;
   }
 
   const allMembers = appState.members || [];
-  const cleanMssv = String(absence.MSSV || '').trim().toUpperCase();
-  const member = allMembers.find(m => String(m.MSSV || '').trim().toUpperCase() === cleanMssv) || { 
-    MSSV: cleanMssv, 
-    HoTen: absence.HoTen || absence.hoTen || ('Sinh viên ' + cleanMssv), 
-    Lop: '—', 
-    Email: absence.Email || absence.email || '—' 
+  const cleanMssv = String(absence.mssv || '').trim().toUpperCase();
+  const member = allMembers.find(m => String(m.mssv || '').trim().toUpperCase() === cleanMssv) || {
+    mssv: cleanMssv,
+    full_name: absence.student_name || ('Sinh viên ' + cleanMssv),
+    class_name: '—',
+    email: absence.student_email || '—'
   };
   const allSessions = appState.attendance || [];
-  const session = allSessions.find(s => s.SessionID === absence.SessionID) || {};
+  const session = allSessions.find(s => isIdEqual(s.id, absence.session_id)) || {};
 
   const idEl = document.getElementById('modal-review-absence-id');
   const targetIdEl = document.getElementById('modal-review-absence-target-id');
@@ -910,28 +950,28 @@ export function openAdminReviewAbsenceModal(absenceId) {
   const proofContentEl = document.getElementById('modal-review-absence-proof-content');
   const feedbackEl = document.getElementById('modal-review-absence-feedback');
 
-  if (idEl) idEl.textContent = absence.AbsenceID;
-  if (targetIdEl) targetIdEl.value = absence.AbsenceID;
-  if (nameEl) nameEl.textContent = member.HoTen || member.hoTen || ('Sinh viên ' + cleanMssv);
-  if (mssvEl) mssvEl.textContent = member.MSSV;
-  if (classEl) classEl.textContent = member.Lop || member.lop || '—';
-  if (emailEl) emailEl.textContent = member.Email || member.email || '—';
+  if (idEl) idEl.textContent = absence.id;
+  if (targetIdEl) targetIdEl.value = absence.id;
+  if (nameEl) nameEl.textContent = member.full_name || ('Sinh viên ' + cleanMssv);
+  if (mssvEl) mssvEl.textContent = member.mssv;
+  if (classEl) classEl.textContent = member.class_name || '—';
+  if (emailEl) emailEl.textContent = member.email || '—';
 
-  const sessionName = session.ChuyenDe || session.Topic || session.SessionID || 'Buổi sinh hoạt';
-  const sessionDate = session.NgayDienRa ? formatSessionDateVN(session.NgayDienRa) : '';
-  if (sessionInfoEl) sessionInfoEl.textContent = `${sessionName} (${sessionDate || session.SessionID})`;
+  const sessionName = session.title || session.id || 'Buổi sinh hoạt';
+  const sessionDate = session.session_date ? formatSessionDateVN(session.session_date) : '';
+  if (sessionInfoEl) sessionInfoEl.textContent = `${sessionName} (${sessionDate || session.id})`;
 
-  const reasonLabel = ABSENCE_REASON_LABELS[absence.LyDo] || absence.LyDo || 'Lý do khác';
+  const reasonLabel = ABSENCE_REASON_LABELS[absence.reason] || absence.reason || 'Lý do khác';
   if (reasonEl) reasonEl.textContent = reasonLabel;
-  if (detailEl) detailEl.textContent = absence.ChiTiet || 'Không có giải trình thêm.';
+  if (detailEl) detailEl.textContent = absence.details || 'Không có giải trình thêm.';
 
-  const status = absence.TrangThaiDuyet || absence.TrangThai || 'Pending';
+  const status = String(absence.status || 'pending').toLowerCase();
   if (statusBadgeEl) {
-    if (status === 'Approved') {
+    if (status === 'approved') {
       statusBadgeEl.innerHTML = '<span class="bht-badge bht-badge-ok text-[10px]">Có phép</span>';
-    } else if (status === 'Rejected') {
+    } else if (status === 'rejected') {
       statusBadgeEl.innerHTML = '<span class="bht-badge bht-badge-err text-[10px]">Từ chối</span>';
-    } else if (status === 'Cancelled') {
+    } else if (status === 'cancelled') {
       statusBadgeEl.innerHTML = '<span class="bht-badge bg-subtle text-ink-muted text-[10px]">Đã hủy</span>';
     } else {
       statusBadgeEl.innerHTML = '<span class="bht-badge bht-badge-warn text-[10px]">Chờ duyệt</span>';
@@ -939,9 +979,9 @@ export function openAdminReviewAbsenceModal(absenceId) {
   }
 
   if (proofContentEl) {
-    if (absence.MinhChungLink) {
+    if (absence.evidence_link) {
       proofContentEl.innerHTML = `
-        <a href="${escapeHtml(absence.MinhChungLink)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-mono" title="Xem liên kết minh chứng">
+        <a href="${escapeHtml(absence.evidence_link)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-mono" title="Xem liên kết minh chứng">
           <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Xem minh chứng
         </a>
       `;
@@ -951,7 +991,7 @@ export function openAdminReviewAbsenceModal(absenceId) {
   }
 
   if (feedbackEl) {
-    feedbackEl.value = absence.Feedback || '';
+    feedbackEl.value = absence.feedback || '';
   }
 
   modal.classList.remove('hidden');
@@ -982,15 +1022,16 @@ export async function handleSubmitAdminReviewAbsenceModal(status) {
 
   const btnApprove = document.getElementById('btn-review-absence-approve');
   const btnReject = document.getElementById('btn-review-absence-reject');
-  const activeBtn = status === 'Approved' ? btnApprove : btnReject;
-  const otherBtn = status === 'Approved' ? btnReject : btnApprove;
+  const isApprove = String(status).toLowerCase() === 'approved';
+  const activeBtn = isApprove ? btnApprove : btnReject;
+  const otherBtn = isApprove ? btnReject : btnApprove;
 
   if (activeBtn) setButtonLoading(activeBtn, true);
   if (otherBtn) otherBtn.disabled = true;
   if (feedbackEl) feedbackEl.disabled = true;
 
   try {
-    await handleAdminReviewAbsence(absenceId, status, feedback, activeBtn);
+    await handleAdminReviewAbsence(absenceId, status, feedback, activeBtn, true);
   } finally {
     if (activeBtn) setButtonLoading(activeBtn, false);
     if (otherBtn) otherBtn.disabled = false;
@@ -1004,21 +1045,23 @@ export async function handleSubmitAdminReviewAbsenceModal(status) {
  * @param {'Approved'|'Rejected'} status
  * @param {string} [feedback='']
  * @param {HTMLElement} [triggerBtn=null]
+ * @param {boolean} [alreadyLocked=false]
  */
-export async function handleAdminReviewAbsence(absenceId, status, feedback = '', triggerBtn = null) {
+export async function handleAdminReviewAbsence(absenceId, status, feedback = '', triggerBtn = null, alreadyLocked = false) {
   if (!absenceId || !status) return;
 
   const btn = triggerBtn || (typeof window !== 'undefined' && window.event && window.event.target ? window.event.target.closest('button') : null);
-  if (btn) {
+  if (btn && !alreadyLocked) {
     if (btn.disabled && btn.dataset.isBtnBusy === 'true') return; // Chống spam click
     setButtonLoading(btn, true);
   }
 
+  const normalizedStatus = String(status).trim().toLowerCase() === 'approved' ? 'approved' : 'rejected';
+
   try {
     const res = await callApi('reviewAbsenceRequest', {
-      absenceId: absenceId,
-      status: status,
-      trangThai: status,
+      id: absenceId,
+      status: normalizedStatus,
       feedback: feedback
     });
 
@@ -1026,15 +1069,16 @@ export async function handleAdminReviewAbsence(absenceId, status, feedback = '',
       showToast(res.message || 'Đã cập nhật trạng thái đơn thành công!', 'success');
       // Cập nhật Optimistic vào local state
       if (appState.absences) {
-        const item = appState.absences.find(a => a.AbsenceID === absenceId);
+        const item = appState.absences.find(a => isIdEqual(a.id, absenceId));
         if (item) {
-          item.TrangThai = status;
-          item.TrangThaiDuyet = status;
-          if (feedback) item.Feedback = feedback;
+          item.status = normalizedStatus;
+          if (feedback) item.feedback = feedback;
+          item.reviewed_at = new Date().toISOString();
         }
       }
+      renderAdminAttendanceGrid();
       if (currentAdminActiveSessionId) {
-        const s = (appState.attendance || []).find(item => item.SessionID === currentAdminActiveSessionId);
+        const s = (appState.attendance || []).find(item => isIdEqual(item.id, currentAdminActiveSessionId));
         if (s) renderDetailAbsenceList(s);
       }
       closeAdminReviewAbsenceModal();
@@ -1077,7 +1121,7 @@ export async function handleAdminManualCheckIn(event) {
 
   try {
     const res = await callApi('adminManualCheckIn', {
-      sessionId: currentAdminActiveSessionId,
+      session_id: currentAdminActiveSessionId,
       mssv: mssv
     });
 
@@ -1086,26 +1130,24 @@ export async function handleAdminManualCheckIn(event) {
       inputEl.value = '';
 
       // Cập nhật Optimistic state
-      const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+      const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
       if (session) {
-        let ds = [];
-        try {
-          ds = typeof session.DS_CoMat === 'string' ? JSON.parse(session.DS_CoMat || '[]') : (session.DS_CoMat || []);
-        } catch (_) {
-          ds = session.DS_CoMat ? String(session.DS_CoMat).split(',') : [];
-        }
-        if (!Array.isArray(ds)) ds = [];
-        if (!ds.includes(mssv)) {
-          ds.push(mssv);
-          session.DS_CoMat = ds;
+        if (!Array.isArray(session.session_attendees)) session.session_attendees = [];
+        if (!getSessionAttendeeMssvs(session).includes(mssv)) {
+          session.session_attendees.push({
+            session_id: session.id,
+            mssv: mssv,
+            checkin_at: new Date().toISOString(),
+            method: 'admin_manual',
+            note: 'Admin ghi nhận'
+          });
         }
 
-        // Tự động chuyển đơn vắng của MSSV này sang Cancelled nếu có
+        // Tự động chuyển đơn vắng của MSSV này sang cancelled nếu có
         if (appState.absences) {
-          const abs = appState.absences.find(a => a.SessionID === currentAdminActiveSessionId && String(a.MSSV).toUpperCase() === mssv);
+          const abs = appState.absences.find(a => isIdEqual(a.session_id, currentAdminActiveSessionId) && String(a.mssv || '').toUpperCase() === mssv);
           if (abs) {
-            abs.TrangThai = 'Cancelled';
-            abs.TrangThaiDuyet = 'Cancelled';
+            abs.status = 'cancelled';
           }
         }
 
@@ -1131,7 +1173,7 @@ export async function handleAdminManualCheckIn(event) {
  */
 function renderDetailTaskPanel(session) {
   const allTasks = appState.tasks || [];
-  const task = session.BaiTap || allTasks.find(t => t.SessionID === session.SessionID);
+  const task = (Array.isArray(session.tasks) && session.tasks[0]) || allTasks.find(t => isIdEqual(t.session_id, session.id));
 
   const existPanel = document.getElementById('admin-detail-task-exist-panel');
   const createPanel = document.getElementById('admin-detail-task-create-panel');
@@ -1142,23 +1184,24 @@ function renderDetailTaskPanel(session) {
     if (existPanel) {
       existPanel.classList.remove('hidden');
       const allSubs = appState.submissions || [];
-      const subsForTask = getLatestSubmissionsPerMember(allSubs.filter(sub => sub.TaskID === task.TaskID));
-      const approvedCount = subsForTask.filter(sub => sub.TrangThaiDuyet === 'Approved').length;
-      const pendingCount = subsForTask.filter(sub => sub.TrangThaiDuyet === 'Pending').length;
-      const isOpen = String(task.TrangThai || '').toLowerCase() === 'open';
+      const subsForTask = getLatestSubmissionsPerMember(allSubs.filter(sub => isIdEqual(sub.task_id, task.id)));
+      const approvedCount = subsForTask.filter(sub => String(sub.status || '').toLowerCase() === 'approved').length;
+      const pendingCount = subsForTask.filter(sub => String(sub.status || 'pending').toLowerCase() === 'pending').length;
+      const isOpen = Boolean(task.is_open);
+      const folderUrl = buildDriveFolderUrl(task.folder_id);
 
       existPanel.innerHTML = `
         <div class="bht-card p-5 bg-surface border border-hairline space-y-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="bht-badge-mono text-accent text-xs font-bold">${escapeHtml(task.TaskID)}</span>
+                <span class="bht-badge-mono text-accent text-xs font-bold">${escapeHtml(task.id)}</span>
                 <span class="bht-badge ${isOpen ? 'bht-badge-ok' : 'bg-subtle text-ink-faint'} text-[10px]">
                   ${isOpen ? 'Đang nhận bài nộp' : 'Đã khóa bài nộp'}
                 </span>
-                ${task.FolderID ? `
+                ${folderUrl ? `
                   <a 
-                    href="https://drive.google.com/drive/folders/${encodeURIComponent(task.FolderID)}" 
+                    href="${escapeHtml(folderUrl)}" 
                     target="_blank" 
                     rel="noopener noreferrer" 
                     class="bht-badge bht-badge-mono bg-subtle text-accent text-[10px] hover:underline inline-flex items-center gap-1"
@@ -1169,14 +1212,14 @@ function renderDetailTaskPanel(session) {
                   </a>
                 ` : ''}
               </div>
-              <h4 class="text-base font-bold text-ink mt-1">${escapeHtml(task.TieuDe)}</h4>
-              <p class="text-xs text-ink-muted font-mono mt-0.5"><i class="fa-regular fa-clock mr-1"></i>Hạn nộp: <strong class="text-ink">${escapeHtml(task.Deadline ? task.Deadline.replace('T', ' ') : 'Không giới hạn')}</strong></p>
+              <h4 class="text-base font-bold text-ink mt-1">${escapeHtml(task.title)}</h4>
+              <p class="text-xs text-ink-muted font-mono mt-0.5"><i class="fa-regular fa-clock mr-1"></i>Hạn nộp: <strong class="text-ink">${escapeHtml(task.deadline ? formatSessionDateVN(task.deadline) : 'Không giới hạn')}</strong></p>
             </div>
 
             <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              ${task.FolderID ? `
+              ${folderUrl ? `
                 <a 
-                  href="https://drive.google.com/drive/folders/${encodeURIComponent(task.FolderID)}" 
+                  href="${escapeHtml(folderUrl)}" 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   class="bht-btn bht-btn-secondary bht-btn-xs text-accent"
@@ -1188,7 +1231,7 @@ function renderDetailTaskPanel(session) {
               ` : ''}
               <button 
                 data-action="open-edit-task-modal"
-                data-id="${escapeHtml(task.TaskID)}"
+                data-id="${escapeHtml(task.id)}"
                 class="bht-btn bht-btn-secondary bht-btn-xs"
                 title="Sửa thông tin hoặc đổi link Folder Google Drive"
               >
@@ -1197,8 +1240,8 @@ function renderDetailTaskPanel(session) {
               </button>
               <button 
                 data-action="toggle-task-status"
-                data-id="${escapeHtml(task.TaskID)}"
-                data-status="${isOpen ? 'Closed' : 'Open'}"
+                data-id="${escapeHtml(task.id)}"
+                data-status="${isOpen ? 'false' : 'true'}"
                 class="bht-btn bht-btn-secondary bht-btn-xs"
               >
                 <i class="fa-solid ${isOpen ? 'fa-lock' : 'fa-lock-open'} mr-1"></i>
@@ -1207,10 +1250,10 @@ function renderDetailTaskPanel(session) {
             </div>
           </div>
 
-          ${task.MoTa ? `
+          ${task.description ? `
             <div class="p-3.5 rounded-xl bg-subtle/50 text-xs text-ink-muted leading-relaxed whitespace-pre-line border border-hairline">
               <strong class="text-ink block mb-1">Mô tả & Định dạng nộp:</strong>
-              ${escapeHtml(task.MoTa)}
+              ${escapeHtml(task.description)}
             </div>
           ` : ''}
 
@@ -1235,8 +1278,8 @@ function renderDetailTaskPanel(session) {
       createPanel.classList.remove('hidden');
       const titleInput = document.getElementById('detail-task-input-title');
       const deadlineInput = document.getElementById('detail-task-input-deadline');
-      if (titleInput) titleInput.value = 'Bài tập thực hành: ' + session.TenBuoiHop;
-      if (deadlineInput && session.NgayDienRa) deadlineInput.value = session.NgayDienRa;
+      if (titleInput) titleInput.value = 'Bài tập thực hành: ' + session.title;
+      if (deadlineInput && session.session_date) deadlineInput.value = formatForDateTimeLocal(session.session_date);
     }
   }
 }
@@ -1251,7 +1294,7 @@ function renderDetailSubmissionsList(task) {
 
   const allSubs = appState.submissions || [];
   const allMembers = appState.members || [];
-  const rawSubsForTask = allSubs.filter(sub => sub.TaskID === task.TaskID);
+  const rawSubsForTask = allSubs.filter(sub => isIdEqual(sub.task_id, task.id));
   const subsForTask = getLatestSubmissionsPerMember(rawSubsForTask);
 
   if (subsForTask.length === 0) {
@@ -1271,17 +1314,30 @@ function renderDetailSubmissionsList(task) {
   });
 
   tbody.innerHTML = pagedItems.map(sub => {
-    const mem = allMembers.find(m => m.MSSV === sub.MSSV) || { HoTen: sub.HoTen || 'Sinh viên ' + sub.MSSV };
-    const isProcessing = uiActionLocks.activeReviewSubIds.has(sub.SubID || sub.SubmissionID);
+    const mem = allMembers.find(m => isIdEqual(m.mssv, sub.mssv)) || { full_name: sub.student_name || 'Sinh viên ' + sub.mssv };
+    const isProcessing = uiActionLocks.activeReviewSubIds.has(String(sub.id));
     return renderSubmissionRow(sub, {
       showTaskColumn: false,
-      memberName: mem.HoTen,
+      memberName: mem.full_name || sub.student_name,
       isProcessing
     });
   }).join('');
 
   if (pagEl) {
     pagEl.innerHTML = renderPagination('admin-detail-submissions');
+  }
+}
+
+/**
+ * Làm mới bảng bài nộp sinh viên trong Modal Chi tiết Buổi học nếu đang mở
+ */
+export function refreshDetailSubmissionsIfOpen() {
+  const tbody = document.getElementById('admin-detail-submissions-tbody');
+  if (tbody && currentAdminActiveSessionId) {
+    const currentSession = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
+    if (currentSession) {
+      renderDetailTaskPanel(currentSession);
+    }
   }
 }
 
@@ -1306,7 +1362,7 @@ export async function handleSaveTaskInDetail() {
   }
 
   if (!deadline) {
-    showToast('Vui lòng chọn hạn nộp (Deadline) cho bài tập!', 'warning');
+    showToast('Vui lòng chọn hạn nộp cho bài tập!', 'warning');
     if (deadlineInput) deadlineInput.focus();
     return;
   }
@@ -1315,31 +1371,35 @@ export async function handleSaveTaskInDetail() {
 
   try {
     const res = await callApi('createTask', {
-      tieuDe: title,
-      moTa: desc,
-      nguoiNhan: assignee,
+      title: title,
+      description: desc,
+      assignee_type: assignee,
       deadline: deadline,
-      sessionId: currentAdminActiveSessionId
+      session_id: currentAdminActiveSessionId
     });
 
     if (btn) setButtonLoading(btn, false);
 
     if (res && res.success) {
-      const newTask = {
-        TaskID: res.taskId || ('TASK_' + Date.now()),
-        TieuDe: title,
-        MoTa: desc,
-        NguoiNhan: assignee,
-        Deadline: deadline,
-        FolderID: res.folderId || '',
-        TrangThai: 'Open',
-        SessionID: currentAdminActiveSessionId
+      const createdTaskId = (res.data && res.data.id) || res.id || (Date.now() % 2147483647);
+      const newTask = (res.data && res.data.id !== undefined) ? res.data : {
+        id: createdTaskId,
+        session_id: currentAdminActiveSessionId,
+        title: title,
+        description: desc,
+        assignee_type: assignee,
+        deadline: deadline,
+        folder_id: (res.data && res.data.folder_id) || res.folder_id || '',
+        is_open: true
       };
       appState.tasks.unshift(newTask);
 
       // Cập nhật vào session hiện tại
-      const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
-      if (session) session.BaiTap = newTask;
+      const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
+      if (session) {
+        if (!Array.isArray(session.tasks)) session.tasks = [];
+        session.tasks.unshift(newTask);
+      }
 
       renderAdminAttendanceGrid();
       renderDetailTaskPanel(session);
@@ -1356,15 +1416,17 @@ export async function handleSaveTaskInDetail() {
 
 export async function handleTogglePinFromDetail() {
   if (!currentAdminActiveSessionId) return;
-  const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
   if (!session) return;
 
-  const currentOpen = String(session.TrangThai || '').toLowerCase() === 'open';
-  const target = currentOpen ? 'Closed' : 'Open';
+  const targetOpen = !Boolean(session.is_open);
 
-  await handleToggleAttendanceSession(currentAdminActiveSessionId, target);
+  await handleToggleAttendanceSession(currentAdminActiveSessionId, targetOpen);
   openAdminSessionDetail(currentAdminActiveSessionId);
-  openAdminPinModal(); // Cập nhật lại trạng thái trong popup PIN nếu đang mở
+  const pinModal = document.getElementById('modal-admin-pin-quickview');
+  if (pinModal && !pinModal.classList.contains('hidden')) {
+    openAdminPinModal(); // Chỉ cập nhật lại trạng thái trong popup PIN nếu đang mở
+  }
 }
 
 export function handleOpenProjectorFromDetail() {
@@ -1375,11 +1437,11 @@ export function handleOpenProjectorFromDetail() {
 
 export async function handleRegeneratePinInDetail() {
   if (!currentAdminActiveSessionId) return;
-  const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
   if (!session) return;
 
   const newPin = String(Math.floor(100000 + Math.random() * 900000));
-  session.MaPin = newPin;
+  session.pin_code = newPin;
 
   const pinDisplay = document.getElementById('admin-detail-pin-display');
   const modalPinDisplay = document.getElementById('admin-modal-pin-display');
@@ -1388,12 +1450,12 @@ export async function handleRegeneratePinInDetail() {
 
   try {
     await callApi('updateAttendanceTopic', {
-      sessionId: currentAdminActiveSessionId,
-      tenBuoiHop: session.TenBuoiHop,
-      maPin: newPin,
-      ngayDienRa: session.NgayDienRa,
-      noiDungChuyenDe: session.NoiDungChuyenDe,
-      linkTaiLieu: session.LinkTaiLieu
+      session_id: currentAdminActiveSessionId,
+      title: session.title,
+      pin_code: newPin,
+      session_date: session.session_date,
+      description: session.description,
+      drive_folder_id: session.drive_folder_id
     });
   } catch (e) {
     console.warn('Lỗi khi đồng bộ PIN lên máy chủ:', e);
@@ -1405,23 +1467,34 @@ export async function handleRegeneratePinInDetail() {
 
 export async function handleUpdateSessionInfoInDetail() {
   if (!currentAdminActiveSessionId) return;
-  const session = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
   if (!session) return;
 
   const link = document.getElementById('detail-info-link').value.trim();
   const desc = document.getElementById('detail-info-desc').value.trim();
 
-  session.LinkTaiLieu = link;
-  session.NoiDungChuyenDe = desc;
+  session.drive_folder_id = link;
+  session.description = desc;
+
+  const slideExtBtn = document.getElementById('btn-open-slide-external');
+  const driveUrl = buildDriveFolderUrl(link);
+  if (slideExtBtn) {
+    if (driveUrl) {
+      slideExtBtn.href = driveUrl;
+      slideExtBtn.classList.remove('hidden');
+    } else {
+      slideExtBtn.classList.add('hidden');
+    }
+  }
 
   try {
     const res = await callApi('updateAttendanceTopic', {
-      sessionId: currentAdminActiveSessionId,
-      tenBuoiHop: session.TenBuoiHop,
-      maPin: session.MaPin,
-      ngayDienRa: session.NgayDienRa,
-      noiDungChuyenDe: desc,
-      linkTaiLieu: link
+      session_id: currentAdminActiveSessionId,
+      title: session.title,
+      pin_code: session.pin_code,
+      session_date: session.session_date,
+      description: desc,
+      drive_folder_id: link
     });
     if (res && res.success) {
       showToast(res.message || 'Đã cập nhật bài giảng & slide thành công!', 'success');
@@ -1441,15 +1514,24 @@ export async function handleToggleAttendanceSession(sessionId, targetStatus) {
   uiActionLocks.activeSessionToggleIds.add(sessionId);
   renderAdminAttendanceGrid();
 
+  const isTargetOpen = typeof targetStatus === 'boolean'
+    ? targetStatus
+    : (String(targetStatus).toLowerCase() === 'open' || String(targetStatus).toLowerCase() === 'true');
+
   try {
-    const res = await callApi('toggleAttendanceSession', { sessionId, targetStatus });
+    const res = await callApi('toggleAttendanceSession', {
+      session_id: sessionId,
+      is_open: isTargetOpen
+    });
     uiActionLocks.activeSessionToggleIds.delete(sessionId);
 
     if (res && res.success) {
       showToast(res.message, 'success');
       // CẬP NHẬT STATE CỤC BỘ
-      const target = (appState.attendance || []).find(s => s.SessionID === sessionId);
-      if (target) target.TrangThai = targetStatus;
+      const target = (appState.attendance || []).find(s => isIdEqual(s.id, sessionId));
+      if (target) {
+        target.is_open = isTargetOpen;
+      }
 
       // CHỈ RENDER LẠI GRID BUỔI SINH HOẠT
       renderAdminAttendanceGrid();
@@ -1473,7 +1555,7 @@ export async function handleToggleAttendanceSession(sessionId, targetStatus) {
  */
 export function openEditAttendanceModal(sessionId) {
   const targetId = sessionId || currentAdminActiveSessionId;
-  const session = (appState.attendance || []).find(s => s.SessionID === targetId);
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, targetId));
   if (!session) {
     showToast('Không tìm thấy buổi sinh hoạt!', 'error');
     return;
@@ -1492,11 +1574,11 @@ export function openEditAttendanceModal(sessionId) {
   const descInput = document.getElementById('edit-att-desc');
   const statusSelect = document.getElementById('edit-att-status');
 
-  if (idInput) idInput.value = session.SessionID;
-  if (titleInput) titleInput.value = session.TenBuoiHop || '';
+  if (idInput) idInput.value = session.id;
+  if (titleInput) titleInput.value = session.title || '';
 
   const knownTags = ['GENERAL', 'CHUAN_DAU_RA', 'WORD_DO_AN', 'EXCEL_DATA', 'AI_TOOLS', 'OLYMPIC'];
-  const sessionTag = session.TagChuyenDe || 'GENERAL';
+  const sessionTag = session.category_tag || 'GENERAL';
   const customTagContainer = document.getElementById('edit-att-custom-tag-container');
   const customTagInput = document.getElementById('edit-att-input-custom-tag');
 
@@ -1512,12 +1594,12 @@ export function openEditAttendanceModal(sessionId) {
     }
   }
 
-  if (roomInput) roomInput.value = session.PhongHoc || '';
-  if (dateInput) dateInput.value = session.NgayDienRa || '';
-  if (pinInput) pinInput.value = session.MaPin || '';
-  if (linkInput) linkInput.value = session.LinkTaiLieu || '';
-  if (descInput) descInput.value = session.NoiDungChuyenDe || '';
-  if (statusSelect) statusSelect.value = session.TrangThai || 'Open';
+  if (roomInput) roomInput.value = session.location || '';
+  if (dateInput) dateInput.value = formatForDateTimeLocal(session.session_date);
+  if (pinInput) pinInput.value = session.pin_code || '';
+  if (linkInput) linkInput.value = buildDriveFolderUrl(session.drive_folder_id) || '';
+  if (descInput) descInput.value = session.description || '';
+  if (statusSelect) statusSelect.value = session.is_open ? 'Open' : 'Closed';
 
   modal.classList.remove('hidden');
 }
@@ -1579,17 +1661,19 @@ export async function handleUpdateAttendanceSession(e) {
   setFormControlsDisabled(form, true);
   if (btn) setButtonLoading(btn, true);
 
+  const isOpen = String(status).toLowerCase() === 'open';
+
   try {
     const payload = {
-      sessionId,
-      tenBuoiHop: title,
-      tagChuyenDe: tag,
-      phongHoc: room,
-      ngayDienRa: date,
-      maPin: pin,
-      linkTaiLieu: link,
-      noiDungChuyenDe: desc,
-      trangThai: status
+      session_id: sessionId,
+      title: title,
+      category_tag: tag,
+      location: room,
+      session_date: date,
+      pin_code: pin,
+      drive_folder_id: link,
+      description: desc,
+      is_open: isOpen
     };
 
     const res = await callApi('updateAttendanceSession', payload);
@@ -1601,20 +1685,20 @@ export async function handleUpdateAttendanceSession(e) {
       closeEditAttendanceModal();
 
       // Cập nhật State cục bộ
-      const s = (appState.attendance || []).find(x => x.SessionID === sessionId);
+      const s = (appState.attendance || []).find(x => isIdEqual(x.id, sessionId));
       if (s) {
-        s.TenBuoiHop = title;
-        s.TagChuyenDe = tag;
-        s.PhongHoc = room;
-        s.NgayDienRa = date;
-        s.MaPin = pin;
-        s.LinkTaiLieu = link;
-        s.NoiDungChuyenDe = desc;
-        s.TrangThai = status;
+        s.title = title;
+        s.category_tag = tag;
+        s.location = room;
+        s.session_date = date;
+        s.pin_code = pin;
+        s.drive_folder_id = link;
+        s.description = desc;
+        s.is_open = isOpen;
       }
 
       renderAdminAttendanceGrid();
-      if (currentAdminActiveSessionId === sessionId) {
+      if (isIdEqual(currentAdminActiveSessionId, sessionId)) {
         openAdminSessionDetail(sessionId);
       }
     } else {
@@ -1634,20 +1718,21 @@ export async function handleDeleteAttendanceSession(sessionId) {
   const targetId = sessionId || currentAdminActiveSessionId;
   if (!targetId) return;
 
-  const session = (appState.attendance || []).find(s => s.SessionID === targetId);
-  const sessionName = session ? session.TenBuoiHop : targetId;
+  const session = (appState.attendance || []).find(s => isIdEqual(s.id, targetId));
+  const sessionName = session ? session.title : targetId;
+  const actualId = (session && session.id !== undefined && session.id !== null) ? session.id : targetId;
 
   const confirmed = window.confirm(`Bạn có chắc chắn muốn XÓA VĨNH VIỄN buổi học "${sessionName}" cùng toàn bộ bài tập liên kết không? Thao tác này không thể hoàn tác!`);
   if (!confirmed) return;
 
   try {
-    const res = await callApi('deleteAttendanceSession', { sessionId: targetId });
+    const res = await callApi('deleteAttendanceSession', { session_id: actualId });
     if (res && res.success) {
       showToast(res.message || 'Đã xóa buổi học thành công!', 'success');
 
       // Cập nhật State
-      appState.attendance = (appState.attendance || []).filter(s => s.SessionID !== targetId);
-      appState.tasks = (appState.tasks || []).filter(t => t.SessionID !== targetId);
+      appState.attendance = (appState.attendance || []).filter(s => !isIdEqual(s.id, actualId));
+      appState.tasks = (appState.tasks || []).filter(t => !isIdEqual(t.session_id, actualId));
 
       renderAdminAttendanceGrid();
       backToAdminSessionsList();
@@ -1668,7 +1753,7 @@ export function handleDeleteSessionFromDetail() {
  * Mở modal sửa bài tập
  */
 export function openEditTaskModal(taskId) {
-  const task = (appState.tasks || []).find(t => t.TaskID === taskId);
+  const task = (appState.tasks || []).find(t => isIdEqual(t.id, taskId));
   if (!task) {
     showToast('Không tìm thấy thông tin bài tập!', 'error');
     return;
@@ -1685,13 +1770,13 @@ export function openEditTaskModal(taskId) {
   const statusSelect = document.getElementById('edit-task-status');
   const folderInput = document.getElementById('edit-task-folder-id');
 
-  if (idInput) idInput.value = task.TaskID;
-  if (titleInput) titleInput.value = task.TieuDe || '';
-  if (assigneeInput) assigneeInput.value = task.NguoiNhan || 'ALL';
-  if (deadlineInput) deadlineInput.value = task.Deadline || '';
-  if (descInput) descInput.value = task.MoTa || '';
-  if (statusSelect) statusSelect.value = task.TrangThai || 'Open';
-  if (folderInput) folderInput.value = task.FolderID || '';
+  if (idInput) idInput.value = task.id;
+  if (titleInput) titleInput.value = task.title || '';
+  if (assigneeInput) assigneeInput.value = task.assignee_type || 'ALL';
+  if (deadlineInput) deadlineInput.value = formatForDateTimeLocal(task.deadline);
+  if (descInput) descInput.value = task.description || '';
+  if (statusSelect) statusSelect.value = task.is_open ? 'Open' : 'Closed';
+  if (folderInput) folderInput.value = task.folder_id || '';
 
   modal.classList.remove('hidden');
 }
@@ -1729,22 +1814,24 @@ export async function handleUpdateTask(e) {
   }
 
   if (!deadline) {
-    showFormError(form, 'Vui lòng chọn hạn nộp (Deadline) cho bài tập!', deadlineInput);
+    showFormError(form, 'Vui lòng chọn hạn nộp cho bài tập!', deadlineInput);
     return;
   }
 
   setFormControlsDisabled(form, true);
   if (btn) setButtonLoading(btn, true);
 
+  const isOpen = String(status).toLowerCase() === 'open' || String(status).toLowerCase() === 'true';
+
   try {
     const payload = {
-      taskId,
-      tieuDe: title,
-      nguoiNhan: assignee,
+      id: taskId,
+      title,
+      assignee_type: assignee,
       deadline,
-      moTa: desc,
-      trangThai: status,
-      folderId
+      description: desc,
+      is_open: isOpen,
+      folder_id: folderId
     };
 
     const res = await callApi('updateTask', payload);
@@ -1756,33 +1843,41 @@ export async function handleUpdateTask(e) {
       closeEditTaskModal();
 
       // Cập nhật State
-      const t = (appState.tasks || []).find(x => x.TaskID === taskId);
+      const t = (appState.tasks || []).find(x => isIdEqual(x.id, taskId));
       if (t) {
-        t.TieuDe = title;
-        t.NguoiNhan = assignee;
-        t.Deadline = deadline;
-        t.MoTa = desc;
-        t.TrangThai = status;
-        if (res.folderId !== undefined) {
-          t.FolderID = res.folderId;
+        t.title = title;
+        t.assignee_type = assignee;
+        t.deadline = deadline;
+        t.description = desc;
+        t.is_open = isOpen;
+        if (res.data && res.data.folder_id !== undefined) {
+          t.folder_id = res.data.folder_id;
+        } else if (res.folder_id !== undefined) {
+          t.folder_id = res.folder_id;
         } else if (folderId) {
           const m = folderId.match(/[-\w]{25,}/);
-          t.FolderID = m ? m[0] : folderId;
+          t.folder_id = m ? m[0] : folderId;
         } else {
-          t.FolderID = '';
+          t.folder_id = '';
+        }
+        if (res.data) {
+          Object.assign(t, res.data);
         }
       }
 
-      // Cập nhật session.BaiTap nếu có
+      // Cập nhật session.tasks nếu có
       (appState.attendance || []).forEach(s => {
-        if (s.BaiTap && s.BaiTap.TaskID === taskId) {
-          s.BaiTap = { ...t };
+        if (Array.isArray(s.tasks)) {
+          const idx = s.tasks.findIndex(st => isIdEqual(st.id, taskId));
+          if (idx !== -1 && t) {
+            s.tasks[idx] = { ...t };
+          }
         }
       });
 
       renderAdminAttendanceGrid();
       if (currentAdminActiveSessionId) {
-        const currentSession = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+        const currentSession = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
         if (currentSession) renderDetailTaskPanel(currentSession);
       }
     } else {
@@ -1800,29 +1895,29 @@ export async function handleUpdateTask(e) {
  */
 export async function handleDeleteTask(taskId) {
   if (!taskId) return;
-  const task = (appState.tasks || []).find(t => t.TaskID === taskId);
-  const taskTitle = task ? task.TieuDe : taskId;
+  const task = (appState.tasks || []).find(t => isIdEqual(t.id, taskId));
+  const taskTitle = task ? task.title : taskId;
 
   const confirmed = window.confirm(`Bạn có chắc muốn XÓA bài tập "${taskTitle}" không?`);
   if (!confirmed) return;
 
   try {
-    const res = await callApi('deleteTask', { taskId });
+    const res = await callApi('deleteTask', { id: taskId });
     if (res && res.success) {
       showToast(res.message || 'Đã xóa bài tập!', 'success');
 
-      appState.tasks = (appState.tasks || []).filter(t => t.TaskID !== taskId);
+      appState.tasks = (appState.tasks || []).filter(t => !isIdEqual(t.id, taskId));
 
       // Xóa liên kết bài tập trong session
       (appState.attendance || []).forEach(s => {
-        if (s.BaiTap && s.BaiTap.TaskID === taskId) {
-          delete s.BaiTap;
+        if (Array.isArray(s.tasks)) {
+          s.tasks = s.tasks.filter(st => !isIdEqual(st.id, taskId));
         }
       });
 
       renderAdminAttendanceGrid();
       if (currentAdminActiveSessionId) {
-        const currentSession = (appState.attendance || []).find(s => s.SessionID === currentAdminActiveSessionId);
+        const currentSession = (appState.attendance || []).find(s => isIdEqual(s.id, currentAdminActiveSessionId));
         if (currentSession) renderDetailTaskPanel(currentSession);
       }
       updateAdminStats();

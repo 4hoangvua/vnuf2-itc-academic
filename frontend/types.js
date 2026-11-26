@@ -3,106 +3,244 @@
 // Ban Học Thuật - CLB Tin Học VNUF2
 // ====================================================================
 // File này cung cấp hợp đồng dữ liệu chuẩn (Type Contract) cho toàn bộ
-// các module Frontend: Chấm dứt nhầm lẫn giữa camelCase và PascalCase,
-// đồng bộ 100% với Google Sheets Backend & Mock Data.
+// các module Frontend theo lược đồ Supabase PostgreSQL v2.2 (100% snake_case).
 // ====================================================================
 
 /**
- * @typedef {'ADMIN' | 'MEMBER'} UserRole
+ * @typedef {'admin' | 'member'} UserRole
  */
 
 /**
- * @typedef {'Active' | 'Inactive'} MemberStatus
+ * @typedef {'male' | 'female'} MemberGender
  */
 
 /**
- * @typedef {'Open' | 'Closed'} SessionStatus
+ * @typedef {'active' | 'used' | 'expired' | 'revoked'} GiftStatus
  */
 
 /**
- * @typedef {'Pending' | 'Approved' | 'Rejected'} SubmissionStatus
+ * @typedef {'pending' | 'approved' | 'rejected'} SubmissionStatus
  */
 
 /**
- * @typedef {Object} Gift2010
- * @property {string} giftId - Mã phần quà (vd: DEADLINE_24H, BONUS_10PT, VIP_DEBUG, COFFEE_MENTOR)
- * @property {string} giftTitle - Tên quà tặng
- * @property {string} claimCode - Mã nhận quà duy nhất (vd: ITC2010-83921-204)
- * @property {string} claimedAt - Thời gian mở quà (ISO 8601)
- * @property {boolean} [used] - Trạng thái đã sử dụng quà
+ * @typedef {Object} MemberGift
+ * @property {number|string|null} id - Mã định danh quà tặng đã nhận (PostgreSQL INT PK)
+ * @property {string} mssv - Mã số sinh viên sở hữu quà tặng (FK members.mssv)
+ * @property {string} gift_id - Mã phần quà trong danh mục (FK gifts_catalog.gift_id)
+ * @property {string} gift_name - Tên phần quà (làm phẳng từ join gifts_catalog.gift_name)
+ * @property {string} gift_type - Loại phần quà (làm phẳng từ join gifts_catalog.gift_type)
+ * @property {number} bonus_value - Giá trị cộng thưởng (làm phẳng từ join gifts_catalog.bonus_value)
+ * @property {string|null} campaign_id - Mã chiến dịch gắn liền (FK campaigns.campaign_id)
+ * @property {string} claim_code - Mã nhận / sử dụng quà duy nhất
+ * @property {GiftStatus} status - Trạng thái quà tặng ('active' | 'used' | 'expired' | 'revoked')
+ * @property {string} claimed_at - Thời gian nhận quà (ISO 8601 TIMESTAMPTZ)
+ * @property {string|null} [used_at] - Thời gian đã sử dụng quà (ISO 8601 TIMESTAMPTZ)
+ * @property {number|string|null} [applied_session_id] - Mã buổi sinh hoạt đã áp dụng voucher (FK attendance_sessions.id)
  */
 
 /**
  * @typedef {Object} Member
- * @property {string} MSSV - Mã số sinh viên (10 chữ số)
- * @property {string} HoTen - Họ và tên đầy đủ của sinh viên
- * @property {string} Email - Địa chỉ Gmail sinh viên VNUF2
- * @property {UserRole} Role - Vai trò trong hệ thống (ADMIN hoặc MEMBER)
- * @property {MemberStatus} TrangThai - Trạng thái hoạt động
- * @property {string} [NgayThamGia] - Ngày gia nhập ban học thuật (ISO hoặc dd/MM/yyyy)
- * @property {'male' | 'female'} [Sex] - Giới tính thành viên (male | female)
- * @property {Gift2010|string|null} [gift2010] - Quà tặng 20/10 đồng bộ đa thiết bị
+ * @property {string} mssv - Mã số sinh viên (PK, 8-20 ký tự)
+ * @property {string} full_name - Họ và tên đầy đủ của sinh viên
+ * @property {string} email - Địa chỉ Gmail sinh viên VNUF2
+ * @property {string} [class_name] - Lớp sinh hoạt (vd: 'K68-CNTT')
+ * @property {string} department - Ban trực thuộc (mặc định: 'Ban Học Thuật')
+ * @property {UserRole} role - Vai trò trong hệ thống ('admin' | 'member')
+ * @property {boolean} is_active - Trạng thái hoạt động tài khoản (true | false)
+ * @property {MemberGender} gender - Giới tính thành viên ('male' | 'female')
+ * @property {string} [joined_at] - Ngày gia nhập CLB (YYYY-MM-DD)
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601 TIMESTAMPTZ)
+ * @property {number} coins_balance - Số dư Xu CLB hiện tại (làm phẳng từ member_wallets.coins_balance)
+ * @property {MemberGift[]} member_gifts - Danh sách quà tặng & voucher của thành viên
+ */
+
+/**
+ * @typedef {Object} CoinTransaction
+ * @property {number|string} id - Mã định danh giao dịch Xu (PostgreSQL INT PK)
+ * @property {string} mssv - Mã số sinh viên thực hiện giao dịch (FK members.mssv)
+ * @property {number} amount - Số Xu thay đổi (dương: cộng thưởng, âm: tiêu Xu)
+ * @property {string} transaction_type - Loại giao dịch (ATTENDANCE_CHECKIN, VOUCHER_REDEEM, WEEKLY_QUEST_REWARD, ADMIN_ADJUST, ...)
+ * @property {string|null} [reference_id] - Mã tham chiếu nghiệp vụ liên quan (session_id, gift_id, ...)
+ * @property {string} [note] - Ghi chú chi tiết giao dịch
+ * @property {string} created_at - Thời điểm giao dịch (ISO 8601 TIMESTAMPTZ)
+ */
+
+/**
+ * @typedef {Object} Campaign
+ * @property {string} campaign_id - Mã định danh chiến dịch (PK, vd: 'OCT20', 'MAR08')
+ * @property {string} title - Tiêu đề chiến dịch sự kiện
+ * @property {string|null} [start_date] - Thời gian bắt đầu (ISO 8601 TIMESTAMPTZ)
+ * @property {string|null} [end_date] - Thời gian kết thúc (ISO 8601 TIMESTAMPTZ)
+ * @property {boolean} is_active - Trạng thái chiến dịch đang kích hoạt (true | false)
+ * @property {Record<string, any>} config - Cấu hình chi tiết JSONB (mẫu email, liên kết, quy tắc, ...)
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601 TIMESTAMPTZ)
+ */
+
+/**
+ * @typedef {'pin' | 'admin_manual' | 'qr'} CheckinMethod
+ */
+
+/**
+ * @typedef {'pending' | 'approved' | 'rejected' | 'cancelled'} AbsenceStatus
+ */
+
+/**
+ * @typedef {Object} SessionAttendee
+ * @property {number|string} session_id - Mã định danh buổi sinh hoạt (FK attendance_sessions.id)
+ * @property {string} mssv - Mã số sinh viên đã điểm danh
+ * @property {string} checkin_at - Thời gian điểm danh (ISO 8601)
+ * @property {CheckinMethod} method - Phương thức điểm danh ('pin' | 'admin_manual' | 'qr')
+ * @property {string} [note] - Ghi chú điểm danh (nếu có)
  */
 
 /**
  * @typedef {Object} AttendanceSession
- * @property {string} SessionID - Mã định danh buổi sinh hoạt (vd: MEET_20261016)
- * @property {string} TenBuoiHop - Tên chuyên đề hoặc nội dung buổi họp
- * @property {string} MaPin - Mã PIN 6 chữ số dùng để điểm danh
- * @property {SessionStatus} TrangThai - Trạng thái buổi học ('Open' | 'Closed')
- * @property {string} DS_CoMat - Chuỗi JSON lưu mảng MSSV có mặt (vd: '["2351120015", "2351120016"]')
- * @property {string} NgayDienRa - Ngày giờ diễn ra (ISO 8601 hoặc dd/MM/yyyy)
- * @property {string} [NoiDungChuyenDe] - Tóm tắt nội dung bài giảng
- * @property {string} [LinkTaiLieu] - Đường dẫn tới slide hoặc tài liệu Google Drive
- * @property {string} [PhongHoc] - Địa điểm phòng học (vd: 'Lab 02 - Tầng 3 Nhà A3')
- * @property {string} [TagChuyenDe] - Nhãn phân loại chuyên đề (MOS_IC3, WORD_RESEARCH, EXCEL_DATA, PROMPT_AI, GENERAL, ...)
- * @property {Object} [BaiTap] - Đối tượng bài tập liên kết nếu có
+ * @property {number|string} id - Mã định danh buổi sinh hoạt (PostgreSQL INT PK)
+ * @property {string} title - Tên chuyên đề hoặc nội dung buổi sinh hoạt
+ * @property {string} pin_code - Mã PIN 6 chữ số dùng để điểm danh
+ * @property {boolean} is_open - Trạng thái đang mở điểm danh (true | false)
+ * @property {string} session_date - Ngày giờ diễn ra (ISO 8601 TIMESTAMPTZ)
+ * @property {string} [description] - Tóm tắt nội dung bài giảng
+ * @property {string} [drive_folder_id] - ID thư mục Google Drive (VARCHAR(64)) lưu slide/tài liệu
+ * @property {string} category_tag - Nhãn phân loại chuyên đề (MOS_IC3, WORD_RESEARCH, EXCEL_DATA, PROMPT_AI, GENERAL, ...)
+ * @property {string} [location] - Địa điểm phòng học (vd: 'Phòng Lab 02 - Tầng 3 Nhà A3')
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601)
+ * @property {SessionAttendee[]} [session_attendees] - Danh sách điểm danh quan hệ (join session_attendees)
+ * @property {Task[]} [tasks] - Danh sách bài tập liên kết (join tasks)
+ */
+
+/**
+ * @typedef {Object} AbsenceRequest
+ * @property {number|string} id - Mã định danh đơn xin vắng (PostgreSQL INT PK)
+ * @property {number|string} session_id - Mã buổi sinh hoạt xin vắng (FK attendance_sessions.id)
+ * @property {string} mssv - Mã số sinh viên gửi đơn
+ * @property {string} [student_name] - Họ tên sinh viên (làm phẳng từ join members.full_name)
+ * @property {string} [student_email] - Email sinh viên (làm phẳng từ join members.email)
+ * @property {string} reason - Lý do xin vắng
+ * @property {string} [details] - Chi tiết lý do xin vắng
+ * @property {string} [evidence_link] - Đường dẫn minh chứng (nếu có)
+ * @property {AbsenceStatus} status - Trạng thái duyệt ('pending' | 'approved' | 'rejected' | 'cancelled')
+ * @property {string} [feedback] - Nhận xét / lý do duyệt hoặc từ chối
+ * @property {string} [reviewer_mssv] - MSSV quản trị viên đã duyệt
+ * @property {string} submitted_at - Thời gian gửi đơn (ISO 8601)
+ * @property {string} [reviewed_at] - Thời gian duyệt đơn (ISO 8601)
  */
 
 /**
  * @typedef {Object} Task
- * @property {string} TaskID - Mã định danh nhiệm vụ (vd: TASK_01)
- * @property {string} TieuDe - Tiêu đề bài tập / nhiệm vụ
- * @property {string} MoTa - Hướng dẫn làm bài & yêu cầu nộp
- * @property {string} NguoiNhan - Đối tượng nhận ('ALL' hoặc MSSV cụ thể)
- * @property {string} Deadline - Hạn nộp bài (ISO hoặc yyyy-MM-dd HH:mm)
- * @property {string} FolderID - ID thư mục Google Drive lưu bài làm
- * @property {SessionStatus} TrangThai - Trạng thái nhận bài ('Open' | 'Closed')
- * @property {string} [SessionID] - Mã buổi học gắn với bài tập này
+ * @property {number|string} id - Mã định danh bài tập (PostgreSQL INT PK)
+ * @property {number|string|null} [session_id] - Mã buổi sinh hoạt liên kết (FK attendance_sessions.id)
+ * @property {string} title - Tiêu đề bài tập / nhiệm vụ
+ * @property {string} [description] - Hướng dẫn làm bài & yêu cầu nộp
+ * @property {string} assignee_type - Đối tượng nhận ('ALL' hoặc MSSV cụ thể)
+ * @property {string} [deadline] - Hạn nộp bài (ISO 8601 TIMESTAMPTZ)
+ * @property {string} [folder_id] - ID thư mục Google Drive lưu bài làm (VARCHAR(64))
+ * @property {boolean} is_open - Trạng thái đang mở nhận bài (true | false)
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601)
  */
 
 /**
  * @typedef {Object} Submission
- * @property {string} SubID - Mã định danh bài nộp (hoặc SubmissionID)
- * @property {string} TaskID - Mã bài tập liên kết
- * @property {string} MSSV - Mã sinh viên người nộp
- * @property {string} HoTen - Họ tên sinh viên
- * @property {string} Email - Email sinh viên
- * @property {string} TenFile - Tên tệp tin nộp
- * @property {string} DriveLink - Đường dẫn tải tệp trên Google Drive
- * @property {string} ThoiGianNop - Thời gian nộp bài (ISO hoặc yyyy-MM-dd HH:mm:ss)
- * @property {SubmissionStatus} TrangThaiDuyet - Trạng thái chấm ('Pending' | 'Approved' | 'Rejected')
- * @property {string} [Feedback] - Nhận xét, góp ý của Mentor / Quản trị viên
+ * @property {number|string} id - Mã định danh bài nộp (PostgreSQL INT PK)
+ * @property {number|string} task_id - Mã bài tập liên kết (FK tasks.id)
+ * @property {string} mssv - Mã số sinh viên người nộp
+ * @property {string} [student_name] - Họ tên sinh viên (làm phẳng từ join members.full_name)
+ * @property {string} [student_email] - Email sinh viên (làm phẳng từ join members.email)
+ * @property {string} [task_title] - Tiêu đề bài tập (làm phẳng từ join tasks.title)
+ * @property {string} file_name - Tên tệp tin nộp
+ * @property {string} drive_file_id - ID tệp hoặc thư mục Google Drive lưu bài nộp
+ * @property {string} submitted_at - Thời gian nộp bài (ISO 8601 TIMESTAMPTZ)
+ * @property {SubmissionStatus} status - Trạng thái chấm ('pending' | 'approved' | 'rejected')
+ * @property {string} [feedback] - Nhận xét, góp ý của Mentor / Quản trị viên
  */
 
 /**
- * @typedef {Object} AcademicDocument
- * @property {string} DocID - Mã tài liệu học liệu (vd: DOC_01)
- * @property {string} TenTaiLieu - Tên tài liệu
- * @property {string} PhanLoai - Phân loại học liệu (Slide, Word, Excel, MOS, Prompt AI, ...)
- * @property {string} LinkDrive - Đường dẫn Google Drive
- * @property {string} [MoTa] - Tóm tắt nội dung học liệu
+ * @typedef {Object} Document
+ * @property {number|string} id - Mã định danh tài liệu học liệu (PostgreSQL INT PK)
+ * @property {string} title - Tên tài liệu
+ * @property {string} category - Phân loại học liệu (Slide, Word, Excel, MOS, Prompt AI, GENERAL, ...)
+ * @property {string} drive_folder_id - ID thư mục Google Drive (VARCHAR(64))
+ * @property {string} [description] - Tóm tắt nội dung học liệu
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601)
+ */
+
+/**
+ * @typedef {Document} AcademicDocument
+ */
+
+/**
+ * @typedef {'draft' | 'open' | 'closed'} QuizStatus
+ */
+
+/**
+ * @typedef {Object} QuizQuestion
+ * @property {number|string} id - Mã định danh câu hỏi trong bộ đề (JSONB)
+ * @property {string} cauHoi - Nội dung câu hỏi trắc nghiệm
+ * @property {string[]} luaChon - Danh sách các phương án lựa chọn
+ * @property {number} [dapAnDung] - Chỉ số phương án đúng (ẩn khi sinh viên đang làm bài thi)
+ * @property {string} [giaiThich] - Giải thích đáp án chi tiết
+ */
+
+/**
+ * @typedef {Object} Quiz
+ * @property {number|string} id - Mã định danh bộ đề trắc nghiệm (PostgreSQL INT PK)
+ * @property {number|string|null} [session_id] - Mã buổi sinh hoạt liên kết (FK attendance_sessions.id)
+ * @property {string} title - Tiêu đề bộ đề trắc nghiệm
+ * @property {string} [description] - Mô tả nội dung đề thi
+ * @property {number} duration_minutes - Thời lượng làm bài (phút)
+ * @property {QuizStatus} status - Trạng thái đề thi ('draft' | 'open' | 'closed')
+ * @property {QuizQuestion[]} questions_json - Danh sách câu hỏi JSONB ({ id, cauHoi, luaChon, dapAnDung, giaiThich })
+ * @property {number} exam_question_limit - Số lượng câu hỏi giới hạn trong đề thi chính thức
+ * @property {string} [created_at] - Thời điểm tạo bản ghi (ISO 8601)
+ */
+
+/**
+ * @typedef {Object} QuizResult
+ * @property {number|string} id - Mã định danh kết quả làm bài (PostgreSQL INT PK)
+ * @property {number|string} quiz_id - Mã bộ đề trắc nghiệm (FK quizzes.id)
+ * @property {number|string|null} [session_id] - Mã buổi sinh hoạt (từ view v_quiz_leaderboard hoặc join quizzes.session_id)
+ * @property {string} mssv - Mã số sinh viên làm bài
+ * @property {string} [student_name] - Họ tên sinh viên (từ view v_quiz_leaderboard hoặc join members.full_name)
+ * @property {number} score - Điểm số đạt được (thang 0-100)
+ * @property {number} correct_count - Số câu trả lời đúng
+ * @property {number} total_count - Tổng số câu hỏi
+ * @property {Record<string, any>} answers_json - Chi tiết phương án đã chọn theo từng câu hỏi (JSONB)
+ * @property {number} time_spent_seconds - Tổng thời gian hoàn thành bài thi (giây)
+ * @property {boolean} is_official - Phân biệt bài thi chính thức (true) hay luyện tập (false)
+ * @property {string} submitted_at - Thời điểm nộp bài (ISO 8601 TIMESTAMPTZ)
+ * @property {string} [quiz_title] - Tiêu đề bộ đề (từ view v_quiz_leaderboard hoặc join quizzes.title)
+ */
+
+/**
+ * @typedef {Object} MemberWallet
+ * @property {string} mssv - Mã số sinh viên (PK, FK members.mssv)
+ * @property {number} coins_balance - Số dư Xu CLB hiện tại
+ * @property {number} streak_days - Chuỗi ngày luyện tập liên tiếp
+ * @property {string} [last_active_date] - Ngày hoạt động gần nhất (YYYY-MM-DD)
+ * @property {number} total_answered - Tổng số câu hỏi đã trả lời
+ * @property {number} total_correct - Tổng số câu hỏi trả lời đúng
+ * @property {string[]} badges - Danh sách huy hiệu đạt được (TEXT[])
+ * @property {string[]} wrong_q_ids - Danh sách khóa câu hỏi làm sai (TEXT[])
+ * @property {string[]} bookmarked_q_ids - Danh sách khóa câu hỏi đã lưu bookmark (TEXT[])
+ * @property {string} [updated_at] - Thời điểm cập nhật gần nhất (ISO 8601 TIMESTAMPTZ)
+ */
+
+/**
+ * @typedef {MemberWallet} QuizProfile
  */
 
 /**
  * @typedef {Object} UserSession
  * @property {string} mssv - MSSV người dùng hiện tại
- * @property {string} hoTen - Họ tên người dùng
+ * @property {string} full_name - Họ tên người dùng
  * @property {string} email - Email người dùng
- * @property {UserRole} role - Vai trò ('ADMIN' | 'MEMBER')
- * @property {MemberStatus} [trangThai] - Trạng thái hoạt động
- * @property {'male' | 'female'} [sex] - Giới tính thành viên
- * @property {Gift2010|string|null} [gift2010] - Quà 20/10 đã nhận
+ * @property {string} [class_name] - Lớp sinh hoạt
+ * @property {string} [department] - Ban trực thuộc
+ * @property {UserRole} role - Vai trò ('admin' | 'member')
+ * @property {boolean} is_active - Trạng thái hoạt động tài khoản
+ * @property {MemberGender} gender - Giới tính thành viên ('male' | 'female')
+ * @property {string} [joined_at] - Ngày tham gia CLB
+ * @property {MemberGift[]} [member_gifts] - Danh sách quà tặng đã nhận
  */
 
 /**

@@ -3,14 +3,14 @@
 // ====================================================================
 
 import { callApi } from '../services/api.js';
-import { appState, uiActionLocks, showToast } from './ui.js';
+import { appState, uiActionLocks, showToast, isIdEqual, getSessionAttendeeMssvs } from './ui.js';
 
 /**
  * Mở giao diện máy chiếu toàn màn hình
  */
 export function openProjectorMode(sessionId) {
   const sessions = appState.attendance || [];
-  const session = sessions.find(s => s.SessionID === sessionId);
+  const session = sessions.find(s => isIdEqual(s.id, sessionId));
   if (!session) return;
 
   uiActionLocks.activeProjectorSessionId = sessionId;
@@ -19,15 +19,10 @@ export function openProjectorMode(sessionId) {
   const pinEl = document.getElementById('projector-pin');
   const countEl = document.getElementById('projector-attendee-count');
 
-  if (titleEl) titleEl.textContent = session.TenBuoiHop || 'Chuyên đề sinh hoạt';
-  if (pinEl) pinEl.textContent = session.MaPin || '------';
+  if (titleEl) titleEl.textContent = session.title || 'Chuyên đề sinh hoạt';
+  if (pinEl) pinEl.textContent = session.pin_code || '------';
 
-  let count = 0;
-  try {
-    count = JSON.parse(session.DS_CoMat || '[]').length;
-  } catch (e) {
-    count = session.DS_CoMat ? session.DS_CoMat.split(',').filter(Boolean).length : 0;
-  }
+  const count = getSessionAttendeeMssvs(session).length;
   if (countEl) countEl.textContent = count;
 
   const modal = document.getElementById('modal-projector-mode');
@@ -55,15 +50,10 @@ export async function refreshProjectorCount() {
     const res = await callApi('getAttendanceSessions', {}, { skipCache: true });
     if (res && res.success) {
       appState.attendance = res.data || [];
-      const session = appState.attendance.find(s => s.SessionID === uiActionLocks.activeProjectorSessionId);
+      const session = appState.attendance.find(s => isIdEqual(s.id, uiActionLocks.activeProjectorSessionId));
 
       if (session) {
-        let count = 0;
-        try {
-          count = JSON.parse(session.DS_CoMat || '[]').length;
-        } catch (e) {
-          count = session.DS_CoMat ? session.DS_CoMat.split(',').filter(Boolean).length : 0;
-        }
+        const count = getSessionAttendeeMssvs(session).length;
 
         const countEl = document.getElementById('projector-attendee-count');
         if (countEl) countEl.textContent = count;

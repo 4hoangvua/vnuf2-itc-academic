@@ -30,6 +30,89 @@ export function escapeHTML(str) {
 export const escapeHtml = escapeHTML;
 
 /**
+ * So sánh định danh linh hoạt giữa Number và String (vd: 1 và "1", hoặc 'MEET_01' và 'MEET_01')
+ * @param {string|number|any} id1
+ * @param {string|number|any} id2
+ * @returns {boolean}
+ */
+export function isIdEqual(id1, id2) {
+  if (id1 === null || id1 === undefined || id2 === null || id2 === undefined) return false;
+  return String(id1).trim() === String(id2).trim();
+}
+
+/**
+ * Chuyển đổi chuỗi ISO/Date thành định dạng chuẩn YYYY-MM-DDTHH:mm cho input type="datetime-local"
+ * Đồng bộ chuẩn hóa theo Múi giờ Việt Nam (Asia/Ho_Chi_Minh - UTC+7).
+ * @param {string|Date|any} val
+ * @returns {string} Chuỗi định dạng YYYY-MM-DDTHH:mm
+ */
+export function formatForDateTimeLocal(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  try {
+    // Nếu chuỗi có timezone (Z hoặc +xx:xx / -xx:xx), chuyển sang giờ Việt Nam
+    if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const formatter = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+        const parts = formatter.formatToParts(d);
+        const getPart = (type) => (parts.find(p => p.type === type) || {}).value || '';
+        let h = getPart('hour');
+        if (h === '24') h = '00';
+        return `${getPart('year')}-${getPart('month')}-${getPart('day')}T${h}:${getPart('minute')}`;
+      }
+    }
+
+    // Nếu là naive ISO YYYY-MM-DDTHH:mm:ss hoặc YYYY-MM-DDTHH:mm
+    const m = str.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+    if (m) {
+      return `${m[1]}T${m[2]}`;
+    }
+
+    // Nếu chỉ có ngày YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      return `${str}T18:30`;
+    }
+  } catch (e) {}
+  return '';
+}
+
+/**
+ * Chuẩn hóa chuỗi thời gian nhập từ form sang chuẩn Múi giờ Việt Nam (UTC+7 / +07:00)
+ * Đảm bảo Supabase TIMESTAMPTZ lưu trữ chuẩn xác, không bị lệch múi giờ.
+ * @param {string|any} val
+ * @returns {string} Chuỗi thời gian chuẩn kèm múi giờ +07:00
+ */
+export function normalizeDateTimeToVN(val) {
+  if (!val || typeof val !== 'string') return val;
+  const str = val.trim();
+  if (!str) return '';
+  // Nếu đã có timezone offset (+xx:xx hoặc -xx:xx hoặc Z)
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    return str;
+  }
+  // Nếu là format datetime-local: YYYY-MM-DDTHH:mm hoặc YYYY-MM-DDTHH:mm:ss
+  if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2})?$/.test(str)) {
+    const formatted = str.replace(' ', 'T');
+    const withSec = formatted.length === 16 ? `${formatted}:00` : formatted;
+    return `${withSec}+07:00`;
+  }
+  // Nếu chỉ là ngày YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return `${str}T18:30:00+07:00`;
+  }
+  return str;
+}
+
+/**
  * Trình truy vấn DOM ngắn gọn (Shorthand Selector)
  */
 export const $ = (selector, scope = document) => scope.querySelector(selector);
@@ -123,6 +206,120 @@ export function diffRenderList(container, items, keyField, renderFn) {
       el.remove();
     }
   });
+}
+
+/**
+ * Vá DOM cục bộ (Native DOM Morphing) giúp cập nhật giao diện mà không gây nháy màn hình
+ * hay làm mất focus / giá trị đang gõ trong <input>, <textarea>, <select>.
+ *
+ * @param {HTMLElement|string} container Phần tử DOM hoặc CSS selector đích
+ * @param {string} newHtml Chuỗi HTML mới cần đồng bộ
+ */
+export function patchHTML(container, newHtml) {
+  const rootEl = typeof container === 'string' ? $(container) : container;
+  if (!rootEl) return;
+
+  const htmlStr = String(newHtml || '').trim();
+  if (!htmlStr) {
+    if (rootEl.innerHTML !== '') rootEl.innerHTML = '';
+    return;
+  }
+
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    rootEl.innerHTML = htmlStr;
+    return;
+  }
+
+  const template = document.createElement('template');
+  if (!template.content) {
+    if (rootEl.innerHTML !== htmlStr) rootEl.innerHTML = htmlStr;
+    return;
+  }
+  template.innerHTML = htmlStr;
+
+  const activeEl = document.activeElement;
+  const syncAttributes = (oldEl, newEl) => {
+    const isFocusedInput = activeEl && (oldEl === activeEl) &&
+      (oldEl.tagName === 'INPUT' || oldEl.tagName === 'TEXTAREA' || oldEl.tagName === 'SELECT');
+
+    Array.from(oldEl.attributes).forEach(attr => {
+      if (!newEl.hasAttribute(attr.name)) {
+        if (isFocusedInput && attr.name === 'value') return;
+        oldEl.removeAttribute(attr.name);
+      }
+    });
+    Array.from(newEl.attributes).forEach(attr => {
+      if (isFocusedInput && attr.name === 'value') return;
+      if (oldEl.getAttribute(attr.name) !== attr.value) {
+        oldEl.setAttribute(attr.name, attr.value);
+      }
+    });
+  };
+
+  const patchChildren = (oldParent, newParent) => {
+    const oldNodes = Array.from(oldParent.childNodes);
+    const newNodes = Array.from(newParent.childNodes);
+
+    // Ánh xạ các element theo data-key hoặc id để tái sử dụng đúng node
+    const keyedOld = new Map();
+    oldNodes.forEach(n => {
+      if (n.nodeType === 1) {
+        const k = n.getAttribute('data-key') || n.id;
+        if (k) keyedOld.set(k, n);
+      }
+    });
+
+    newNodes.forEach((newNode, idx) => {
+      let oldNode = oldParent.childNodes[idx] || null;
+      if (newNode.nodeType === 1) {
+        const nk = newNode.getAttribute('data-key') || newNode.id;
+        if (nk && keyedOld.has(nk)) {
+          const matched = keyedOld.get(nk);
+          if (matched !== oldNode) {
+            oldParent.insertBefore(matched, oldNode);
+            oldNode = matched;
+          }
+        }
+      }
+
+      if (!oldNode) {
+        oldParent.appendChild(newNode.cloneNode(true));
+        return;
+      }
+
+      if (oldNode.nodeType !== newNode.nodeType ||
+          (oldNode.nodeType === 1 && oldNode.tagName !== newNode.tagName)) {
+        oldParent.replaceChild(newNode.cloneNode(true), oldNode);
+        return;
+      }
+
+      if (oldNode.nodeType === 3 || oldNode.nodeType === 8) {
+        if (oldNode.textContent !== newNode.textContent) {
+          oldNode.textContent = newNode.textContent;
+        }
+        return;
+      }
+
+      if (oldNode.nodeType === 1) {
+        syncAttributes(oldNode, newNode);
+        const containsFocus = activeEl && (oldNode === activeEl || (typeof oldNode.contains === 'function' && oldNode.contains(activeEl)));
+        if (!containsFocus && oldNode.innerHTML === newNode.innerHTML) {
+          return;
+        }
+        patchChildren(oldNode, newNode);
+      }
+    });
+
+    while (oldParent.childNodes.length > newNodes.length) {
+      const last = oldParent.lastChild;
+      if (activeEl && last && (last === activeEl || (typeof last.contains === 'function' && last.contains(activeEl)))) {
+        break;
+      }
+      oldParent.removeChild(last);
+    }
+  };
+
+  patchChildren(rootEl, template.content);
 }
 
 /**

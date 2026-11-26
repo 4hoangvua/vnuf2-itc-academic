@@ -20,6 +20,7 @@ desktop.ini
 # Environment variables
 .env
 .env.local
+frontend/env.local.js
 
 # Document generation scripts & artifacts
 create_diagrams.py

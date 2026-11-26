@@ -6,7 +6,8 @@
 // ====================================================================
 
 import { callApi, hydrateAppFromBootstrap } from '../services/api.js';
-import { appState, uiActionLocks, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError, diffRenderList } from './ui.js';
+import { markDataSynced } from '../services/realtimeSync.js';
+import { appState, uiActionLocks, isIdEqual, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError, diffRenderList } from './ui.js';
 import { 
   renderTableSkeleton, 
   renderCardSkeleton, 
@@ -25,7 +26,7 @@ import {
   renderAdminAttendanceGrid 
 } from './admin/adminSessions.js';
 import { syncCornerFlower } from './gift2010.js';
-import { INITIAL_MOCK_DATA } from '../services/mockData.js';
+import { ensureViewLoaded } from '../services/viewLoader.js';
 
 /**
  * Hiển thị các khối Skeleton nhấp nháy êm dịu trên các bảng và card của Admin
@@ -66,11 +67,19 @@ export function renderAdminSkeletons() {
  */
 export function initAdminView(silent = true, fetchApi = true) {
   showView('view-admin');
-  const user = appState.user || JSON.parse(sessionStorage.getItem('bht_user') || 'null') || { hoTen: 'Ban Điều Hành', mssv: localStorage.getItem('bht_mssv') || 'Admin' };
+  let sessionUser = null;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionUser = JSON.parse(sessionStorage.getItem('bht_user') || 'null');
+    }
+  } catch (_) {
+    try { sessionStorage.removeItem('bht_user'); } catch (__) {}
+  }
+  const user = appState.user || sessionUser || { full_name: 'Ban Điều Hành', mssv: (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv')) || 'Admin' };
 
   const nameEl = document.getElementById('admin-display-name');
   const emailEl = document.getElementById('admin-display-email');
-  if (nameEl && user) nameEl.textContent = user.hoTen;
+  if (nameEl && user) nameEl.textContent = user.full_name;
   if (emailEl && user) emailEl.textContent = user.email || user.mssv;
 
   // Lắng nghe các ô tìm kiếm và dropdown bộ lọc
@@ -162,17 +171,46 @@ export function initAdminView(silent = true, fetchApi = true) {
  * Tải toàn bộ dữ liệu quản trị lần đầu khi mở app hoặc refresh
  * @param {boolean} silent Nếu true thì tải ngầm không hiện overlay loading toàn màn hình
  */
+let adminDocsLoaded = false;
+
+/**
+ * Tải lười (Lazy Load) Kho Học Liệu Admin chỉ khi mở tab Tài liệu
+ * @param {boolean} [force=false]
+ */
+export async function ensureAdminDocsLoaded(force = false) {
+  if (adminDocsLoaded && !force && Array.isArray(appState.docs) && appState.docs.length > 0) {
+    return;
+  }
+  try {
+    const docsRes = await callApi('getAllDocuments', {}, { skipCache: force });
+    if (docsRes && docsRes.success) {
+      appState.docs = docsRes.data || [];
+      appState.documents = appState.docs;
+      adminDocsLoaded = true;
+      renderAdminDocsGrid();
+    }
+  } catch (err) {
+    console.warn('[Lazy Docs Admin] Lỗi tải tài liệu:', err);
+  }
+}
+
+/**
+ * Tải dữ liệu Admin theo 2 nhịp:
+ * - Nhịp 1 (Critical Dashboard): 4 API cốt lõi (Members, Tasks, Submissions, Attendance).
+ * - Nhịp 2 (Nền không chặn): Đơn xin vắng.
+ * - Tab Tài liệu: Lazy Load khi bấm sang tab Docs.
+ */
 export async function loadAdminData(silent = true, skipCache = false) {
+  if (skipCache) adminDocsLoaded = false;
   if (!silent) showGlobalLoading('Đang tải dữ liệu ban điều hành...');
 
   try {
-    const [membersRes, tasksRes, subsRes, attRes, docsRes, absenceRes] = await Promise.all([
+    // Nhịp 1: Dữ liệu cốt lõi Dashboard & Điểm danh
+    const [membersRes, tasksRes, subsRes, attRes] = await Promise.all([
       callApi('getAllMembers', {}, { skipCache }),
       callApi('getAllTasks', {}, { skipCache }),
       callApi('getAllSubmissions', {}, { skipCache }),
-      callApi('getAttendanceSessions', {}, { skipCache }),
-      callApi('getAllDocuments', {}, { skipCache }),
-      callApi('getAllAbsenceRequests', {}, { skipCache })
+      callApi('getAttendanceSessions', {}, { skipCache })
     ]);
 
     hideGlobalLoading();
@@ -181,33 +219,46 @@ export async function loadAdminData(silent = true, skipCache = false) {
     if (tasksRes && tasksRes.success) appState.tasks = tasksRes.data || [];
     if (subsRes && subsRes.success) appState.submissions = subsRes.data || [];
     if (attRes && attRes.success) appState.attendance = attRes.data || [];
-    if (absenceRes && absenceRes.success) appState.absences = absenceRes.data || [];
-    if (docsRes && docsRes.success) {
-      appState.docs = docsRes.data || [];
-      appState.documents = appState.docs;
-    }
 
     renderAdminDashboard();
+    markDataSynced();
     syncCornerFlower();
 
-    // Hỗ trợ khôi phục view chi tiết hoặc mở Deep Link URL (#attendance/MEET_...)
+    // Nếu Admin đang đứng ở tab Tài liệu (VD qua URL #docs), tải ngay tài liệu
+    const docsTabEl = document.getElementById('admin-tab-docs');
+    if (docsTabEl && !docsTabEl.classList.contains('hidden')) {
+      ensureAdminDocsLoaded(skipCache);
+    }
+
+    // Nhịp 2: Đơn xin vắng chạy nền (không chặn hiển thị Dashboard)
+    callApi('getAllAbsenceRequests', {}, { skipCache })
+      .then((absenceRes) => {
+        if (absenceRes && absenceRes.success) {
+          appState.absences = absenceRes.data || [];
+          updateAdminStats();
+          renderAdminAttendanceGrid();
+        }
+      })
+      .catch(() => {});
+
+    // Hỗ trợ khôi phục view chi tiết hoặc mở Deep Link URL (#attendance/...)
     if (currentAdminActiveSessionId) {
-      const activeSession = (appState.attendance || []).find(s => 
-        String(s.SessionID || '').trim().toUpperCase() === String(currentAdminActiveSessionId).trim().toUpperCase()
+      const activeSession = (appState.attendance || []).find(s =>
+        isIdEqual(s.id, currentAdminActiveSessionId)
       );
       if (activeSession) {
-        openAdminSessionDetail(activeSession.SessionID, false);
+        openAdminSessionDetail(activeSession.id, false);
       }
     } else {
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('attendance/')) {
         const sid = hash.replace('attendance/', '').trim();
         if (sid) {
-          const match = (appState.attendance || []).find(s => 
-            String(s.SessionID || '').trim().toUpperCase() === String(sid).trim().toUpperCase()
+          const match = (appState.attendance || []).find(s =>
+            isIdEqual(s.id, sid)
           );
           if (match) {
-            openAdminSessionDetail(match.SessionID, false);
+            openAdminSessionDetail(match.id, false);
           }
         }
       }
@@ -227,7 +278,7 @@ export async function refreshAdminData() {
   try {
     const res = await callApi('getAppInitData', {}, { skipCache: true });
     if (res && res.success && res.data) {
-      hydrateAppFromBootstrap(res.data, 'ADMIN', '');
+      hydrateAppFromBootstrap(res.data, 'admin', '');
       loadAdminData(false, false);
       import('./admin/adminCampaigns.js').then(m => m.loadAdminCampaigns(true)).catch(console.error);
       showToast('Đã làm mới dữ liệu Ban Điều Hành thành công!', 'success');
@@ -246,9 +297,9 @@ export function updateAdminStats() {
   const tasks = appState.tasks || [];
   const subs = appState.submissions || [];
 
-  const openTasks = tasks.filter(t => String(t.TrangThai || '').toLowerCase() === 'open');
-  const pendingSubs = subs.filter(s => (s.TrangThaiDuyet || 'Pending') === 'Pending');
-  const approvedSubs = subs.filter(s => s.TrangThaiDuyet === 'Approved');
+  const openTasks = tasks.filter(t => Boolean(t.is_open));
+  const pendingSubs = subs.filter(s => String(s.status || 'pending').toLowerCase() === 'pending');
+  const approvedSubs = subs.filter(s => String(s.status || '').toLowerCase() === 'approved');
 
   const mEl = document.getElementById('admin-stat-members');
   const tEl = document.getElementById('admin-stat-tasks');
@@ -312,6 +363,10 @@ export function switchAdminTab(tab, updateHash = true) {
       ? 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors'
       : 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors';
   });
+
+  if (targetTab === 'docs') {
+    ensureAdminDocsLoaded(false);
+  }
 }
 
 /**
@@ -337,7 +392,7 @@ export function renderAdminDashboard() {
   if (taskSelect) {
     const tasks = appState.tasks || [];
     taskSelect.innerHTML = '<option value="ALL">Tất cả bài tập / buổi học</option>' + 
-      tasks.map(t => `<option value="${escapeHtml(t.TaskID)}">[${escapeHtml(t.TaskID)}] ${escapeHtml(t.TieuDe)}</option>`).join('');
+      tasks.map(t => `<option value="${escapeHtml(t.id)}">[${escapeHtml(t.id)}] ${escapeHtml(t.title)}</option>`).join('');
   }
 
   renderAdminSubmissionsTable();
@@ -385,58 +440,64 @@ export * from './admin/adminQuiz.js';
  */
 export async function switchToMemberView(targetMssv = null) {
   let targetUser = null;
-  const memList = (appState.members && appState.members.length > 0) ? appState.members : (INITIAL_MOCK_DATA ? INITIAL_MOCK_DATA.members : []);
+  let fallbackInitMembers = [];
+  if (!appState.members || appState.members.length === 0) {
+    try {
+      const { INITIAL_MOCK_DATA } = await import('../services/mockData.js');
+      fallbackInitMembers = (INITIAL_MOCK_DATA && Array.isArray(INITIAL_MOCK_DATA.members)) ? INITIAL_MOCK_DATA.members : [];
+    } catch (_) {}
+  }
+  const memList = (appState.members && appState.members.length > 0) ? appState.members : fallbackInitMembers;
 
   if (targetMssv) {
-    const found = memList.find(m => String(m.MSSV).trim().toUpperCase() === String(targetMssv).trim().toUpperCase());
+    const found = memList.find(m => String(m.mssv || '').trim().toUpperCase() === String(targetMssv).trim().toUpperCase());
     if (found) {
-      const initM = INITIAL_MOCK_DATA.members.find(x => x.MSSV === found.MSSV);
-      const exactSex = found.Sex || (initM ? initM.Sex : 'male');
-      const rawGift = found.gift2010 || found.Gift2010 || (initM ? (initM.gift2010 || initM.Gift2010) : null) || null;
-      let parsedGift = rawGift;
-      if (typeof rawGift === 'string' && rawGift.trim()) {
-        try { parsedGift = JSON.parse(rawGift); } catch (e) {}
-      }
+      const initM = fallbackInitMembers.find(x => String(x.mssv || '').trim().toUpperCase() === String(found.mssv || '').trim().toUpperCase()) || null;
+      const exactGender = found.gender || (initM ? initM.gender : 'male');
+      const memberGifts = Array.isArray(found.member_gifts)
+        ? found.member_gifts
+        : (initM && Array.isArray(initM.member_gifts) ? initM.member_gifts : []);
       targetUser = {
-        mssv: found.MSSV,
-        hoTen: found.HoTen,
-        email: found.Email || '',
-        role: 'MEMBER',
-        sex: exactSex,
-        Sex: exactSex,
-        gift2010: parsedGift,
-        Gift2010: parsedGift
+        mssv: found.mssv,
+        full_name: found.full_name,
+        email: found.email || '',
+        class_name: found.class_name || '',
+        department: found.department || '',
+        role: 'member',
+        is_active: found.is_active !== false,
+        gender: exactGender,
+        coins_balance: Number(found.coins_balance || 0),
+        joined_at: found.joined_at || '',
+        member_gifts: memberGifts
       };
     }
   } else if (appState.user) {
     // Nếu Admin bấm "Xem giao diện thành viên" cho chính mình
     const currentAdminMssv = appState.user.mssv;
-    const found = memList.find(m => String(m.MSSV).trim().toUpperCase() === String(currentAdminMssv).trim().toUpperCase());
-    const exactSex = (found && found.Sex) ? found.Sex : (appState.user.Sex || appState.user.sex || 'male');
-    const rawAdminGift = (found && (found.gift2010 || found.Gift2010)) || appState.user.gift2010 || appState.user.Gift2010 || null;
-    let parsedAdminGift = rawAdminGift;
-    if (typeof rawAdminGift === 'string' && rawAdminGift.trim()) {
-      try { parsedAdminGift = JSON.parse(rawAdminGift); } catch (e) {}
-    }
+    const found = memList.find(m => String(m.mssv || '').trim().toUpperCase() === String(currentAdminMssv || '').trim().toUpperCase());
+    const exactGender = (found && found.gender) ? found.gender : (appState.user.gender || 'male');
+    const memberGifts = (found && Array.isArray(found.member_gifts))
+      ? found.member_gifts
+      : (Array.isArray(appState.user.member_gifts) ? appState.user.member_gifts : []);
     targetUser = {
       ...appState.user,
-      role: 'MEMBER',
-      sex: exactSex,
-      Sex: exactSex,
-      gift2010: parsedAdminGift,
-      Gift2010: parsedAdminGift
+      role: 'member',
+      gender: exactGender,
+      coins_balance: (found && found.coins_balance !== undefined) ? Number(found.coins_balance) : Number(appState.user.coins_balance || 0),
+      member_gifts: memberGifts
     };
   }
 
   if (targetUser) {
     sessionStorage.setItem('bht_viewing_as_member', JSON.stringify(targetUser));
     appState.user = targetUser;
-    showToast(`Đang xem trước giao diện của: ${targetUser.hoTen} (${targetUser.mssv})`, 'info');
+    showToast(`Đang xem trước giao diện của: ${targetUser.full_name} (${targetUser.mssv})`, 'info');
   } else {
     sessionStorage.setItem('bht_viewing_as_member', 'true');
     showToast('Đã chuyển sang chế độ xem vai trò Thành viên!', 'info');
   }
 
+  await ensureViewLoaded('member');
   showView('view-member');
   const { initMemberView } = await import('./member.js');
   initMemberView(true);
@@ -456,10 +517,18 @@ export async function returnToAdminView() {
   if (sideBtn) sideBtn.classList.add('hidden');
   if (mobBtn) mobBtn.classList.add('hidden');
 
+  await ensureViewLoaded('admin');
   showView('view-admin');
   initAdminView(true);
   showToast('Đã quay lại Cổng Quản Trị Viên', 'success');
 }
 
 export * from './admin/adminCampaigns.js';
+
+export {
+  adminCloseLeaderboardOverlay,
+  adminAnnounceArenaTime,
+  adminRemindArenaClass,
+  adminExplainArenaAnswer
+} from './admin/adminArenaHost.js';
 

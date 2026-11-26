@@ -1,0 +1,118 @@
+// ====================================================================
+// ACTION REGISTRY: CỔNG THÀNH VIÊN (MEMBER, QUIZ & GIFT 20/10)
+// ====================================================================
+
+import { showToast } from '../ui.js';
+import { getMember } from './loaders.js';
+
+export const MEMBER_ACTIONS = {
+  'refresh-member-data': () => getMember().then(m => m.refreshMemberData()),
+  'switch-member-tab': (el, ev, ds) => getMember().then(m => m.switchMemberTab(ds.tab || ds.id)),
+  'quick-attendance': () => getMember().then(m => m.handleQuickAttendance()),
+  'open-member-session-detail': (el, ev, ds) => getMember().then(m => m.openMemberSessionDetail(ds.id)),
+  'back-to-member-sessions': () => getMember().then(m => m.backToMemberSessionsList()),
+  'switch-member-session-subtab': (el, ev, ds) => getMember().then(m => m.switchMemberSessionSubTab(ds.tab || ds.id)),
+  'checkin-from-detail': () => getMember().then(m => m.handleCheckInFromDetail()),
+  'open-submit-modal': (el, ev, ds) => getMember().then(m => m.openSubmitModal(ds.id)),
+  'close-submit-modal': () => getMember().then(m => m.closeSubmitModal()),
+  'remove-selected-file': (el, ev, ds) => getMember().then(m => m.removeSelectedFile(Number(ds.index))),
+  'submit-assignment': (el, ev) => {
+    const form = el.tagName === 'FORM' ? el : el.closest('form');
+    if (form && typeof form.requestSubmit === 'function') {
+      form.requestSubmit();
+    } else if (form) {
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  },
+  'trigger-file-select': (el, ev) => {
+    if (ev && ev.target && ev.target.id === 'file-upload-input') return;
+    const input = document.getElementById('file-upload-input');
+    if (input) input.click();
+  },
+  'set-session-view-mode': (el, ev, ds) => getMember().then(m => m.setMemberSessionViewMode(ds.mode)),
+  'claim-weekly-quests': (el) => getMember().then(m => m.handleClaimWeeklyQuests(el)),
+  'toggle-member-notifications': () => getMember().then(m => m.toggleMemberNotificationsPopover()),
+  'mark-all-notifications-read': () => getMember().then(m => m.markAllMemberNotificationsRead()),
+  'set-member-notif-filter': (el, ev, ds) => getMember().then(m => m.setMemberNotifFilter(ds.filter)),
+  'load-more-member-notifications': () => getMember().then(m => m.loadMoreMemberNotifications()),
+  'click-member-notification': (el, ev, ds) => getMember().then(m => m.handleClickMemberNotification(ds)),
+  'open-privilege-shop': () => getMember().then(m => m.openPrivilegeShopModal()),
+  'close-privilege-shop': () => getMember().then(m => m.closePrivilegeShopModal()),
+  'redeem-coins-privilege': (el, ev, ds) => getMember().then(m => m.handleRedeemCoinsPrivilege(ds.giftId, ds.cost)),
+  'view-member-session-detail': (el, ev, ds) => getMember().then(m => m.openMemberSessionDetail(ds.id)),
+  'filter-sessions-category': (el, ev, ds) => getMember().then(m => m.filterSessionsByCategory(ds.category || ds.cat)),
+  'filter-docs-category': (el, ev, ds) => getMember().then(m => m.filterDocsByCategory(ds.category || ds.cat)),
+  'open-quick-pin-modal': (el, ev, ds) => getMember().then(m => m.openQuickPinModal(ds.id)),
+  'close-quick-pin-modal': () => getMember().then(m => m.closeQuickPinModal()),
+  'open-quick-absence-modal': (el, ev, ds) => getMember().then(m => m.openQuickAbsenceModal(ds.id)),
+  'close-quick-absence-modal': () => getMember().then(m => m.closeQuickAbsenceModal()),
+  'cancel-absence-request': (el, ev, ds) => getMember().then(m => m.handleCancelAbsenceRequest(ds.id)),
+  'filter-member-audit': (el, ev, ds) => getMember().then(m => m.filterMemberAuditTable(ds.filter)),
+  'scroll-to-member-audit': () => {
+    const el = document.getElementById('member-attendance-audit-tbody');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
+  'show-drl-notice': () => {
+    showToast('Điểm Rèn Luyện học kỳ sẽ được Ban Học Thuật tổng kết và công bố chính thức vào cuối kỳ.', 'info');
+  },
+  'start-member-quiz': (el, ev, ds) => getMember().then(m => m.handleStartMemberQuiz(ds.sessionId, ds.quizId)),
+  'start-official-quiz': (el, ev, ds) => getMember().then(m => m.handleStartOfficialQuiz(ds.sessionId, ds.quizId)),
+  'start-practice-quiz': (el, ev, ds) => getMember().then(m => m.handleStartPracticeQuiz(ds.sessionId, ds.quizId)),
+  'open-quiz-review-drawer': () => getMember().then(m => m.handleOpenQuizReviewDrawer()),
+  'select-quiz-option': (el, ev, ds) => getMember().then(m => m.handleSelectQuizOption(ds.questionId, ds.optionIndex)),
+  'submit-member-quiz': (el, ev, ds) => getMember().then(m => m.handleSubmitMemberQuiz(ds.sessionId, ds.quizId, el)),
+  'retake-member-quiz': (el, ev, ds) => getMember().then(m => m.handleRetakeMemberQuiz(ds.sessionId, ds.quizId)),
+  'prev-quiz-question': () => getMember().then(m => m.handlePrevQuizQuestion()),
+  'next-quiz-question': () => getMember().then(m => m.handleNextQuizQuestion()),
+  'jump-quiz-question': (el, ev, ds) => getMember().then(m => m.handleJumpQuizQuestion(ds.index)),
+  'toggle-quiz-auto-next': (el, ev) => getMember().then(m => m.handleToggleQuizAutoNext(ev)),
+  'toggle-quiz-bookmark': (el, ev, ds) => getMember().then(m => m.handleToggleQuizBookmark(ds.questionId)),
+  'switch-quiz-pool': (el, ev, ds) => getMember().then(m => m.handleSwitchQuizPool(ds.pool)),
+  'clear-wrong-history': () => getMember().then(m => m.handleClearWrongHistory()),
+  'open-quiz-grid-modal': () => getMember().then(m => m.handleOpenQuizGridModal()),
+  'close-quiz-grid-modal': () => getMember().then(m => m.handleCloseQuizGridModal()),
+  'exit-taking-quiz': () => getMember().then(m => m.handleExitTakingQuiz()),
+  'open-gift-modal': (el, ev) => {
+    getMember().then(m => {
+      m.triggerClickBlossom(el, ev);
+      m.handleOpenGiftModal();
+    });
+  },
+  'close-gift-modal': () => getMember().then(m => m.handleCloseGiftModal()),
+  'copy-gift-code': (el, ev, ds) => {
+    getMember().then(m => {
+      m.triggerClickBlossom(el, ev);
+      m.handleCopyGiftCode(ds.code, ds.fullShare);
+    });
+  },
+  'random-male-wish': (el, ev) => {
+    getMember().then(m => {
+      m.triggerClickBlossom(el, ev);
+      m.handleRandomMaleWish();
+    });
+  },
+  'shuffle-2010-wish': (el, ev) => {
+    getMember().then(m => {
+      m.triggerClickBlossom(el, ev);
+      m.handleShuffle2010Wish();
+    });
+  },
+  'reset-gift-2010': () => getMember().then(m => m.handleResetGift()),
+  'preview-gift-2010': (el, ev, ds) => getMember().then(m => m.handlePreviewGift(ds.giftId)),
+  'apply-quiz-bonus-voucher': (el, ev, ds) => getMember().then(m => m.handleApplyQuizBonusVoucher(ds.sessionId, ds.giftCode)),
+  'replay-gift-unboxing': (el, ev) => {
+    getMember().then(m => {
+      m.triggerClickBlossom(el, ev);
+      m.handleReplayGiftUnboxing();
+    });
+  },
+  'skip-gift-shuffle': () => getMember().then(m => m.handleSkipGiftShuffle())
+};
+
+export const MEMBER_FORM_ACTIONS = {
+  'submit-assignment': (form, ev) => getMember().then(m => m.handleUploadSubmission(ev)),
+  'quick-attendance': (form, ev) => getMember().then(m => m.handleQuickAttendance(ev)),
+  'checkin-from-detail': (form, ev) => getMember().then(m => m.handleCheckInFromDetail(ev)),
+  'submit-quick-pin-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickPinModal(ev)),
+  'submit-quick-absence-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickAbsenceModal(ev))
+};

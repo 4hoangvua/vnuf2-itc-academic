@@ -11,6 +11,7 @@
 import { callApi } from '../../services/api.js';
 import { 
   appState, 
+  isIdEqual,
   showToast, 
   showFormError, 
   clearFormError, 
@@ -18,7 +19,7 @@ import {
   setFormControlsDisabled, 
   escapeHtml 
 } from '../ui.js';
-import { emptyStateTemplate } from '../templates.js';
+import { emptyStateTemplate, formatSessionDateVN } from '../templates.js';
 import { refreshMemberData, getCurrentMemberUser } from '../member.js';
 import { getClaimedGift, getActiveCampaign } from '../gift2010.js';
 
@@ -26,12 +27,12 @@ import { getClaimedGift, getActiveCampaign } from '../gift2010.js';
  * Lấy danh sách bài nộp của thành viên cho một task, sắp xếp mới nhất lên đầu
  */
 export function getMemberSubmissionsForTask(submissions = [], taskId = '') {
-  const list = (submissions || []).filter(s => s.TaskID === taskId);
+  const list = (submissions || []).filter(s => isIdEqual(s.task_id, taskId));
   list.sort((a, b) => {
-    const timeA = new Date(a.ThoiGianNop).getTime() || 0;
-    const timeB = new Date(b.ThoiGianNop).getTime() || 0;
+    const timeA = new Date(a.submitted_at).getTime() || 0;
+    const timeB = new Date(b.submitted_at).getTime() || 0;
     if (timeB !== timeA) return timeB - timeA;
-    return String(b.SubID || '').localeCompare(String(a.SubID || ''));
+    return String(b.id || '').localeCompare(String(a.id || ''));
   });
   return list;
 }
@@ -45,11 +46,12 @@ export function renderMemberTasks() {
 
   const tasks = appState.tasks || [];
   const subs = appState.submissions || [];
-  const user = appState.user || {};
+  const user = getCurrentMemberUser() || appState.user || {};
+  const cleanMssv = String(user.mssv || '').trim().toUpperCase();
 
   const myTasks = tasks.filter(t => {
-    const target = String(t.NguoiNhan || 'ALL').trim().toUpperCase();
-    return target === 'ALL' || target === user.mssv;
+    const target = String(t.assignee_type || 'ALL').trim().toUpperCase();
+    return target === 'ALL' || target === cleanMssv;
   });
 
   if (myTasks.length === 0) {
@@ -58,32 +60,33 @@ export function renderMemberTasks() {
   }
 
   container.innerHTML = myTasks.map(t => {
-    const isOpen = String(t.TrangThai || '').toLowerCase() === 'open';
-    const sub = subs.find(s => s.TaskID === t.TaskID);
+    const isOpen = Boolean(t.is_open);
+    const sub = subs.find(s => isIdEqual(s.task_id, t.id));
     const isSubmitted = !!sub;
+    const subStatus = sub ? String(sub.status || '').toLowerCase() : '';
 
     return `
       <div class="bht-card p-5 hover:border-strong transition-colors flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-2">
-            <span class="bht-badge-mono text-accent font-bold">${t.TaskID}</span>
+            <span class="bht-badge-mono text-accent font-bold">${t.id}</span>
             <div class="flex items-center gap-1.5">
-              ${isSubmitted ? `<span class="bht-badge ${sub.TrangThaiDuyet === 'Approved' ? 'bht-badge-ok' : 'bht-badge-warn'}">${sub.TrangThaiDuyet === 'Approved' ? 'Đạt' : 'Đã nộp'}</span>` : ''}
+              ${isSubmitted ? `<span class="bht-badge ${subStatus === 'approved' ? 'bht-badge-ok' : (subStatus === 'rejected' ? 'bht-badge-err' : 'bht-badge-warn')}">${subStatus === 'approved' ? 'Đạt' : (subStatus === 'rejected' ? 'Cần sửa' : 'Đã nộp')}</span>` : ''}
               <span class="bht-badge ${isOpen ? 'bht-badge-ok' : 'bg-subtle text-ink-faint'}">
                 ${isOpen ? 'Đang mở' : 'Đã kết thúc'}
               </span>
             </div>
           </div>
-          <h4 class="bht-heading-serif text-base font-semibold text-ink">${escapeHtml(t.TieuDe)}</h4>
-          <p class="text-xs text-ink-muted mt-1.5 line-clamp-3 leading-relaxed">${escapeHtml(t.MoTa || '')}</p>
+          <h4 class="bht-heading-serif text-base font-semibold text-ink">${escapeHtml(t.title)}</h4>
+          <p class="text-xs text-ink-muted mt-1.5 line-clamp-3 leading-relaxed">${escapeHtml(t.description || '')}</p>
         </div>
 
         <div class="mt-4 pt-3 border-t border-hairline flex items-center justify-between">
           <div class="text-[11px] text-ink-faint font-mono">
-            Hạn: ${t.Deadline ? t.Deadline.replace('T', ' ') : 'N/A'}
+            Hạn: ${t.deadline ? formatSessionDateVN(t.deadline) : 'N/A'}
           </div>
           ${isOpen ? `
-            <button data-action="open-submit-modal" data-id="${t.TaskID}" class="bht-btn bht-btn-primary bht-btn-xs">
+            <button data-action="open-submit-modal" data-id="${t.id}" class="bht-btn bht-btn-primary bht-btn-xs">
               <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
               <span>${isSubmitted ? 'Nộp lại' : 'Nộp bài'}</span>
             </button>
@@ -99,22 +102,29 @@ export function renderMemberTasks() {
  */
 export function openSubmitModal(taskId) {
   const modal = document.getElementById('modal-submit-task') || document.getElementById('modal-submit-assignment');
-  const task = (appState.tasks || []).find(t => t.TaskID === taskId);
+  const task = (appState.tasks || []).find(t => isIdEqual(t.id, taskId));
 
   const taskIdInput = document.getElementById('submit-task-id');
   if (taskIdInput) taskIdInput.value = taskId;
 
   const titleEl = document.getElementById('modal-submit-task-title');
-  if (titleEl && task) titleEl.textContent = task.TieuDe;
+  if (titleEl && task) titleEl.textContent = task.title;
 
   const deadlineEl = document.getElementById('modal-submit-task-deadline');
-  if (deadlineEl && task) deadlineEl.textContent = 'Hạn chót: ' + (task.Deadline ? task.Deadline.replace('T', ' ') : 'N/A');
+  if (deadlineEl && task) deadlineEl.textContent = 'Hạn chót: ' + (task.deadline ? formatSessionDateVN(task.deadline) : 'N/A');
 
   const fileInput = document.getElementById('file-upload-input') || document.getElementById('submit-file-input');
   if (fileInput) fileInput.value = '';
 
+  currentSelectedFiles = [];
+  const filesList = document.getElementById('selected-files-list');
+  if (filesList) {
+    filesList.classList.add('hidden');
+    filesList.innerHTML = '';
+  }
+
   const nameDisplay = document.getElementById('file-chosen-name') || document.getElementById('submit-file-name');
-  if (nameDisplay) nameDisplay.textContent = 'Bấm hoặc kéo thả file vào đây';
+  if (nameDisplay) nameDisplay.textContent = 'Bấm hoặc kéo thả các tệp vào đây';
 
   const progress = document.getElementById('submit-upload-progress');
   if (progress) progress.classList.add('hidden');
@@ -137,11 +147,12 @@ export function openSubmitModal(taskId) {
   const giftCheckbox = document.getElementById('submit-gift-2010-checkbox');
 
   if (giftContainer && giftLabel && giftCheckbox) {
-    if (claimedGift && claimedGift.claimCode && !claimedGift.used) {
+    const isGiftAvailable = Boolean(claimedGift && claimedGift.claim_code && claimedGift.status === 'active' && !claimedGift.used_at);
+    if (isGiftAvailable) {
       giftContainer.classList.remove('hidden');
       giftContainer.classList.add('flex');
-      const giftName = claimedGift.shortTitle || claimedGift.giftTitle || 'Đặc quyền học thuật';
-      giftLabel.innerHTML = `🎁 Đính kèm thẻ đặc quyền: <strong class="font-mono text-accent">${escapeHtml(claimedGift.claimCode)}</strong> (${escapeHtml(giftName)}) vào bài nộp này`;
+      const giftName = claimedGift.short_title || claimedGift.gift_name || 'Đặc quyền học thuật';
+      giftLabel.innerHTML = `🎁 Đính kèm thẻ đặc quyền: <strong class="font-mono text-accent">${escapeHtml(claimedGift.claim_code)}</strong> (${escapeHtml(giftName)}) vào bài nộp này`;
       giftCheckbox.checked = false;
     } else {
       giftContainer.classList.add('hidden');
@@ -158,31 +169,155 @@ export function closeSubmitModal() {
   if (modal) modal.classList.add('hidden');
 }
 
+// Quản lý danh sách các tệp đã chọn để nộp nhiều file
+export let currentSelectedFiles = [];
+
+/**
+ * Xóa một tệp khỏi danh sách đã chọn
+ * @param {number} index
+ */
+export function removeSelectedFile(index) {
+  if (index >= 0 && index < currentSelectedFiles.length) {
+    currentSelectedFiles.splice(index, 1);
+    renderSelectedFilesUI();
+  }
+}
+
+/**
+ * Lấy icon FontAwesome phù hợp theo định dạng tệp
+ * @param {string} fileName
+ */
+function getFileIconClass(fileName) {
+  const ext = (fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+  if (ext === '.docx' || ext === '.doc') return 'fa-solid fa-file-word text-blue-500';
+  if (ext === '.xlsx' || ext === '.xls') return 'fa-solid fa-file-excel text-emerald-500';
+  if (ext === '.pdf') return 'fa-solid fa-file-pdf text-rose-500';
+  if (['.cpp', '.c', '.py', '.java', '.cs', '.sql', '.ipynb'].includes(ext)) return 'fa-solid fa-file-code text-indigo-500';
+  if (['.zip', '.rar', '.7z'].includes(ext)) return 'fa-solid fa-file-zipper text-amber-500';
+  if (['.pptx', '.ppt'].includes(ext)) return 'fa-solid fa-file-powerpoint text-orange-500';
+  return 'fa-solid fa-file text-ink-muted';
+}
+
+/**
+ * Render danh sách các tệp đã chọn ra giao diện
+ */
+function renderSelectedFilesUI() {
+  const display = document.getElementById('file-chosen-name') || document.getElementById('submit-file-name');
+  const listContainer = document.getElementById('selected-files-list');
+  const form = document.getElementById('form-submit-file') || document.getElementById('form-submit-assignment');
+
+  if (form) clearFormError(form);
+
+  if (!listContainer) return;
+
+  if (currentSelectedFiles.length === 0) {
+    listContainer.classList.add('hidden');
+    listContainer.innerHTML = '';
+    if (display) {
+      display.innerHTML = 'Bấm hoặc kéo thả các tệp vào đây';
+    }
+    return;
+  }
+
+  const totalBytes = currentSelectedFiles.reduce((sum, f) => sum + f.size, 0);
+  const totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
+
+  if (display) {
+    display.innerHTML = `
+      <span class="text-accent font-semibold">Đã chọn ${currentSelectedFiles.length} tệp (${totalMB} MB)</span>
+      <span class="text-[11px] text-ink-muted block mt-0.5">Bấm để chọn thêm tệp khác</span>
+    `;
+  }
+
+  listContainer.classList.remove('hidden');
+  listContainer.innerHTML = currentSelectedFiles.map((f, idx) => {
+    const sizeKB = Math.round(f.size / 1024);
+    const sizeText = sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(2)} MB` : `${sizeKB} KB`;
+    const iconClass = getFileIconClass(f.name);
+
+    return `
+      <div class="flex items-center justify-between p-2.5 rounded-lg bg-surface border border-hairline hover:border-strong transition-colors text-xs">
+        <div class="flex items-center gap-2.5 min-w-0 pr-2">
+          <i class="${iconClass} text-sm shrink-0"></i>
+          <span class="font-medium text-ink truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
+          <span class="text-[11px] text-ink-muted font-mono shrink-0">(${sizeText})</span>
+        </div>
+        <button 
+          type="button" 
+          data-action="remove-selected-file" 
+          data-index="${idx}" 
+          class="bht-btn bht-btn-ghost bht-btn-icon text-ink-muted hover:text-rose-500 shrink-0" 
+          title="Xóa tệp này"
+        >
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
 /**
  * Cập nhật giao diện khi người dùng chọn hoặc kéo thả tệp
- * @param {HTMLInputElement|File|Event} inputOrFile
+ * @param {HTMLInputElement|File|FileList|Event} inputOrFile
  */
 export function handleFileSelected(inputOrFile) {
-  const display = document.getElementById('file-chosen-name') || document.getElementById('submit-file-name');
-  let file = null;
+  const form = document.getElementById('form-submit-file') || document.getElementById('form-submit-assignment');
+  const dropzoneEl = document.getElementById('dropzone');
   if (!inputOrFile) return;
 
+  let incomingFiles = [];
   if (inputOrFile instanceof File) {
-    file = inputOrFile;
+    incomingFiles = [inputOrFile];
+  } else if (inputOrFile instanceof FileList) {
+    incomingFiles = Array.from(inputOrFile);
+  } else if (Array.isArray(inputOrFile)) {
+    incomingFiles = inputOrFile;
   } else if (inputOrFile.files && inputOrFile.files.length > 0) {
-    file = inputOrFile.files[0];
+    incomingFiles = Array.from(inputOrFile.files);
   } else if (inputOrFile.target && inputOrFile.target.files && inputOrFile.target.files.length > 0) {
-    file = inputOrFile.target.files[0];
+    incomingFiles = Array.from(inputOrFile.target.files);
   }
 
-  if (display && file) {
-    display.innerHTML = `
-      <span class="text-accent font-semibold">${escapeHtml(file.name)}</span>
-      <span class="text-[11px] text-ink-muted block mt-0.5">(${Math.round(file.size / 1024)} KB)</span>
-    `;
-    const form = document.getElementById('form-submit-file') || document.getElementById('form-submit-assignment');
-    if (form) clearFormError(form);
+  if (incomingFiles.length === 0) return;
+
+  const allowedExts = ['.docx', '.doc', '.pdf', '.xlsx', '.xls', '.zip', '.rar', '.7z', '.cpp', '.py', '.java', '.sql', '.txt', '.c', '.cs', '.ipynb', '.pptx', '.ppt'];
+
+  for (const file of incomingFiles) {
+    if (file.size === 0) {
+      showFormError(form, `Tệp "${file.name}" rỗng (0 bytes)! Bỏ qua tệp này.`, dropzoneEl);
+      continue;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      showFormError(form, `Tệp "${file.name}" quá lớn (>20MB)! Vui lòng chọn tệp nhỏ hơn.`, dropzoneEl);
+      continue;
+    }
+
+    const extMatch = file.name.match(/\.[^.]+$/);
+    const ext = extMatch ? extMatch[0].toLowerCase() : '';
+    if (!allowedExts.includes(ext)) {
+      showFormError(form, `Định dạng tệp "${file.name}" không được hỗ trợ!`, dropzoneEl);
+      continue;
+    }
+
+    // Chống trùng lặp tệp
+    const alreadyExists = currentSelectedFiles.some(f => f.name === file.name && f.size === file.size);
+    if (!alreadyExists) {
+      currentSelectedFiles.push(file);
+    }
   }
+
+  if (currentSelectedFiles.length > 10) {
+    currentSelectedFiles = currentSelectedFiles.slice(0, 10);
+    showToast('Tối đa nộp 10 tệp trong một lần nộp!', 'warning');
+  }
+
+  const totalBytes = currentSelectedFiles.reduce((sum, f) => sum + f.size, 0);
+  if (totalBytes > 30 * 1024 * 1024) {
+    showFormError(form, 'Tổng dung lượng các tệp vượt quá 30MB! Vui lòng bớt tệp.', dropzoneEl);
+  }
+
+  renderSelectedFilesUI();
 }
 
 /**
@@ -223,25 +358,13 @@ export function initDropzoneEvents() {
     dropzone.classList.remove('border-accent', 'bg-accent-soft/30', 'scale-[1.01]');
     const dt = e.dataTransfer;
     if (dt && dt.files && dt.files.length > 0) {
-      const file = dt.files[0];
-      if (fileInput) {
-        try {
-          fileInput.files = dt.files;
-        } catch (_) {
-          try {
-            const dataTransfer = new DataTransfer();
-            dataTransfer.items.add(file);
-            fileInput.files = dataTransfer.files;
-          } catch (e2) {}
-        }
-      }
-      handleFileSelected(file);
+      handleFileSelected(dt.files);
     }
   }, false);
 }
 
 /**
- * Xử lý nộp bài tập (Base64) có chống spam và hiệu ứng xoay loading
+ * Xử lý nộp bài tập (Base64) hỗ trợ nhiều file, lưu vào thư mục cá nhân trên Drive
  */
 export async function handleUploadSubmission(e) {
   if (e && e.preventDefault) e.preventDefault();
@@ -251,12 +374,12 @@ export async function handleUploadSubmission(e) {
 
   const taskIdInput = document.getElementById('submit-task-id');
   const taskId = taskIdInput ? taskIdInput.value : '';
-  const fileInput = document.getElementById('file-upload-input') || document.getElementById('submit-file-input');
   const btn = document.getElementById('btn-confirm-upload') || document.getElementById('btn-submit-file-action');
   const cancelBtn = document.getElementById('btn-cancel-upload') || document.getElementById('btn-submit-file-cancel');
   const progressBox = document.getElementById('submit-upload-progress');
   const progressBar = document.getElementById('upload-progress-bar');
   const progressPct = document.getElementById('upload-status-pct');
+  const statusText = document.getElementById('upload-status-text');
   const dropzoneEl = document.getElementById('dropzone');
 
   clearFormError(form);
@@ -266,27 +389,14 @@ export async function handleUploadSubmission(e) {
     return;
   }
 
-  if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-    showFormError(form, 'Vui lòng chọn hoặc kéo thả một tệp để nộp bài!', dropzoneEl);
+  if (!currentSelectedFiles || currentSelectedFiles.length === 0) {
+    showFormError(form, 'Vui lòng chọn hoặc kéo thả ít nhất một tệp để nộp bài!', dropzoneEl);
     return;
   }
 
-  const file = fileInput.files[0];
-  if (file.size === 0) {
-    showFormError(form, 'Tệp đã chọn rỗng (0 bytes)! Vui lòng kiểm tra lại.', dropzoneEl);
-    return;
-  }
-
-  if (file.size > 20 * 1024 * 1024) {
-    showFormError(form, 'Tệp quá lớn! Vui lòng chọn tệp nhỏ hơn 20MB.', dropzoneEl);
-    return;
-  }
-
-  const allowedExts = ['.docx', '.doc', '.pdf', '.xlsx', '.xls', '.zip', '.rar', '.7z', '.cpp', '.py', '.java', '.sql', '.txt', '.c', '.cs', '.ipynb', '.pptx', '.ppt'];
-  const extMatch = file.name.match(/\.[^.]+$/);
-  const ext = extMatch ? extMatch[0].toLowerCase() : '';
-  if (!allowedExts.includes(ext)) {
-    showFormError(form, `Định dạng tệp ${ext || 'này'} không được hỗ trợ. Vui lòng nộp: docx, pdf, xlsx, zip, cpp, py...`, dropzoneEl);
+  const totalBytes = currentSelectedFiles.reduce((s, f) => s + f.size, 0);
+  if (totalBytes > 30 * 1024 * 1024) {
+    showFormError(form, 'Tổng dung lượng các tệp vượt quá 30MB! Vui lòng chọn bớt tệp.', dropzoneEl);
     return;
   }
 
@@ -298,76 +408,96 @@ export async function handleUploadSubmission(e) {
   if (cancelBtn) cancelBtn.disabled = true;
   if (btn) setButtonLoading(btn, true);
   if (progressBox) progressBox.classList.remove('hidden');
-  if (progressBar) progressBar.style.width = '40%';
-  if (progressPct) progressPct.textContent = '40%';
+  if (progressBar) progressBar.style.width = '20%';
+  if (progressPct) progressPct.textContent = '20%';
+  if (statusText) statusText.textContent = `Đang đọc ${currentSelectedFiles.length} tệp tin...`;
 
-  const user = appState.user || {};
+  const user = getCurrentMemberUser() || appState.user || {};
 
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-
-    reader.onload = async function(event) {
-      try {
-        if (progressBar) progressBar.style.width = '70%';
-        if (progressPct) progressPct.textContent = '70%';
-
-        const base64Data = event.target.result.split(',')[1];
-        const giftCheckbox = document.getElementById('submit-gift-2010-checkbox');
-        const claimedGift = getClaimedGift(user);
-        const isAttachingGift = giftCheckbox && giftCheckbox.checked && claimedGift && claimedGift.claimCode;
-
-        const payload = {
-          taskId: taskId,
-          mssv: user.mssv,
-          hoTen: user.hoTen,
-          email: user.email,
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          base64Data: base64Data,
-          ...(isAttachingGift ? {
-            giftCode: claimedGift.claimCode,
-            feedback: `[🎁 Quà 20/10: ${claimedGift.claimCode}]`
-          } : {})
+  try {
+    // 1. Đọc đồng thời tất cả các tệp thành Base64
+    const filesPayload = await Promise.all(currentSelectedFiles.map((file, idx) => {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const base64Data = event.target.result.split(',')[1];
+          resolve({
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            base64Data: base64Data
+          });
         };
+        reader.onerror = () => reject(new Error(`Không thể đọc file "${file.name}" từ thiết bị!`));
+        reader.readAsDataURL(file);
+      });
+    }));
 
-        const res = await callApi('submitTaskAssignment', payload);
+    if (progressBar) progressBar.style.width = '60%';
+    if (progressPct) progressPct.textContent = '60%';
+    if (statusText) statusText.textContent = 'Đang tải tệp vào thư mục cá nhân trên Google Drive...';
 
-        if (progressBar) progressBar.style.width = '100%';
-        if (progressPct) progressPct.textContent = '100%';
+    const giftCheckbox = document.getElementById('submit-gift-2010-checkbox');
+    const claimedGift = getClaimedGift(user);
+    const isAttachingGift = Boolean(
+      giftCheckbox && giftCheckbox.checked &&
+      claimedGift && claimedGift.claim_code &&
+      claimedGift.status === 'active' && !claimedGift.used_at
+    );
 
-        if (res && res.success) {
-          showToast(res.message || 'Nộp bài thành công!', 'success');
-          closeSubmitModal();
-          refreshMemberData();
-        } else {
-          showFormError(form, (res && res.message) ? res.message : 'Lỗi khi nộp bài!');
-        }
-      } catch (err) {
-        showFormError(form, 'Lỗi nộp bài: ' + (err.message || err.toString()));
-      } finally {
-        setFormControlsDisabled(form, false);
-        if (cancelBtn) cancelBtn.disabled = false;
-        if (btn) setButtonLoading(btn, false);
-        if (form) {
-          form.dataset.isSubmitting = 'false';
-          form._uploadInProgress = false;
-        }
-        resolve();
-      }
+    const taskObj = (appState.tasks || []).find(t => isIdEqual(t.id, taskId)) || null;
+    const resolvedTaskId = taskObj ? taskObj.id : taskId;
+    const taskSessionId = taskObj ? (taskObj.session_id || '') : '';
+    const taskTitle = taskObj ? (taskObj.title || '') : '';
+    const taskFolderId = taskObj ? (taskObj.folder_id || '') : '';
+
+    const payload = {
+      taskId: resolvedTaskId,
+      task_id: resolvedTaskId,
+      sessionId: taskSessionId,
+      session_id: taskSessionId,
+      taskTitle: taskTitle,
+      task_title: taskTitle,
+      folderId: taskFolderId,
+      folder_id: taskFolderId,
+      mssv: user.mssv,
+      full_name: user.full_name,
+      hoTen: user.full_name,
+      email: user.email,
+      filesCount: filesPayload.length,
+      files: filesPayload,
+      fileName: filesPayload[0].fileName,
+      mimeType: filesPayload[0].mimeType,
+      base64Data: filesPayload[0].base64Data,
+      ...(isAttachingGift ? {
+        claim_code: claimedGift.claim_code,
+        giftCode: claimedGift.claim_code,
+        feedback: `[🎁 Quà 20/10: ${claimedGift.claim_code}]`
+      } : {})
     };
 
-    reader.onerror = function() {
-      setFormControlsDisabled(form, false);
-      if (cancelBtn) cancelBtn.disabled = false;
-      if (btn) setButtonLoading(btn, false);
-      if (form) {
-        form.dataset.isSubmitting = 'false';
-        form._uploadInProgress = false;
-      }
-      showFormError(form, 'Không thể đọc file từ thiết bị!', dropzoneEl);
-      resolve();
-    };
+    const res = await callApi('submitTaskAssignment', payload);
 
-    reader.readAsDataURL(file);
-  });
+    if (progressBar) progressBar.style.width = '100%';
+    if (progressPct) progressPct.textContent = '100%';
+    if (statusText) statusText.textContent = 'Hoàn tất!';
+
+    if (res && res.success) {
+      showToast(res.message || `Nộp bài thành công (${filesPayload.length} tệp)!`, 'success');
+      currentSelectedFiles = [];
+      closeSubmitModal();
+      refreshMemberData();
+    } else {
+      showFormError(form, (res && res.message) ? res.message : 'Lỗi khi nộp bài!');
+    }
+  } catch (err) {
+    showFormError(form, 'Lỗi nộp bài: ' + (err.message || err.toString()), dropzoneEl);
+  } finally {
+    setFormControlsDisabled(form, false);
+    if (cancelBtn) cancelBtn.disabled = false;
+    if (btn) setButtonLoading(btn, false);
+    if (form) {
+      form.dataset.isSubmitting = 'false';
+      form._uploadInProgress = false;
+    }
+  }
 }

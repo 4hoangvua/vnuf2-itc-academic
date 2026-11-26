@@ -12,6 +12,8 @@
 import { callApi } from '../../services/api.js';
 import { 
   appState, 
+  isIdEqual,
+  buildDriveFolderUrl,
   showToast, 
   showFormError, 
   clearFormError, 
@@ -70,7 +72,7 @@ export function renderAdminDocsGrid() {
     filterContainer.innerHTML = renderTopicFilterBarHtml({
       activeCat: cat,
       items: docs,
-      tagField: 'PhanLoai',
+      tagField: 'category',
       actionName: 'filter-admin-docs'
     });
   }
@@ -79,16 +81,16 @@ export function renderAdminDocsGrid() {
     // 1. Lọc theo danh mục dùng hàm so sánh taxonomy chuẩn
     let matchCat = true;
     if (cat !== 'ALL') {
-      matchCat = matchesTopicCategory(d.PhanLoai, cat);
+      matchCat = matchesTopicCategory(d.category, cat);
     }
 
     // 2. Lọc theo từ khóa tìm kiếm
     let matchSearch = true;
     if (search) {
-      matchSearch = String(d.TenTaiLieu || '').toLowerCase().includes(search) ||
-                    String(d.PhanLoai || '').toLowerCase().includes(search) ||
-                    String(d.MoTa || '').toLowerCase().includes(search) ||
-                    String(d.DocID || '').toLowerCase().includes(search);
+      matchSearch = String(d.title || '').toLowerCase().includes(search) ||
+                    String(d.category || '').toLowerCase().includes(search) ||
+                    String(d.description || '').toLowerCase().includes(search) ||
+                    String(d.id || '').toLowerCase().includes(search);
     }
 
     return matchCat && matchSearch;
@@ -111,7 +113,7 @@ export function renderAdminDocsGrid() {
     onPageChange: () => renderAdminDocsGrid()
   });
 
-  diffRenderList(grid, pagedItems, 'DocID', d => renderDocCard(d, { isAdmin: true }));
+  diffRenderList(grid, pagedItems, 'id', d => renderDocCard(d, { isAdmin: true }));
 
   if (pagEl) {
     pagEl.innerHTML = renderPagination('admin-docs');
@@ -133,7 +135,7 @@ export function populateDocCategorySelect(selectedValue = 'Slide') {
     { value: 'Ebook & Sách', label: 'Ebook & Sách' }
   ];
 
-  const dynamicTopics = extractDynamicTopics(docs, 'PhanLoai');
+  const dynamicTopics = extractDynamicTopics(docs, 'category');
   const customTopics = dynamicTopics.filter(t => t.isCustom);
 
   let html = baseOptions.map(opt => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`).join('\n');
@@ -170,7 +172,7 @@ export function openCreateDocModal() {
 
 export function openEditDocModal(docId) {
   const docs = appState.documents || appState.docs || [];
-  const doc = docs.find(d => d.DocID === docId);
+  const doc = docs.find(d => isIdEqual(d.id, docId));
   if (!doc) {
     showToast('Không tìm thấy tài liệu!', 'error');
     return;
@@ -188,13 +190,13 @@ export function openEditDocModal(docId) {
   const customContainer = document.getElementById('edit-doc-custom-category-container');
   const customInput = document.getElementById('edit-doc-input-custom-category');
 
-  if (idInput) idInput.value = doc.DocID;
-  if (titleInput) titleInput.value = doc.TenTaiLieu || '';
-  if (linkInput) linkInput.value = doc.LinkDrive || '';
-  if (descInput) descInput.value = doc.MoTa || '';
+  if (idInput) idInput.value = doc.id;
+  if (titleInput) titleInput.value = doc.title || '';
+  if (linkInput) linkInput.value = buildDriveFolderUrl(doc.drive_folder_id) || '';
+  if (descInput) descInput.value = doc.description || '';
 
   const defaultCategories = ['Slide', 'Chuẩn đầu ra MOS/IC3', 'Word & Đồ án', 'Excel & Số liệu', 'Prompt AI & Tools', 'Olympic & Thuật toán', 'Ebook & Sách'];
-  const docCategory = doc.PhanLoai || 'Slide';
+  const docCategory = doc.category || 'Slide';
 
   populateDocCategorySelect(docCategory);
 
@@ -261,8 +263,9 @@ export async function handleSaveDocument(e) {
   try {
     const isEdit = Boolean(docId);
     const action = isEdit ? 'updateDocument' : 'addDocument';
-    const payload = isEdit ? { docId, tenTaiLieu: title, phanLoai: category, linkDrive: link, moTa: desc }
-                           : { tenTaiLieu: title, phanLoai: category, linkDrive: link, moTa: desc };
+    const payload = isEdit
+      ? { id: docId, title, category, drive_folder_id: link, description: desc }
+      : { title, category, drive_folder_id: link, description: desc };
 
     const res = await callApi(action, payload);
 
@@ -272,20 +275,21 @@ export async function handleSaveDocument(e) {
 
       const docs = appState.documents || appState.docs || [];
       if (isEdit) {
-        const d = docs.find(x => x.DocID === docId);
+        const d = docs.find(x => isIdEqual(x.id, docId));
         if (d) {
-          d.TenTaiLieu = title;
-          d.PhanLoai = category;
-          d.LinkDrive = link;
-          d.MoTa = desc;
+          d.title = title;
+          d.category = category;
+          d.drive_folder_id = (res.data && res.data.drive_folder_id) || link;
+          d.description = desc;
+          if (res.data) Object.assign(d, res.data);
         }
       } else {
-        const newDoc = {
-          DocID: res.docId || ('DOC_' + Date.now()),
-          TenTaiLieu: title,
-          PhanLoai: category,
-          LinkDrive: link,
-          MoTa: desc
+        const newDoc = (res.data && res.data.id !== undefined) ? res.data : {
+          id: (res.data && res.data.id) || res.id || (Date.now() % 2147483647),
+          title,
+          category,
+          drive_folder_id: link,
+          description: desc
         };
         docs.unshift(newDoc);
       }
@@ -310,17 +314,17 @@ export async function handleSaveDocument(e) {
 export async function handleDeleteDocument(docId) {
   if (!docId) return;
   const docs = appState.documents || appState.docs || [];
-  const doc = docs.find(d => d.DocID === docId);
-  const docTitle = doc ? doc.TenTaiLieu : docId;
+  const doc = docs.find(d => isIdEqual(d.id, docId));
+  const docTitle = doc ? doc.title : docId;
 
   const confirmed = window.confirm(`Bạn có chắc muốn XÓA tài liệu "${docTitle}" khỏi kho học liệu?`);
   if (!confirmed) return;
 
   try {
-    const res = await callApi('deleteDocument', { docId });
+    const res = await callApi('deleteDocument', { id: docId });
     if (res && res.success) {
       showToast(res.message || 'Đã xóa tài liệu!', 'success');
-      const updatedDocs = docs.filter(d => d.DocID !== docId);
+      const updatedDocs = docs.filter(d => !isIdEqual(d.id, docId));
       appState.documents = updatedDocs;
       appState.docs = updatedDocs;
       renderAdminDocsGrid();

@@ -1,0 +1,187 @@
+/* ====================================================================
+   HỆ THỐNG DESIGN TOKENS & UTILITIES - BAN HỌC THUẬT (CLB TIN HỌC VNUF2)
+   Phong cách: Editorial / Minimalist Modern / Zero-FOUC Theme System
+==================================================================== */
+
+/* 1. HỆ THỐNG BIẾN MÀU TRUNG TÂM (LIGHT & DARK TOKENS) */
+:root {
+  --bg-canvas: #FAF8F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2EFE9;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #1C201E;
+  --text-secondary: #575E5A;
+  --text-faint: #878E89;
+  --border-subtle: #E5E0D8;
+  --border-hairline: var(--border-subtle);
+  --border-strong: #C8C2B8;
+  --font-mono: 'JetBrains Mono', monospace;
+  --accent-base: #0F6256;
+  --accent-hover: #0B4B41;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #E6F2F0;
+  --accent-glow: rgba(15, 98, 86, 0.16);
+  --accent-info: #0284C7;
+
+  /* Bổ sung các dải màu trạng thái học vụ phong phú */
+  --accent-emerald: #059669;
+  --accent-emerald-soft: #ECFDF5;
+  --accent-amber: #D97706;
+  --accent-amber-soft: #FFFBEB;
+  --accent-coral: #DC2626;
+  --accent-coral-soft: #FEF2F2;
+  --accent-indigo: #4F46E5;
+  --accent-indigo-soft: #EEF2FF;
+  --accent-purple: #7C3AED;
+  --accent-purple-soft: #F5F3FF;
+
+  --status-ok-bg: #E8F5E9;
+  --status-ok-text: #1B6E38;
+  --status-warn-bg: #FEF3C7;
+  --status-warn-text: #B45309;
+  --status-err-bg: #FEE2E2;
+  --status-err-text: #BE123C;
+  --status-info-bg: #E0F2FE;
+  --status-info-text: #0369A1;
+  --shadow-card: 0 1px 2px rgba(28, 32, 30, 0.04);
+  --shadow-float: 0 12px 32px -4px rgba(28, 32, 30, 0.12);
+  --shadow-glow: 0 0 20px -2px rgba(15, 98, 86, 0.2);
+}
+
+html.dark {
+  --bg-canvas: #09090B;
+  --bg-surface: #111215;
+  --bg-subtle: #18191D;
+  --bg-elevated: #202227;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1AA;
+  --text-faint: #71717A;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-hairline: var(--border-subtle);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --accent-base: #10B981;
+  --accent-hover: #059669;
+  --accent-fg: #03221A;
+  --accent-soft: rgba(16, 185, 129, 0.12);
+  --accent-glow: rgba(16, 185, 129, 0.22);
+  --accent-info: #38BDF8;
+
+  /* Trạng thái học vụ Dark Mode */
+  --accent-emerald: #10B981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-amber: #F59E0B;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --accent-coral: #EF4444;
+  --accent-coral-soft: rgba(239, 68, 68, 0.14);
+  --accent-indigo: #6366F1;
+  --accent-indigo-soft: rgba(99, 102, 241, 0.14);
+  --accent-purple: #8B5CF6;
+  --accent-purple-soft: rgba(139, 92, 246, 0.14);
+
+  --status-ok-bg: rgba(16, 185, 129, 0.13);
+  --status-ok-text: #34D399;
+  --status-warn-bg: rgba(245, 158, 11, 0.13);
+  --status-warn-text: #FBBF24;
+  --status-err-bg: rgba(239, 68, 68, 0.13);
+  --status-err-text: #F87171;
+  --status-info-bg: rgba(56, 189, 248, 0.13);
+  --status-info-text: #38BDF8;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-float: 0 16px 36px -4px rgba(0, 0, 0, 0.65);
+  --shadow-glow: 0 0 24px -4px rgba(16, 185, 129, 0.2);
+}
+
+/* Technical Blueprint Dot-Grid & Matte Bento Surfaces (Linear / Designed-to-Scale style) */
+.bht-dot-grid {
+  background-image: radial-gradient(rgba(15, 98, 86, 0.095) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: 0 0;
+}
+
+html.dark .bht-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+}
+
+.bht-spotlight-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bht-spotlight-surface:hover {
+  border-color: var(--border-strong);
+}
+
+html.dark .bht-spotlight-surface {
+  background-color: #111215;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass-bento-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.glass-bento-interactive {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.glass-bento-interactive:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+  box-shadow: 0 6px 18px -4px rgba(15, 98, 86, 0.08);
+}
+
+/* Biến thể Matte Surface cho Dark Mode */
+html.dark .glass-bento-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dark .glass-bento-interactive {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.dark .glass-bento-interactive:hover {
+  border-color: rgba(16, 185, 129, 0.32);
+  background: var(--bg-subtle);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.6);
+}
+
+.emerald-glow-box {
+  box-shadow: 0 0 30px -4px rgba(16, 185, 129, 0.22);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-faint);
+}
+

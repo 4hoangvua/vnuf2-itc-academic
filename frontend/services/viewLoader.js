@@ -6,6 +6,8 @@
 // mà không bao giờ bị merge conflict trên index.html.
 // ====================================================================
 
+import { APP_VERSION } from './api.js';
+
 const VIEW_PATHS = {
   auth: 'views/auth.html',
   member: 'views/member.html',
@@ -13,9 +15,34 @@ const VIEW_PATHS = {
 };
 
 const viewCache = new Map();
+const mountedViews = new Set();
+const loadedStylesheets = new Set();
 
 /**
- * Tải nội dung một file HTML view từ thư mục views/
+ * Nạp lười (Lazy Load) một file CSS chuyên biệt vào <head> một lần duy nhất (chống FOUC & nhẹ trang đầu)
+ * @param {string} cssPath Đường dẫn tương đối từ frontend/ (vd: 'css/arena.css')
+ */
+export function ensureStylesheetLoaded(cssPath) {
+  if (!cssPath || typeof document === 'undefined' || !document.head) return;
+  const cleanPath = String(cssPath).split('?')[0].trim();
+  if (!cleanPath || loadedStylesheets.has(cleanPath)) return;
+
+  const existing = document.querySelector(`link[rel="stylesheet"][href^="${cleanPath}"]`);
+  if (existing) {
+    loadedStylesheets.add(cleanPath);
+    return;
+  }
+
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  const versionSuffix = encodeURIComponent(APP_VERSION || 'v1');
+  link.href = `${cleanPath}?v=${versionSuffix}`;
+  document.head.appendChild(link);
+  loadedStylesheets.add(cleanPath);
+}
+
+/**
+ * Tải nội dung một file HTML view từ thư mục views/ (có cache trình duyệt theo APP_VERSION)
  * @param {string} viewKey Tên view ('auth' | 'member' | 'admin')
  * @returns {Promise<string>}
  */
@@ -30,7 +57,8 @@ export async function fetchViewHtml(viewKey) {
   }
 
   try {
-    const response = await fetch(`${path}?_cb=${Date.now()}`, { cache: 'no-cache' });
+    const versionSuffix = encodeURIComponent(APP_VERSION || 'v1');
+    const response = await fetch(`${path}?v=${versionSuffix}`, { cache: 'default' });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} khi tải view "${path}"`);
     }
@@ -40,6 +68,27 @@ export async function fetchViewHtml(viewKey) {
   } catch (err) {
     console.error(`Lỗi khi tải view partial [${viewKey}]:`, err);
     throw err;
+  }
+}
+
+/**
+ * Nạp lười (Lazy Load) duy nhất view được yêu cầu vào #app-root nếu chưa gắn vào DOM
+ * @param {'auth'|'member'|'admin'} viewKey
+ */
+export async function ensureViewLoaded(viewKey) {
+  if (viewKey === 'member' || viewKey === 'admin') {
+    ensureStylesheetLoaded('css/campaigns.css');
+  }
+  if (mountedViews.has(viewKey)) return;
+  const root = document.getElementById('app-root');
+  if (!root) {
+    console.error('Không tìm thấy phần tử #app-root trong index.html!');
+    return;
+  }
+  const html = await fetchViewHtml(viewKey);
+  if (!mountedViews.has(viewKey)) {
+    root.insertAdjacentHTML('beforeend', html);
+    mountedViews.add(viewKey);
   }
 }
 
@@ -72,6 +121,9 @@ export async function loadAllViews() {
       <!-- 3. CỔNG QUẢN TRỊ VIÊN ADMIN -->
       ${adminHtml}
     `;
+    mountedViews.add('auth');
+    mountedViews.add('member');
+    mountedViews.add('admin');
 
     console.log('[ViewLoader] Đã nạp thành công 3 view modules vào App Shell.');
   } catch (err) {

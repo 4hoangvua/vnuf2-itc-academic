@@ -3,13 +3,13 @@
 // Ban Học Thuật - CLB Tin Học VNUF2
 // ====================================================================
 // Hỗ trợ:
-// 1. Nhận diện thành viên Nữ chính xác (Sex === 'female' hoặc phân tích tên đệm)
+// 1. Nhận diện thành viên Nữ chính xác (gender === 'female' hoặc phân tích tên đệm)
 // 2. Thuật toán Deterministic Gift (Hash theo MSSV) - Cố định 1 món quà duy nhất
 //    dù đăng nhập trên điện thoại, máy tính cá nhân hay phòng máy trường.
-// 3. Đồng bộ đa thiết bị tức thì qua Google Apps Script API + Cache LocalStorage.
+// 3. Đồng bộ đa thiết bị tức thì qua Supabase API + Cache LocalStorage.
 // ====================================================================
 
-import { saveMemberGift } from '../services/api.js';
+import { callApi, saveMemberGift } from '../services/api.js';
 import { appState, showToast, escapeHtml } from './ui.js';
 import { escapeHTML } from '../utils/dom.js';
 
@@ -19,7 +19,7 @@ import { escapeHTML } from '../utils/dom.js';
 export const PRIVILEGE_SHOP_ITEMS = [
   {
     id: 'DEADLINE_24H',
-    giftId: 'DEADLINE_24H',
+    gift_id: 'DEADLINE_24H',
     title: '🎫 Thẻ Gia Hạn Deadline (+24h)',
     cost: 200,
     icon: 'fa-solid fa-clock-rotate-left',
@@ -29,7 +29,7 @@ export const PRIVILEGE_SHOP_ITEMS = [
   },
   {
     id: 'BONUS_10PT',
-    giftId: 'BONUS_10PT',
+    gift_id: 'BONUS_10PT',
     title: '🏅 Thẻ Điểm Thưởng Học Thuật (+10 điểm)',
     cost: 300,
     icon: 'fa-solid fa-award',
@@ -39,7 +39,7 @@ export const PRIVILEGE_SHOP_ITEMS = [
   },
   {
     id: 'VIP_DEBUG',
-    giftId: 'VIP_DEBUG',
+    gift_id: 'VIP_DEBUG',
     title: '🛠️ Thẻ VIP Debug 1-1 Ban Chuyên Môn',
     cost: 500,
     icon: 'fa-solid fa-wand-magic-sparkles',
@@ -48,6 +48,78 @@ export const PRIVILEGE_SHOP_ITEMS = [
     description: 'Quyền hẹn lịch hỗ trợ kỹ thuật trực tiếp 1-1 cùng Ban Chủ nhiệm để gỡ bug đồ án bài tập lớn.'
   }
 ];
+
+/**
+ * Lấy danh sách thẻ đặc quyền trong Tủ Quà Đổi Xu (ưu tiên cấu hình Admin từ system_configs)
+ */
+export function getConfiguredShopItems() {
+  const cfg = appState.privilegeBoxConfig || (() => {
+    try {
+      const raw = typeof localStorage !== 'undefined' && localStorage.getItem('bht_privilege_box_config');
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  })();
+  if (cfg && Array.isArray(cfg.shop_items) && cfg.shop_items.length > 0) {
+    return cfg.shop_items
+      .filter(s => s.is_active !== false)
+      .map(s => {
+        const base = PRIVILEGE_SHOP_ITEMS.find(p => p.gift_id === s.gift_id) || PRIVILEGE_SHOP_ITEMS[0];
+        return {
+          ...base,
+          id: s.gift_id,
+          gift_id: s.gift_id,
+          title: s.title || base.title,
+          cost: Number(s.cost ?? base.cost),
+          description: s.description || base.description
+        };
+      });
+  }
+  return PRIVILEGE_SHOP_ITEMS;
+}
+
+function getNormalizedPrivilegeMssv() {
+  const raw = (appState.user && appState.user.mssv)
+    || (appState.quizProfile && appState.quizProfile.mssv)
+    || (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv'))
+    || '';
+  return String(raw).trim().toUpperCase();
+}
+
+function resolvePrivilegeCoinsBalance(mssv) {
+  const rawServerCoins = appState.quizProfile?.coins_balance ?? appState.user?.coins_balance;
+  if (rawServerCoins !== undefined && rawServerCoins !== null && Number.isFinite(Number(rawServerCoins))) {
+    return Math.max(0, Number(rawServerCoins));
+  }
+  const localCoins = (mssv && typeof localStorage !== 'undefined')
+    ? Number(localStorage.getItem(`bht_coins_${mssv}`) || 0)
+    : 0;
+  return Math.max(0, Number.isFinite(localCoins) ? localCoins : 0);
+}
+
+function collectUserGiftsForShop(mssv) {
+  const rawList = [];
+  if (appState.user && Array.isArray(appState.user.member_gifts)) rawList.push(...appState.user.member_gifts);
+  if (Array.isArray(appState.member_gifts)) rawList.push(...appState.member_gifts);
+  if (mssv && typeof localStorage !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(`bht_claimed_gift_${mssv}`);
+      if (cached) rawList.push(JSON.parse(cached));
+    } catch (_) {}
+  }
+
+  const seen = new Set();
+  const result = [];
+  rawList.forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    const norm = normalizeGiftObject(item);
+    if (mssv && norm.mssv && String(norm.mssv).trim().toUpperCase() !== mssv) return;
+    const key = String(norm.claim_code || norm.id || `${norm.gift_id}_${norm.claimed_at || ''}`);
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(norm);
+  });
+  return result;
+}
 
 /**
  * Mở modal Tủ Quà Đặc Quyền đổi bằng Xu CLB
@@ -65,7 +137,7 @@ export function openPrivilegeShopModal() {
               </div>
               <div>
                 <h3 class="font-bold text-base text-ink">Tủ Quà Đặc Quyền Học Thuật</h3>
-                <p class="text-xs text-ink-muted">Sử dụng Xu CLB tích lũy từ nhiệm vụ tuần để đổi các thẻ đặc quyền</p>
+                <p class="text-xs text-ink-muted">Sử dụng Xu CLB tích lũy từ nhiệm vụ tuần &amp; Đấu trường để đổi thẻ đặc quyền</p>
               </div>
             </div>
             <button data-action="close-privilege-shop" class="bht-btn bht-btn-ghost bht-btn-icon text-xs text-ink-muted hover:text-ink">
@@ -82,8 +154,45 @@ export function openPrivilegeShopModal() {
 
   const container = document.getElementById('privilege-shop-items-container');
   if (container) {
-    const mssv = (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv')) || '';
-    const userCoins = Number((typeof localStorage !== 'undefined' && localStorage.getItem(`bht_coins_${mssv}`)) || 0);
+    const mssv = getNormalizedPrivilegeMssv();
+    const userCoins = resolvePrivilegeCoinsBalance(mssv);
+    const configuredShop = getConfiguredShopItems();
+    const userGifts = collectUserGiftsForShop(mssv);
+
+    const giftBagHtml = `
+      <div class="pt-3 mt-2 border-t border-hairline space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
+            <i class="fa-solid fa-suitcase text-accent"></i>
+            <span>Túi quà &amp; Thẻ của bạn (${userGifts.length})</span>
+          </h4>
+        </div>
+        ${userGifts.length === 0 ? `
+          <div class="p-3 rounded-xl bg-subtle/50 border border-hairline text-xs text-ink-muted text-center">
+            Bạn chưa sở hữu thẻ đặc quyền nào. Hãy dùng Xu CLB ở trên để đổi thẻ!
+          </div>
+        ` : `
+          <div class="space-y-2">
+            ${userGifts.map(g => {
+              const isActive = String(g.status || 'active').toLowerCase() === 'active';
+              return `
+                <div class="p-2.5 rounded-xl border ${isActive ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-hairline bg-subtle/40 opacity-75'} flex items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-ink truncate">${escapeHTML(g.gift_name || g.gift_id || 'Thẻ đặc quyền')}</div>
+                    <div class="text-[11px] font-mono text-ink-muted mt-0.5">
+                      Mã: <strong class="text-ink">${escapeHTML(g.claim_code || '--')}</strong>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0 ${isActive ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-subtle text-ink-muted border border-hairline'}">
+                    ${isActive ? 'Sẵn sàng dùng' : escapeHTML(String(g.status || 'Đã dùng'))}
+                  </span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
 
     container.innerHTML = `
       <div class="p-3 rounded-xl bg-subtle/80 border border-hairline flex items-center justify-between text-xs">
@@ -94,7 +203,7 @@ export function openPrivilegeShopModal() {
         </div>
       </div>
       <div class="space-y-2.5 pt-1">
-        ${PRIVILEGE_SHOP_ITEMS.map(item => {
+        ${configuredShop.map(item => {
           const canAfford = userCoins >= item.cost;
           return `
             <div class="p-3.5 rounded-xl border border-hairline bg-surface hover:border-accent/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -113,7 +222,7 @@ export function openPrivilegeShopModal() {
                 </span>
                 <button 
                   data-action="redeem-coins-privilege"
-                  data-gift-id="${item.giftId}"
+                  data-gift-id="${item.gift_id}"
                   data-cost="${item.cost}"
                   class="bht-btn ${canAfford ? 'bht-btn-primary' : 'bht-btn-secondary opacity-60'} bht-btn-xs text-xs font-semibold"
                   ${!canAfford ? 'disabled title="Chưa đủ Xu tích lũy"' : ''}
@@ -125,6 +234,7 @@ export function openPrivilegeShopModal() {
           `;
         }).join('')}
       </div>
+      ${giftBagHtml}
     `;
   }
 
@@ -137,10 +247,10 @@ export function closePrivilegeShopModal() {
 }
 
 export async function handleRedeemCoinsPrivilege(giftId, cost) {
-  const mssv = (typeof localStorage !== 'undefined' && localStorage.getItem('bht_mssv')) || '';
+  const mssv = getNormalizedPrivilegeMssv();
   if (!mssv) return;
 
-  const currentCoins = Number(localStorage.getItem(`bht_coins_${mssv}`) || 0);
+  const currentCoins = resolvePrivilegeCoinsBalance(mssv);
   const costNum = Number(cost) || 0;
 
   if (currentCoins < costNum) {
@@ -148,27 +258,67 @@ export async function handleRedeemCoinsPrivilege(giftId, cost) {
     return;
   }
 
-  const item = PRIVILEGE_SHOP_ITEMS.find(i => i.giftId === giftId);
+  const item = getConfiguredShopItems().find(i => i.gift_id === giftId);
   if (!item) return;
 
   try {
-    const newTotal = currentCoins - costNum;
-    localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+    const apiRes = await callApi('redeemPrivilegeVoucher', {
+      mssv,
+      gift_id: item.gift_id,
+      coins_cost: costNum
+    });
 
-    const claimedData = {
-      giftId: item.giftId,
-      giftTitle: item.title,
-      claimedAt: new Date().toISOString(),
-      used: false,
-      claimCode: 'COINS_' + Math.random().toString(36).substring(2, 8).toUpperCase()
-    };
-    localStorage.setItem(`bht_claimed_gift_${mssv}`, JSON.stringify(claimedData));
+    if (!apiRes || apiRes.success === false) {
+      showToast((apiRes && apiRes.message) || 'Không thể đổi thẻ đặc quyền lúc này!', 'error');
+      return;
+    }
+
+    const serverData = (apiRes && apiRes.data && typeof apiRes.data === 'object') ? apiRes.data : null;
+    const newTotal = (apiRes && apiRes.success && Number.isFinite(Number(serverData?.new_balance ?? serverData?.coins_balance ?? apiRes.newBalance)))
+      ? Number(serverData?.new_balance ?? serverData?.coins_balance ?? apiRes.newBalance)
+      : Math.max(0, currentCoins - costNum);
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
+    }
+    if (appState.user) {
+      appState.user.coins_balance = newTotal;
+    }
+    if (appState.quizProfile) {
+      appState.quizProfile.coins_balance = newTotal;
+    }
+
+    const rawGiftFromApi = (serverData && (serverData.claim_code || serverData.gift_id))
+      ? serverData
+      : (apiRes && apiRes.gift ? apiRes.gift : null);
+
+    const claimedData = normalizeGiftObject(rawGiftFromApi || {
+      mssv,
+      gift_id: item.gift_id,
+      gift_name: item.title,
+      gift_type: item.gift_id,
+      campaign_id: getActiveCampaignId() || 'SHOP',
+      claim_code: 'COINS_' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      status: 'active',
+      claimed_at: new Date().toISOString(),
+      used_at: null,
+      applied_session_id: null
+    });
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`bht_claimed_gift_${mssv}`, JSON.stringify(claimedData));
+      localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(claimedData));
+    }
+    if (appState.user) {
+      const prevGifts = Array.isArray(appState.user.member_gifts) ? appState.user.member_gifts : [];
+      appState.user.member_gifts = [claimedData, ...prevGifts.filter(g => g.claim_code !== claimedData.claim_code)];
+    }
 
     showToast(`Đã đổi thành công thẻ "${item.title}"! Bạn có thể sử dụng khi nộp bài tập hoặc thi trắc nghiệm.`, 'success');
-    closePrivilegeShopModal();
 
     const coinsBadge = document.getElementById('member-coins-badge');
     if (coinsBadge) coinsBadge.textContent = String(newTotal);
+    openPrivilegeShopModal();
   } catch (err) {
     showToast('Lỗi khi đổi thẻ đặc quyền: ' + (err.message || err.toString()), 'error');
   }
@@ -180,7 +330,7 @@ export async function handleRedeemCoinsPrivilege(giftId, cost) {
 export const ACADEMIC_GIFTS_2010 = [
   {
     id: 'DEADLINE_24H',
-    giftId: 'DEADLINE_24H',
+    gift_id: 'DEADLINE_24H',
     title: '🎫 Thẻ Gia Hạn Deadline (+24h nộp bài tập không trừ điểm)',
     shortTitle: 'Gia Hạn Deadline (+24h)',
     icon: 'fa-solid fa-clock-rotate-left',
@@ -190,7 +340,7 @@ export const ACADEMIC_GIFTS_2010 = [
   },
   {
     id: 'BONUS_10PT',
-    giftId: 'BONUS_10PT',
+    gift_id: 'BONUS_10PT',
     title: '🏅 Thẻ Điểm Thưởng Học Thuật (+10 điểm vào bài tập/Quiz)',
     shortTitle: 'Điểm Thưởng (+10 điểm)',
     icon: 'fa-solid fa-award',
@@ -200,7 +350,7 @@ export const ACADEMIC_GIFTS_2010 = [
   },
   {
     id: 'VIP_DEBUG',
-    giftId: 'VIP_DEBUG',
+    gift_id: 'VIP_DEBUG',
     title: '🛠️ Thẻ VIP Debug 1-1 (Quyền gọi Ban Học thuật hỗ trợ fix bug 1-1)',
     shortTitle: 'Hỗ trợ VIP Debug 1-1',
     icon: 'fa-solid fa-wand-magic-sparkles',
@@ -216,6 +366,7 @@ export const ACADEMIC_GIFTS_2010 = [
 export const CAMPAIGNS_CATALOG = {
   OCT20: {
     id: 'OCT20',
+    campaign_id: 'OCT20',
     title: 'Hộp Quà 20/10 · Tôn Vinh Nữ Sinh VNUF2',
     subtitle: 'Dành riêng cho bóng hồng công nghệ VNUF2',
     targetAudience: 'female',
@@ -231,6 +382,7 @@ export const CAMPAIGNS_CATALOG = {
   },
   TET: {
     id: 'TET',
+    campaign_id: 'TET',
     title: 'Lì Xì Học Thuật Khai Xuân VNUF2',
     subtitle: 'Khai xuân như ý · Lộc mã vinh quy',
     targetAudience: 'all',
@@ -245,7 +397,7 @@ export const CAMPAIGNS_CATALOG = {
     gifts: [
       {
         id: 'BONUS_15PT',
-        giftId: 'BONUS_15PT',
+        gift_id: 'BONUS_15PT',
         title: '🧧 Lì Xì May Mắn +15 Điểm Học Thuật',
         shortTitle: 'Lì Xì +15 Điểm',
         icon: 'fa-solid fa-coins',
@@ -255,7 +407,7 @@ export const CAMPAIGNS_CATALOG = {
       },
       {
         id: 'DEADLINE_48H',
-        giftId: 'DEADLINE_48H',
+        gift_id: 'DEADLINE_48H',
         title: '🎫 Thẻ Du Xuân Gia Hạn Deadline (+48h)',
         shortTitle: 'Gia Hạn Du Xuân (+48h)',
         icon: 'fa-regular fa-calendar-plus',
@@ -265,7 +417,7 @@ export const CAMPAIGNS_CATALOG = {
       },
       {
         id: 'VIP_DEBUG_TET',
-        giftId: 'VIP_DEBUG_TET',
+        gift_id: 'VIP_DEBUG_TET',
         title: '🛠️ Vé Khai Xuân Debug 1-1 Cùng Trưởng Ban',
         shortTitle: 'Khai Xuân Debug 1-1',
         icon: 'fa-solid fa-laptop-code',
@@ -277,6 +429,7 @@ export const CAMPAIGNS_CATALOG = {
   },
   MARCH8: {
     id: 'MARCH8',
+    campaign_id: 'MARCH8',
     title: 'Hộp Quà 8/3 · Ngày Quốc Tế Phụ Nữ',
     subtitle: 'Tôn vinh bóng hồng công nghệ Ban Học Thuật',
     targetAudience: 'female',
@@ -292,6 +445,7 @@ export const CAMPAIGNS_CATALOG = {
   },
   ANNIVERSARY: {
     id: 'ANNIVERSARY',
+    campaign_id: 'ANNIVERSARY',
     title: 'Quà Tri Ân Sinh Nhật CLB Tin Học VNUF2',
     subtitle: 'Tự hào truyền thống học thuật & sáng tạo',
     targetAudience: 'all',
@@ -306,7 +460,7 @@ export const CAMPAIGNS_CATALOG = {
     gifts: [
       {
         id: 'BONUS_10PT_ANNI',
-        giftId: 'BONUS_10PT_ANNI',
+        gift_id: 'BONUS_10PT_ANNI',
         title: '🏅 Voucher Sinh Nhật +10 Điểm Học Thuật',
         shortTitle: 'Voucher +10 Điểm',
         icon: 'fa-solid fa-award',
@@ -316,7 +470,7 @@ export const CAMPAIGNS_CATALOG = {
       },
       {
         id: 'DEADLINE_24H_ANNI',
-        giftId: 'DEADLINE_24H_ANNI',
+        gift_id: 'DEADLINE_24H_ANNI',
         title: '🎫 Thẻ Sinh Nhật Gia Hạn Deadline (+24h)',
         shortTitle: 'Gia Hạn Deadline (+24h)',
         icon: 'fa-regular fa-clock',
@@ -326,7 +480,7 @@ export const CAMPAIGNS_CATALOG = {
       },
       {
         id: 'STREAK_SHIELD_3D',
-        giftId: 'STREAK_SHIELD_3D',
+        gift_id: 'STREAK_SHIELD_3D',
         title: '🛡️ Khiên Bảo Toàn Chuỗi Học Tập (3 Ngày)',
         shortTitle: 'Khiên Streak 3 Ngày',
         icon: 'fa-solid fa-shield-heart',
@@ -347,7 +501,8 @@ export function getActiveCampaignId() {
   if (typeof appState !== 'undefined' && appState.activeCampaign !== undefined) {
     if (appState.activeCampaign === null) return 'NONE';
     if (typeof appState.activeCampaign === 'string') return appState.activeCampaign.trim().toUpperCase();
-    if (appState.activeCampaign.id) return String(appState.activeCampaign.id).trim().toUpperCase();
+    const activeId = appState.activeCampaign.campaign_id || appState.activeCampaign.id;
+    if (activeId) return String(activeId).trim().toUpperCase();
   }
 
   // 2. Tiếp theo kiểm tra LocalStorage bht_active_campaign
@@ -359,7 +514,14 @@ export function getActiveCampaignId() {
     if (storeStr) {
       try {
         const parsed = JSON.parse(storeStr);
-        if (parsed && parsed.activeCampaignId) return String(parsed.activeCampaignId).trim().toUpperCase();
+        const storedActive = parsed && (parsed.active_campaign_id || parsed.activeCampaignId);
+        if (storedActive) return String(storedActive).trim().toUpperCase();
+        if (parsed && Array.isArray(parsed.campaigns)) {
+          const activeCamp = parsed.campaigns.find(c => c.is_active === true);
+          if (activeCamp && (activeCamp.campaign_id || activeCamp.id)) {
+            return String(activeCamp.campaign_id || activeCamp.id).trim().toUpperCase();
+          }
+        }
       } catch (e) {}
     }
   }
@@ -383,15 +545,20 @@ export function getActiveCampaign() {
       try {
         const parsed = JSON.parse(storeStr);
         if (parsed && Array.isArray(parsed.campaigns)) {
-          const match = parsed.campaigns.find(c => c.id === id);
-          if (match && match.startDate && match.endDate) {
-            const now = new Date().getTime();
-            const start = new Date(match.startDate).getTime();
-            const end = new Date(match.endDate).getTime();
-            // Nếu chưa đến giờ hoặc đã quá hạn thì tự động tắt
-            if (!isNaN(start) && !isNaN(end)) {
-              if (now < start || now > end) {
-                return null;
+          const match = parsed.campaigns.find(c => (c.campaign_id || c.id) === id);
+          if (match) {
+            if (match.is_active === false) return null;
+            const startRaw = match.start_date || match.startDate;
+            const endRaw = match.end_date || match.endDate;
+            if (startRaw && endRaw) {
+              const now = new Date().getTime();
+              const start = new Date(startRaw).getTime();
+              const end = new Date(endRaw).getTime();
+              // Nếu chưa đến giờ hoặc đã quá hạn thì tự động tắt
+              if (!isNaN(start) && !isNaN(end)) {
+                if (now < start || now > end) {
+                  return null;
+                }
               }
             }
           }
@@ -420,15 +587,16 @@ export function hashString(str) {
 }
 
 /**
- * Nhận diện thành viên Nữ dựa trên trường Sex trong Sheet ThanhVien (male / female)
+ * Nhận diện thành viên Nữ dựa trên trường gender chuẩn Supabase v2.2 ('male' | 'female')
  * @param {Object} user Thông tin người dùng
  * @returns {boolean}
  */
 export function isFemaleMember(user) {
   if (!user) return false;
-  const sex = String(user.Sex || user.sex || user.gioiTinh || user.GioiTinh || '').trim().toLowerCase();
-  if (sex === 'female' || sex === 'nữ' || sex === 'nu' || sex === 'f') return true;
-  const name = String(user.hoTen || user.HoTen || '').toLowerCase();
+  const gender = String(user.gender || '').trim().toLowerCase();
+  if (gender === 'female' || gender === 'nữ' || gender === 'nu' || gender === 'f') return true;
+  if (gender === 'male' || gender === 'nam' || gender === 'm') return false;
+  const name = String(user.full_name || '').toLowerCase();
   if (name.includes('thị') || name.includes('thi') || name.includes('trang') || name.includes('ngọc') || name.includes('nguyên') || name.includes('nguyen') || name.includes('hương') || name.includes('anh') || name.includes('hoa') || name.includes('mai') || name.includes('linh') || name.includes('yến') || name.includes('lan')) {
     return true;
   }
@@ -439,11 +607,11 @@ export function isFemaleMember(user) {
  * Thuật toán "Deterministic Gift": Sinh quà cố định cho từng người dùng
  * Dựa trên seed: `${user.id || user.username || user.mssv}_VNUF2_ITC_20_10_2026`
  * @param {Object} user Người dùng
- * @returns {Object} Quà tặng cố định
+ * @returns {Object} Quà tặng cố định (chuẩn snake_case)
  */
 export function getDeterministicGiftForUser(user) {
   if (!user) return null;
-  const identifier = String(user.id || user.username || user.mssv || user.MSSV || 'VNUF2').trim().toUpperCase();
+  const identifier = String(user.id || user.username || user.mssv || 'VNUF2').trim().toUpperCase();
   const seed = `${identifier}_VNUF2_ITC_20_10_2026`;
   const hash = Math.abs(hashString(seed));
 
@@ -456,72 +624,152 @@ export function getDeterministicGiftForUser(user) {
   const claimCode = `ITC2010-${part1}-${part2}`;
 
   return {
-    giftId: gift.id,
-    giftTitle: gift.title,
-    shortTitle: gift.shortTitle,
+    id: gift.gift_id,
+    mssv: String(user.mssv || identifier).trim().toUpperCase(),
+    gift_id: gift.gift_id,
+    gift_name: gift.title,
+    gift_type: gift.gift_id,
+    short_title: gift.shortTitle,
+    bonus_value: gift.gift_id === 'BONUS_10PT' ? 10 : null,
+    campaign_id: getActiveCampaignId() || 'OCT20',
+    claim_code: claimCode,
+    status: 'active',
+    claimed_at: null,
+    used_at: null,
+    applied_session_id: null,
     icon: gift.icon,
-    iconColor: gift.iconColor,
-    badgeClass: gift.badgeClass,
-    description: gift.description,
-    claimCode: claimCode
+    icon_color: gift.iconColor,
+    badge_class: gift.badgeClass,
+    description: gift.description
   };
 }
 
 /**
- * Lấy quà đã nhận của người dùng (từ user object hoặc LocalStorage cache)
+ * Chuẩn hóa đối tượng Quà tặng thành viên về 100% snake_case (Supabase v2.2 member_gifts)
+ * @param {Object} gift
+ * @returns {Object|null}
+ */
+export function normalizeGiftObject(gift) {
+  if (!gift || typeof gift !== 'object') return null;
+  const giftId = gift.gift_id || gift.giftId || gift.id || '';
+  const claimCode = gift.claim_code || gift.claimCode || '';
+  if (!giftId && !claimCode) return null;
+
+  const allCatalogGifts = [
+    ...ACADEMIC_GIFTS_2010,
+    ...PRIVILEGE_SHOP_ITEMS,
+    ...Object.values(CAMPAIGNS_CATALOG).flatMap(c => c.gifts || [])
+  ];
+  const catalogGift = allCatalogGifts.find(g => (g.gift_id || g.id) === giftId) || {};
+  const giftName = gift.gift_name || gift.gift_title || gift.giftTitle || catalogGift.title || 'Quà tặng Đặc quyền';
+  const shortTitle = gift.short_title || gift.shortTitle || catalogGift.shortTitle || giftName;
+  const claimedAt = gift.claimed_at || gift.claimedAt || new Date().toISOString();
+
+  const rawStatus = String(gift.status || '').trim().toLowerCase();
+  let status = 'active';
+  if (rawStatus === 'used' || gift.used === true || Boolean(gift.used_at)) {
+    status = 'used';
+  } else if (rawStatus === 'expired') {
+    status = 'expired';
+  } else if (rawStatus === 'revoked') {
+    status = 'revoked';
+  }
+
+  const usedAt = gift.used_at || (status === 'used' ? claimedAt : null);
+
+  return {
+    id: gift.id || giftId,
+    mssv: gift.mssv || '',
+    gift_id: giftId,
+    gift_name: giftName,
+    gift_type: gift.gift_type || giftId,
+    short_title: shortTitle,
+    bonus_value: gift.bonus_value ?? (giftId.includes('15PT') ? 15 : (giftId.includes('10PT') ? 10 : null)),
+    campaign_id: gift.campaign_id || getActiveCampaignId() || 'OCT20',
+    claim_code: claimCode,
+    status,
+    claimed_at: claimedAt,
+    used_at: usedAt,
+    applied_session_id: gift.applied_session_id || null
+  };
+}
+
+/**
+ * Lấy quà đã nhận của người dùng (từ user.member_gifts, appState.member_gifts hoặc LocalStorage cache)
  * @param {Object} user Người dùng
  * @returns {Object|null}
  */
 export function getClaimedGift(user) {
   if (!user) return null;
-  const mssv = String(user.mssv || user.MSSV || user.id || '').trim().toUpperCase();
+  const mssv = String(user.mssv || user.id || '').trim().toUpperCase();
 
-  // 1. Kiểm tra trong user object (từ API backend hoặc session)
-  const rawGift = user.gift2010 || user.Gift2010;
-  if (rawGift) {
-    if (typeof rawGift === 'string' && rawGift.trim()) {
-      try {
-        const parsed = JSON.parse(rawGift);
-        if (parsed && (parsed.claimCode || parsed.giftId)) return parsed;
-      } catch (e) {}
-    } else if (typeof rawGift === 'object' && (rawGift.claimCode || rawGift.giftId)) {
-      return rawGift;
+  const commitAndReturn = (g) => {
+    const normalized = normalizeGiftObject(g);
+    if (normalized) {
+      if (mssv && !normalized.mssv) normalized.mssv = mssv;
+      const existingList = Array.isArray(user.member_gifts) ? user.member_gifts : [];
+      const mergedList = [normalized, ...existingList.filter(item => item && item.claim_code !== normalized.claim_code)];
+      user.member_gifts = mergedList;
+      if (typeof appState !== 'undefined' && appState.user && String(appState.user.mssv || '').trim().toUpperCase() === mssv) {
+        appState.user.member_gifts = mergedList;
+      }
+      return normalized;
     }
+    return null;
+  };
+
+  // 1. Kiểm tra trực tiếp trong user.member_gifts (Supabase v2.2 Relational Schema)
+  if (Array.isArray(user.member_gifts) && user.member_gifts.length > 0) {
+    const preferred = user.member_gifts.find(g => g && String(g.status || '').toLowerCase() === 'active') || user.member_gifts[0];
+    const found = commitAndReturn(preferred);
+    if (found) return found;
   }
 
-  // 2. Kiểm tra trong appState.members nếu có
-  if (typeof appState !== 'undefined' && Array.isArray(appState.members) && mssv) {
-    const mem = appState.members.find(m => String(m.MSSV || '').trim().toUpperCase() === mssv);
-    if (mem) {
-      const memRaw = mem.gift2010 || mem.Gift2010;
-      if (memRaw) {
-        if (typeof memRaw === 'string' && memRaw.trim()) {
-          try {
-            const parsed = JSON.parse(memRaw);
-            if (parsed && (parsed.claimCode || parsed.giftId)) return parsed;
-          } catch (e) {}
-        } else if (typeof memRaw === 'object' && (memRaw.claimCode || memRaw.giftId)) {
-          return memRaw;
-        }
+  // 2. Kiểm tra trong appState.member_gifts
+  if (typeof appState !== 'undefined' && mssv) {
+    const stateGifts = appState.member_gifts;
+    if (Array.isArray(stateGifts)) {
+      const mg = stateGifts.find(g => String(g.mssv || '').trim().toUpperCase() === mssv && String(g.status || '').toLowerCase() === 'active')
+        || stateGifts.find(g => String(g.mssv || '').trim().toUpperCase() === mssv);
+      if (mg) {
+        const found = commitAndReturn(mg);
+        if (found) return found;
       }
     }
   }
 
-  // 3. Kiểm tra trong LocalStorage cache
+  // 3. Kiểm tra trong appState.members nếu có
+  if (typeof appState !== 'undefined' && Array.isArray(appState.members) && mssv) {
+    const mem = appState.members.find(m => String(m.mssv || '').trim().toUpperCase() === mssv);
+    if (mem && Array.isArray(mem.member_gifts) && mem.member_gifts.length > 0) {
+      const preferred = mem.member_gifts.find(g => g && String(g.status || '').toLowerCase() === 'active') || mem.member_gifts[0];
+      const found = commitAndReturn(preferred);
+      if (found) return found;
+    }
+  }
+
+  // 4. Kiểm tra trong LocalStorage cache (tự động chuẩn hóa về snake_case nếu cache cũ)
   try {
     if (typeof localStorage !== 'undefined' && mssv) {
-      const cached = localStorage.getItem(`bht_gift_2010_${mssv}`);
+      const cached = localStorage.getItem(`bht_gift_2010_${mssv}`) || localStorage.getItem(`bht_claimed_gift_${mssv}`);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (parsed && (parsed.claimCode || parsed.giftId)) return parsed;
+        const found = commitAndReturn(parsed);
+        if (found) {
+          localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(found));
+          return found;
+        }
       }
     }
   } catch (e) {}
 
-  // 4. Fallback tự động: Nếu là thành viên Nữ thì sinh quà theo thuật toán cố định
+  // 5. Fallback tự động: Nếu là thành viên Nữ thì sinh quà theo thuật toán cố định
   if (isFemaleMember(user)) {
     const det = getDeterministicGiftForUser(user);
-    if (det && (det.claimCode || det.giftId)) return det;
+    if (det) {
+      const found = commitAndReturn(det);
+      if (found) return found;
+    }
   }
 
   return null;
@@ -532,9 +780,33 @@ export function getClaimedGift(user) {
  * @param {Object} user Người dùng
  * @returns {Promise<Object>}
  */
+export function getPrivilegeBoxConfigState() {
+  if (appState && appState.privilegeBoxConfig) return appState.privilegeBoxConfig;
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem('bht_privilege_box_config');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isUserEligibleForActiveGiftBox(user) {
+  if (!user) return false;
+  const campaign = getActiveCampaign();
+  if (!campaign || campaign.id === 'NONE') {
+    const privCfg = getPrivilegeBoxConfigState();
+    return Boolean(privCfg && privCfg.is_enabled === true);
+  }
+  if (campaign.targetGender === 'female') {
+    return isFemaleMember(user);
+  }
+  return true;
+}
+
 export async function claimGiftForUser(user) {
   if (!user) return null;
-  const mssv = String(user.mssv || user.MSSV || user.id || '').trim().toUpperCase();
+  if (!isUserEligibleForActiveGiftBox(user)) return null;
+  const mssv = String(user.mssv || user.id || '').trim().toUpperCase();
 
   // Nếu đã nhận trước đó thì trả về quà cũ
   const existing = getClaimedGift(user);
@@ -543,14 +815,22 @@ export async function claimGiftForUser(user) {
   const detGift = getDeterministicGiftForUser(user);
   if (!detGift) return null;
 
-  const giftData = {
-    giftId: detGift.giftId,
-    giftTitle: detGift.giftTitle,
-    shortTitle: detGift.shortTitle,
-    claimCode: detGift.claimCode,
-    claimedAt: new Date().toISOString(),
-    used: false
-  };
+  const giftData = normalizeGiftObject({
+    mssv,
+    gift_id: detGift.gift_id,
+    gift_name: detGift.gift_name,
+    gift_type: detGift.gift_type,
+    short_title: detGift.short_title,
+    bonus_value: detGift.bonus_value,
+    campaign_id: detGift.campaign_id,
+    claim_code: detGift.claim_code,
+    status: 'active',
+    claimed_at: new Date().toISOString(),
+    used_at: null,
+    applied_session_id: null
+  });
+
+  user.member_gifts = [giftData];
 
   // 1. Lưu tức thì vào LocalStorage
   try {
@@ -563,7 +843,7 @@ export async function claimGiftForUser(user) {
   if (appState.user) {
     appState.user = {
       ...appState.user,
-      gift2010: giftData
+      member_gifts: [giftData]
     };
     try {
       if (typeof sessionStorage !== 'undefined') {
@@ -578,15 +858,15 @@ export async function claimGiftForUser(user) {
       const viewingAs = sessionStorage.getItem('bht_viewing_as_member');
       if (viewingAs && viewingAs !== 'true') {
         const parsed = JSON.parse(viewingAs);
-        if (parsed && String(parsed.mssv || '').toUpperCase() === mssv) {
-          parsed.gift2010 = giftData;
+        if (parsed && String(parsed.mssv || '').trim().toUpperCase() === mssv) {
+          parsed.member_gifts = [giftData];
           sessionStorage.setItem('bht_viewing_as_member', JSON.stringify(parsed));
         }
       }
     }
   } catch (e) {}
 
-  // 3. Đồng bộ lên Backend Google Apps Script (hoặc Mock Data)
+  // 3. Đồng bộ lên Backend Supabase (hoặc Mock Data)
   try {
     await saveMemberGift(mssv, giftData);
   } catch (err) {
@@ -857,25 +1137,32 @@ export function renderGift2010Banner(user) {
   syncCornerFlower();
 
   const campaign = getActiveCampaign();
-  const fullName = escapeHTML(user.hoTen || user.HoTen || 'Bạn');
+  const fullName = escapeHTML(user.full_name || 'Bạn');
   const claimed = getClaimedGift(user);
 
-  // 1. Chế độ thường (Không có sự kiện lễ hội): Hiển thị Hộp Quà Đặc Quyền Học Thuật Thường Trực
+  // 1. Chế độ thường (Không có sự kiện lễ hội): Chỉ hiển thị Hộp Quà Đặc Quyền nếu Admin chủ động bật
   if (!campaign || campaign.id === 'NONE') {
+    const privCfg = getPrivilegeBoxConfigState();
+    if (!privCfg || privCfg.is_enabled !== true) {
+      return '';
+    }
+    const boxSubtitle = escapeHTML(privCfg.subtitle || 'Hộp Quà Đặc Quyền Học Thuật');
+    const boxTitle = escapeHTML(privCfg.title || 'Đặc Quyền Chuyên Môn & Hỗ Trợ Kỹ Thuật Dành Cho Thành Viên');
+    const boxDesc = escapeHTML(privCfg.description || 'Bạn có thể sử dụng các thẻ đặc quyền: Hỗ trợ VIP Debug 1-1 với Mentor, Gia hạn Deadline (+24h), Điểm thưởng bài tập hoặc Khiên bảo vệ Streak.');
     let claimedBadgeHtml = '';
     if (claimed) {
-      const giftObj = ACADEMIC_GIFTS_2010.find(g => g.id === claimed.giftId) || ACADEMIC_GIFTS_2010[0];
-      const shortTitle = escapeHTML(claimed.shortTitle || giftObj.shortTitle || claimed.giftTitle || '');
-      const code = escapeHTML(claimed.claimCode || '');
-      const isUsed = Boolean(claimed.used);
+      const giftObj = ACADEMIC_GIFTS_2010.find(g => g.gift_id === claimed.gift_id) || ACADEMIC_GIFTS_2010[0];
+      const shortTitle = escapeHTML(claimed.short_title || giftObj.shortTitle || claimed.gift_name || '');
+      const code = escapeHTML(claimed.claim_code || '');
+      const isUsed = claimed.status === 'used' || Boolean(claimed.used_at);
       const statusBadge = isUsed 
-        ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20">⚪ Đã dùng</span>'
-        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">🟢 Sẵn sàng sử dụng</span>';
+        ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 whitespace-nowrap">⚪ Đã dùng</span>'
+        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">🟢 Sẵn sàng sử dụng</span>';
 
       claimedBadgeHtml = `
-        <div class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface/90 border border-hairline text-xs text-ink shadow-xs">
+        <div class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface/90 border border-hairline text-xs text-ink shadow-xs max-w-full">
           <span class="font-medium text-accent">🎁 Đặc quyền: <strong>${shortTitle}</strong></span>
-          <span class="font-mono text-[11px] text-ink-muted">(Mã: <span class="font-bold text-ink">${code}</span>)</span>
+          <span class="font-mono text-[11px] text-ink-muted break-all">(Mã: <span class="font-bold text-ink">${code}</span>)</span>
           ${statusBadge}
         </div>
       `;
@@ -883,32 +1170,32 @@ export function renderGift2010Banner(user) {
 
     return `
       <div id="banner-academic-privilege" class="bht-card relative overflow-hidden p-4 sm:p-5 border border-hairline bg-gradient-to-r from-accent-soft/40 via-surface to-accent-soft/20 shadow-xs animate-fade-in">
-        <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div class="space-y-1 max-w-2xl">
-            <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent-soft text-accent border border-accent/20">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent-soft text-accent border border-accent/20 whitespace-nowrap">
                 <span>🎁</span>
-                <span>Hộp Quà Đặc Quyền Học Thuật</span>
+                <span>${boxSubtitle}</span>
               </span>
-              <span class="text-[11px] font-mono text-ink-muted">Ban Học Thuật VNUF2</span>
+              <span class="text-[11px] font-mono text-ink-muted whitespace-nowrap">Ban Học Thuật VNUF2</span>
             </div>
 
-            <h3 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">
-              Đặc Quyền Chuyên Môn & Hỗ Trợ Kỹ Thuật Dành Cho Thành Viên
+            <h3 class="bht-heading-serif text-base sm:text-lg font-bold text-ink leading-snug">
+              ${boxTitle}
             </h3>
 
             <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
-              Bạn có thể sử dụng các thẻ đặc quyền: Hỗ trợ VIP Debug 1-1 với Mentor, Gia hạn Deadline (+24h), Điểm thưởng bài tập hoặc Khiên bảo vệ Streak.
+              ${boxDesc}
             </p>
           </div>
 
-          <div class="shrink-0 w-full sm:w-auto flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-2.5">
+          <div class="w-full lg:w-auto lg:max-w-sm flex flex-col items-stretch sm:items-start lg:items-end gap-2.5 min-w-0">
             ${claimed ? `
               ${claimedBadgeHtml}
               <button 
                 type="button" 
                 data-action="open-gift-modal" 
-                class="bht-btn bht-btn-secondary text-xs sm:text-sm font-semibold py-2 px-3.5 shadow-xs w-full sm:w-auto justify-center"
+                class="bht-btn bht-btn-secondary text-xs sm:text-sm font-semibold py-2 px-3.5 shadow-xs w-full sm:w-auto justify-center whitespace-nowrap"
                 title="Xem lại thẻ đặc quyền học thuật của bạn"
               >
                 <span>🎟️ Xem / Đổi Thẻ Quà</span>
@@ -917,7 +1204,7 @@ export function renderGift2010Banner(user) {
               <button 
                 type="button" 
                 data-action="open-gift-modal" 
-                class="bht-btn bht-btn-primary text-xs sm:text-sm font-bold py-2.5 px-4 shadow-sm w-full sm:w-auto justify-center active:scale-95 transition-transform"
+                class="bht-btn bht-btn-primary text-xs sm:text-sm font-bold py-2.5 px-4 shadow-sm w-full sm:w-auto justify-center active:scale-95 transition-transform whitespace-nowrap"
                 title="Mở hộp quà học thuật đặc quyền"
               >
                 <span class="animate-bounce mr-1">🎁</span>
@@ -937,10 +1224,10 @@ export function renderGift2010Banner(user) {
     if (isFemale) {
       let claimedBadgeHtml = '';
       if (claimed) {
-        const giftObj = ACADEMIC_GIFTS_2010.find(g => g.id === claimed.giftId) || ACADEMIC_GIFTS_2010[0];
-        const shortTitle = escapeHTML(claimed.shortTitle || giftObj.shortTitle || claimed.giftTitle || '');
-        const code = escapeHTML(claimed.claimCode || '');
-        const isUsed = Boolean(claimed.used);
+        const giftObj = ACADEMIC_GIFTS_2010.find(g => g.gift_id === claimed.gift_id) || ACADEMIC_GIFTS_2010[0];
+        const shortTitle = escapeHTML(claimed.short_title || giftObj.shortTitle || claimed.gift_name || '');
+        const code = escapeHTML(claimed.claim_code || '');
+        const isUsed = claimed.status === 'used' || Boolean(claimed.used_at);
         const statusBadge = isUsed 
           ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20">⚪ Đã dùng</span>'
           : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">🟢 Sẵn sàng sử dụng</span>';
@@ -962,17 +1249,17 @@ export function renderGift2010Banner(user) {
           <span class="bht-sparkle" style="top: 10px; right: 28%; animation-delay: 0.3s;">✨</span>
           <span class="bht-sparkle" style="bottom: 12px; left: 35%; animation-delay: 1.2s;">✨</span>
 
-          <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div class="space-y-1.5 max-w-2xl">
-              <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">
+          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1.5 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 whitespace-nowrap">
                   <span>🌸</span>
                   <span>20/10 • Ngày Phụ Nữ Việt Nam</span>
                 </span>
-                <span class="text-[11px] font-mono text-ink-muted">Dành riêng cho bóng hồng VNUF2</span>
+                <span class="text-[11px] font-mono text-ink-muted whitespace-nowrap">Dành riêng cho bóng hồng VNUF2</span>
               </div>
 
-              <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">
+              <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink leading-snug">
                 Thân chúc bạn ${fullName} ngày 20/10 ngập tràn niềm vui & rực rỡ! 💐
               </h3>
 
@@ -981,7 +1268,7 @@ export function renderGift2010Banner(user) {
               </p>
             </div>
 
-            <div class="shrink-0 w-full sm:w-auto flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-2.5">
+            <div class="w-full lg:w-auto lg:max-w-sm flex flex-col items-stretch sm:items-start lg:items-end gap-2.5 min-w-0">
               ${claimed ? `
                 ${claimedBadgeHtml}
                 <button 
@@ -1129,8 +1416,8 @@ export function renderGift2010Banner(user) {
  * @returns {string} Chuỗi HTML
  */
 export function renderGift2010UnboxingStage(giftData, user) {
-  const userName = escapeHTML(user ? (user.hoTen || user.HoTen || 'Bạn') : 'Bạn');
-  const targetGiftId = giftData ? giftData.giftId : ACADEMIC_GIFTS_2010[0].id;
+  const userName = escapeHTML(user ? (user.full_name || 'Bạn') : 'Bạn');
+  const targetGiftId = giftData ? giftData.gift_id : ACADEMIC_GIFTS_2010[0].gift_id;
 
   return `
     <div class="bht-petals-container pointer-events-none absolute inset-0 overflow-hidden z-0">
@@ -1259,7 +1546,7 @@ export function startGiftCardShuffleAnimation(modalBody, giftData, user, onCompl
   }
 
   const cards = [card0, card1, card2];
-  const targetGiftId = giftData ? giftData.giftId : ACADEMIC_GIFTS_2010[0].id;
+  const targetGiftId = giftData ? giftData.gift_id : ACADEMIC_GIFTS_2010[0].gift_id;
   const winnerCard = cards.find(c => c.getAttribute('data-gift-id') === targetGiftId) || card0;
   const loserCards = cards.filter(c => c !== winnerCard);
 
@@ -1357,12 +1644,12 @@ export function renderGift2010ModalContent(giftData, user) {
 
   const campaign = getActiveCampaign();
   const isOct20 = Boolean(campaign && campaign.id === 'OCT20');
-  const matched = ACADEMIC_GIFTS_2010.find(g => g.id === giftData.giftId) || ACADEMIC_GIFTS_2010[0];
-  const claimCode = escapeHTML(giftData.claimCode || '');
-  const userName = escapeHTML(user ? (user.hoTen || user.HoTen || 'Bạn') : 'Bạn');
-  const mssv = escapeHTML(user ? (user.mssv || user.MSSV || user.id || '') : '');
-  const isUsed = Boolean(giftData.used);
-  const formattedClaimDate = formatClaimDate(giftData.claimedAt) || formatClaimDate(new Date().toISOString());
+  const matched = ACADEMIC_GIFTS_2010.find(g => g.gift_id === giftData.gift_id) || ACADEMIC_GIFTS_2010[0];
+  const claimCode = escapeHTML(giftData.claim_code || '');
+  const userName = escapeHTML(user ? (user.full_name || 'Bạn') : 'Bạn');
+  const mssv = escapeHTML(user ? (user.mssv || user.id || '') : '');
+  const isUsed = giftData.status === 'used' || Boolean(giftData.used_at);
+  const formattedClaimDate = formatClaimDate(giftData.claimed_at) || formatClaimDate(new Date().toISOString());
 
   // Lựa chọn câu chúc ban đầu
   const initialWish = isOct20 ? FEMALE_IT_WISHES_2010[0] : 'Chúc bạn luôn giữ vững ngọn lửa đam mê, học tập xuất sắc, code mượt mà không bug và gặt hái nhiều thành công cùng Ban Học Thuật!';
@@ -1449,7 +1736,7 @@ export function renderGift2010ModalContent(giftData, user) {
               </div>
               <div class="min-w-0">
                 <h4 class="font-bold text-xs sm:text-sm md:text-base text-ink leading-snug">
-                  ${escapeHTML(giftData.giftTitle || matched.title)}
+                  ${escapeHTML(giftData.gift_name || matched.title)}
                 </h4>
                 <p class="text-[10px] sm:text-[11px] text-ink-muted">Đặc quyền học thuật Ban Học Thuật</p>
               </div>
@@ -1553,25 +1840,28 @@ export function renderGift2010ModalContent(giftData, user) {
  */
 export async function resetGiftForUser(user) {
   if (!user) return;
-  const mssv = String(user.mssv || user.MSSV || user.id || '').trim().toUpperCase();
+  const mssv = String(user.mssv || user.id || '').trim().toUpperCase();
 
   // 1. Xóa cache localStorage
   try {
     if (typeof localStorage !== 'undefined' && mssv) {
       localStorage.removeItem(`bht_gift_2010_${mssv}`);
+      localStorage.removeItem(`bht_claimed_gift_${mssv}`);
     }
   } catch (e) {}
 
   // 2. Xóa trong user object & appState
-  user.gift2010 = null;
-  delete user.gift2010;
-  if (appState.user) {
-    appState.user.gift2010 = null;
+  user.member_gifts = [];
+  if (appState.user && String(appState.user.mssv || '').trim().toUpperCase() === mssv) {
+    appState.user.member_gifts = [];
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem('bht_user', JSON.stringify(appState.user));
       }
     } catch (e) {}
+  }
+  if (Array.isArray(appState.member_gifts)) {
+    appState.member_gifts = appState.member_gifts.filter(g => String(g.mssv || '').trim().toUpperCase() !== mssv);
   }
 
   try {
@@ -1579,8 +1869,8 @@ export async function resetGiftForUser(user) {
       const viewingAs = sessionStorage.getItem('bht_viewing_as_member');
       if (viewingAs && viewingAs !== 'true') {
         const parsed = JSON.parse(viewingAs);
-        if (parsed && String(parsed.mssv || '').toUpperCase() === mssv) {
-          parsed.gift2010 = null;
+        if (parsed && String(parsed.mssv || '').trim().toUpperCase() === mssv) {
+          parsed.member_gifts = [];
           sessionStorage.setItem('bht_viewing_as_member', JSON.stringify(parsed));
         }
       }
@@ -1593,12 +1883,20 @@ export async function resetGiftForUser(user) {
       const storeStr = localStorage.getItem('bht_mock_store');
       if (storeStr) {
         const parsed = JSON.parse(storeStr);
-        if (parsed.members) {
-          const m = parsed.members.find(x => x.MSSV === mssv);
+        let changed = false;
+        if (Array.isArray(parsed.members)) {
+          const m = parsed.members.find(x => String(x.mssv || '').trim().toUpperCase() === mssv);
           if (m) {
-            m.gift2010 = null;
-            localStorage.setItem('bht_mock_store', JSON.stringify(parsed));
+            m.member_gifts = [];
+            changed = true;
           }
+        }
+        if (Array.isArray(parsed.member_gifts)) {
+          parsed.member_gifts = parsed.member_gifts.filter(g => String(g.mssv || '').trim().toUpperCase() !== mssv);
+          changed = true;
+        }
+        if (changed) {
+          localStorage.setItem('bht_mock_store', JSON.stringify(parsed));
         }
       }
     }
@@ -1617,20 +1915,25 @@ export async function resetGiftForUser(user) {
  */
 export async function switchGiftTypeForUser(user, targetGiftId) {
   if (!user || !targetGiftId) return null;
-  const mssv = String(user.mssv || user.MSSV || user.id || '').trim().toUpperCase();
-  const matched = ACADEMIC_GIFTS_2010.find(g => g.id === targetGiftId) || ACADEMIC_GIFTS_2010[0];
+  const mssv = String(user.mssv || user.id || '').trim().toUpperCase();
+  const matched = ACADEMIC_GIFTS_2010.find(g => g.gift_id === targetGiftId) || ACADEMIC_GIFTS_2010[0];
 
   const existing = getClaimedGift(user) || getDeterministicGiftForUser(user);
-  const claimCode = existing ? existing.claimCode : `ITC2010-${Math.floor(10000 + Math.random() * 90000)}-${Math.floor(100 + Math.random() * 900)}`;
+  const claimCode = existing ? existing.claim_code : `ITC2010-${Math.floor(10000 + Math.random() * 90000)}-${Math.floor(100 + Math.random() * 900)}`;
 
-  const newGiftData = {
-    giftId: matched.id,
-    giftTitle: matched.title,
-    shortTitle: matched.shortTitle,
-    claimCode: claimCode,
-    claimedAt: new Date().toISOString(),
-    used: false
-  };
+  const newGiftData = normalizeGiftObject({
+    mssv,
+    gift_id: matched.gift_id,
+    gift_name: matched.title,
+    gift_type: matched.gift_id,
+    short_title: matched.shortTitle,
+    campaign_id: getActiveCampaignId() || 'OCT20',
+    claim_code: claimCode,
+    status: 'active',
+    claimed_at: new Date().toISOString(),
+    used_at: null,
+    applied_session_id: null
+  });
 
   try {
     if (typeof localStorage !== 'undefined' && mssv) {
@@ -1638,9 +1941,9 @@ export async function switchGiftTypeForUser(user, targetGiftId) {
     }
   } catch (e) {}
 
-  user.gift2010 = newGiftData;
-  if (appState.user) {
-    appState.user.gift2010 = newGiftData;
+  user.member_gifts = [newGiftData];
+  if (appState.user && String(appState.user.mssv || '').trim().toUpperCase() === mssv) {
+    appState.user.member_gifts = [newGiftData];
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem('bht_user', JSON.stringify(appState.user));
@@ -1653,8 +1956,8 @@ export async function switchGiftTypeForUser(user, targetGiftId) {
       const viewingAs = sessionStorage.getItem('bht_viewing_as_member');
       if (viewingAs && viewingAs !== 'true') {
         const parsed = JSON.parse(viewingAs);
-        if (parsed && String(parsed.mssv || '').toUpperCase() === mssv) {
-          parsed.gift2010 = newGiftData;
+        if (parsed && String(parsed.mssv || '').trim().toUpperCase() === mssv) {
+          parsed.member_gifts = [newGiftData];
           sessionStorage.setItem('bht_viewing_as_member', JSON.stringify(parsed));
         }
       }
