@@ -9,78 +9,102 @@
  * 4. Phát gửi thư hàng loạt với tính năng CHỌN TỪNG NGƯỜI NHẬN (Bulk Dispatch Queue)
  */
 
-import { callApi, broadcastDataSync, setActiveCampaign } from '../../services/api.js';
+import {
+  callApi,
+  broadcastDataSync,
+  setActiveCampaign,
+  getPrivilegeBoxConfig,
+  savePrivilegeBoxConfig,
+  updateMemberGiftStatus,
+  grantMemberGift
+} from '../../services/api.js';
 import { appState } from '../store.js';
 import { showToast, setButtonLoading } from '../ui.js';
 import { renderAdminCampaignTabContent } from '../templates/campaignTemplates.js';
 import { renderAdminCampaignSelector, syncCornerFlower } from '../gift2010.js';
 import { renderCampaignTabSkeleton } from '../skeleton.js';
 
-// Danh sách chiến dịch mặc định (Fallback an toàn trên Production khi backend chưa trả về kịp)
+// Danh sách chiến dịch mặc định (Chuẩn bảng campaigns Supabase v2.2: campaign_id, title, start_date, end_date, is_active, config)
 const DEFAULT_FALLBACK_CAMPAIGNS = [
   {
-    id: 'OCT20',
+    campaign_id: 'OCT20',
     title: 'Hộp Quà 20/10 · Tôn Vinh Nữ Sinh VNUF2',
-    subtitle: 'Dành riêng cho bóng hồng công nghệ VNUF2',
-    targetAudience: 'female',
-    icon: '🌸',
-    startDate: '2026-10-20T00:00',
-    endDate: '2026-10-21T23:59',
-    emailSubject: '[VNUF2-ITC] Thân chúc bạn ngày 20/10 rực rỡ & Món quà học thuật đặc biệt 🌸',
-    emailTemplate: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nNhân ngày 20/10, Ban Học Thuật thân chúc bạn luôn xinh đẹp, tự tin và ngập tràn niềm vui!\n\nBan gửi tặng riêng bạn một Hộp quà Học thuật đặc quyền. Đăng nhập cổng {LinkWeb} để tự tay mở quà nhé!\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
-    gifts: [
-      { id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', shortTitle: 'Gia hạn +24h', description: 'Gia hạn thêm 24 giờ cho bài tập bất kỳ.' },
-      { id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', shortTitle: 'Cộng 10đ Quiz', description: 'Cộng thêm 10 điểm vào bài trắc nghiệm.' },
-      { id: 'DEBUG_VIP', icon: '💻', title: 'Suất VIP Debug Code 1-1', shortTitle: 'VIP Debug 1-1', description: 'Hỗ trợ debug trực tiếp cùng Trưởng Ban.' }
-    ]
+    start_date: '2026-10-20T00:00',
+    end_date: '2026-10-21T23:59',
+    is_active: true,
+    config: {
+      subtitle: 'Dành riêng cho bóng hồng công nghệ VNUF2',
+      target_audience: 'female',
+      icon: '🌸',
+      email_subject: '[VNUF2-ITC] Thân chúc bạn ngày 20/10 rực rỡ & Món quà học thuật đặc biệt 🌸',
+      email_template: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nNhân ngày 20/10, Ban Học Thuật thân chúc bạn luôn xinh đẹp, tự tin và ngập tràn niềm vui!\n\nBan gửi tặng riêng bạn một Hộp quà Học thuật đặc quyền. Đăng nhập cổng {LinkWeb} để tự tay mở quà nhé!\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
+      web_link: '',
+      gifts: [
+        { gift_id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', short_title: 'Gia hạn +24h', description: 'Gia hạn thêm 24 giờ cho bài tập bất kỳ.' },
+        { gift_id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', short_title: 'Cộng 10đ Quiz', description: 'Cộng thêm 10 điểm vào bài trắc nghiệm.' },
+        { gift_id: 'DEBUG_VIP', icon: '💻', title: 'Suất VIP Debug Code 1-1', short_title: 'VIP Debug 1-1', description: 'Hỗ trợ debug trực tiếp cùng Trưởng Ban.' }
+      ]
+    }
   },
   {
-    id: 'TET',
+    campaign_id: 'TET',
     title: 'Lì Xì Học Thuật Khai Xuân VNUF2',
-    subtitle: 'Khai xuân như ý · Lộc mã vinh quy',
-    targetAudience: 'all',
-    icon: '🧧',
-    startDate: '2027-02-06T00:00',
-    endDate: '2027-02-15T23:59',
-    emailSubject: '[VNUF2-ITC] Lì Xì Học Thuật Khai Xuân - May Mắn & Khởi Sắc 🧧',
-    emailTemplate: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nNhân dịp Năm Mới, Ban Học Thuật chúc bạn khai xuân như ý, học tập xuất sắc và gặt hái nhiều thành công!\n\nBan gửi tặng bạn phong bao lì xì học thuật tại: {LinkWeb}\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
-    gifts: [
-      { id: 'LIXI_15PT', icon: '🧧', title: 'Bao Lì Xì +15 Điểm Quiz', shortTitle: 'Lì xì +15đ', description: 'Cộng 15 điểm vào bài thi khai xuân.' },
-      { id: 'EXTEND_48H', icon: '⏳', title: 'Thẻ Đặc Quyền +48H Deadline', shortTitle: 'Gia hạn +48h', description: 'Thong thả du xuân, gia hạn thêm 48 giờ.' },
-      { id: 'VIP_TET', icon: '✨', title: 'Suất Code Review Đầu Năm', shortTitle: 'Review 1-1', description: 'Được Ban Chủ nhiệm review code 1-1.' }
-    ]
+    start_date: '2027-02-06T00:00',
+    end_date: '2027-02-15T23:59',
+    is_active: false,
+    config: {
+      subtitle: 'Khai xuân như ý · Lộc mã vinh quy',
+      target_audience: 'all',
+      icon: '🧧',
+      email_subject: '[VNUF2-ITC] Lì Xì Học Thuật Khai Xuân - May Mắn & Khởi Sắc 🧧',
+      email_template: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nNhân dịp Năm Mới, Ban Học Thuật chúc bạn khai xuân như ý, học tập xuất sắc và gặt hái nhiều thành công!\n\nBan gửi tặng bạn phong bao lì xì học thuật tại: {LinkWeb}\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
+      web_link: '',
+      gifts: [
+        { gift_id: 'LIXI_15PT', icon: '🧧', title: 'Bao Lì Xì +15 Điểm Quiz', short_title: 'Lì xì +15đ', description: 'Cộng 15 điểm vào bài thi khai xuân.' },
+        { gift_id: 'EXTEND_48H', icon: '⏳', title: 'Thẻ Đặc Quyền +48H Deadline', short_title: 'Gia hạn +48h', description: 'Thong thả du xuân, gia hạn thêm 48 giờ.' },
+        { gift_id: 'VIP_TET', icon: '✨', title: 'Suất Code Review Đầu Năm', short_title: 'Review 1-1', description: 'Được Ban Chủ nhiệm review code 1-1.' }
+      ]
+    }
   },
   {
-    id: 'MARCH8',
+    campaign_id: 'MARCH8',
     title: 'Hộp Quà 8/3 · Ngày Quốc Tế Phụ Nữ',
-    subtitle: 'Tôn vinh bóng hồng công nghệ Ban Học Thuật',
-    targetAudience: 'female',
-    icon: '🌷',
-    startDate: '2027-03-08T00:00',
-    endDate: '2027-03-09T23:59',
-    emailSubject: '[VNUF2-ITC] Chúc mừng Ngày Quốc Tế Phụ Nữ 8/3 🌷',
-    emailTemplate: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nChúc bạn ngày 8/3 rạng rỡ, tự tin và ngập tràn hạnh phúc!\n\nĐăng nhập cổng {LinkWeb} để mở quà 8/3 nhé!\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
-    gifts: [
-      { id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', shortTitle: 'Gia hạn +24h', description: 'Gia hạn thêm 24 giờ cho bài tập.' },
-      { id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', shortTitle: 'Cộng 10đ Quiz', description: 'Cộng thêm 10 điểm vào bài trắc nghiệm.' },
-      { id: 'DEBUG_VIP', icon: '💻', title: 'Suất VIP Debug Code 1-1', shortTitle: 'VIP Debug 1-1', description: 'Hỗ trợ debug trực tiếp cùng Trưởng Ban.' }
-    ]
+    start_date: '2027-03-08T00:00',
+    end_date: '2027-03-09T23:59',
+    is_active: false,
+    config: {
+      subtitle: 'Tôn vinh bóng hồng công nghệ Ban Học Thuật',
+      target_audience: 'female',
+      icon: '🌷',
+      email_subject: '[VNUF2-ITC] Chúc mừng Ngày Quốc Tế Phụ Nữ 8/3 🌷',
+      email_template: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nChúc bạn ngày 8/3 rạng rỡ, tự tin và ngập tràn hạnh phúc!\n\nĐăng nhập cổng {LinkWeb} để mở quà 8/3 nhé!\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
+      web_link: '',
+      gifts: [
+        { gift_id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', short_title: 'Gia hạn +24h', description: 'Gia hạn thêm 24 giờ cho bài tập.' },
+        { gift_id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', short_title: 'Cộng 10đ Quiz', description: 'Cộng thêm 10 điểm vào bài trắc nghiệm.' },
+        { gift_id: 'DEBUG_VIP', icon: '💻', title: 'Suất VIP Debug Code 1-1', short_title: 'VIP Debug 1-1', description: 'Hỗ trợ debug trực tiếp cùng Trưởng Ban.' }
+      ]
+    }
   },
   {
-    id: 'ANNIVERSARY',
+    campaign_id: 'ANNIVERSARY',
     title: 'Quà Tri Ân Sinh Nhật CLB Tin Học VNUF2',
-    subtitle: 'Tự hào truyền thống học thuật & sáng tạo',
-    targetAudience: 'all',
-    icon: '🎂',
-    startDate: '2027-05-15T00:00',
-    endDate: '2027-05-20T23:59',
-    emailSubject: '[VNUF2-ITC] Mừng Sinh Nhật CLB - Nhận Quà Tri Ân Đặc Biệt 🎂',
-    emailTemplate: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nChúc mừng sinh nhật CLB Tin học VNUF2! Cảm ơn bạn đã luôn đồng hành cùng Ban Học Thuật.\n\nNhận quà tri ân tại: {LinkWeb}\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
-    gifts: [
-      { id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', shortTitle: 'Cộng 10đ Quiz', description: 'Cộng điểm sinh nhật CLB.' },
-      { id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', shortTitle: 'Gia hạn +24h', description: 'Gia hạn bài tập thêm 24h.' },
-      { id: 'STREAK_SHIELD', icon: '🛡️', title: 'Khiên Bảo Lưu Streak Học Tập', shortTitle: 'Khiên Streak', description: 'Bảo lưu chuỗi ngày sinh hoạt khi vắng mặt.' }
-    ]
+    start_date: '2027-05-15T00:00',
+    end_date: '2027-05-20T23:59',
+    is_active: false,
+    config: {
+      subtitle: 'Tự hào truyền thống học thuật & sáng tạo',
+      target_audience: 'all',
+      icon: '🎂',
+      email_subject: '[VNUF2-ITC] Mừng Sinh Nhật CLB - Nhận Quà Tri Ân Đặc Biệt 🎂',
+      email_template: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nChúc mừng sinh nhật CLB Tin học VNUF2! Cảm ơn bạn đã luôn đồng hành cùng Ban Học Thuật.\n\nNhận quà tri ân tại: {LinkWeb}\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
+      web_link: '',
+      gifts: [
+        { gift_id: 'BONUS_10PT', icon: '⭐', title: 'Voucher +10 Điểm Trắc Nghiệm', short_title: 'Cộng 10đ Quiz', description: 'Cộng điểm sinh nhật CLB.' },
+        { gift_id: 'EXTEND_24H', icon: '⏳', title: 'Thẻ Gia Hạn Deadline +24H', short_title: 'Gia hạn +24h', description: 'Gia hạn bài tập thêm 24h.' },
+        { gift_id: 'STREAK_SHIELD', icon: '🛡️', title: 'Khiên Bảo Lưu Streak Học Tập', short_title: 'Khiên Streak', description: 'Bảo lưu chuỗi ngày sinh hoạt khi vắng mặt.' }
+      ]
+    }
   }
 ];
 
@@ -90,6 +114,11 @@ export let adminActiveCampaignId = 'OCT20';
 export let adminSelectedCampaignId = 'OCT20';
 export let adminLastEmailDispatch = null;
 export let adminCampaignsLoaded = false;
+export let adminMemberGiftsList = [];
+export let adminCampaignActiveSubTab = 'gifts';
+export let adminPrivilegeBoxConfig = null;
+export let adminGiftFilterStatus = 'ALL';
+export let adminGiftSearchKeyword = '';
 
 // Bản đồ lưu trữ tập hợp MSSV được chọn gửi email theo từng chiến dịch: { [campaignId]: Set<mssv> }
 export const adminRecipientSelectionMap = {};
@@ -114,15 +143,37 @@ export async function loadAdminCampaigns(force = false) {
 
   const sanitizeCampaigns = (list) => {
     return (list || []).map(c => {
-      let tpl = c.emailTemplate;
+      const cid = c.campaign_id;
+      const fb = DEFAULT_FALLBACK_CAMPAIGNS.find(f => f.campaign_id === cid);
+      const rawConfig = (typeof c.config === 'string')
+        ? (() => { try { return JSON.parse(c.config); } catch { return {}; } })()
+        : (c.config && typeof c.config === 'object' ? c.config : {});
+      const fbConfig = fb ? fb.config : {};
+
+      let tpl = rawConfig.email_template || fbConfig.email_template || '';
       if (tpl && typeof tpl === 'string' && (tpl.includes('<div style=') || tpl.includes('<h2 style=') || tpl.includes('<blockquote'))) {
-        const fb = DEFAULT_FALLBACK_CAMPAIGNS.find(f => f.id === c.id);
-        tpl = fb ? fb.emailTemplate : '';
+        tpl = fbConfig.email_template || '';
       }
+
+      const mergedConfig = {
+        ...fbConfig,
+        ...rawConfig,
+        email_subject: rawConfig.email_subject || fbConfig.email_subject || '',
+        email_template: tpl,
+        target_audience: rawConfig.target_audience || fbConfig.target_audience || 'all',
+        icon: rawConfig.icon || fbConfig.icon || '🎁',
+        subtitle: rawConfig.subtitle || fbConfig.subtitle || '',
+        web_link: rawConfig.web_link || fbConfig.web_link || '',
+        gifts: Array.isArray(rawConfig.gifts) ? rawConfig.gifts : (fbConfig.gifts || [])
+      };
+
       return {
-        ...c,
-        emailSubject: c.emailSubject || c.subject || '',
-        emailTemplate: tpl
+        campaign_id: cid,
+        title: c.title || (fb ? fb.title : cid),
+        start_date: c.start_date || (fb ? fb.start_date : null),
+        end_date: c.end_date || (fb ? fb.end_date : null),
+        is_active: Boolean(c.is_active),
+        config: mergedConfig
       };
     });
   };
@@ -132,13 +183,15 @@ export async function loadAdminCampaigns(force = false) {
     if (res && res.success && res.data) {
       if (Array.isArray(res.data)) {
         adminCampaignsList = res.data.length > 0 ? sanitizeCampaigns(res.data) : DEFAULT_FALLBACK_CAMPAIGNS;
-        adminActiveCampaignId = res.activeCampaignId || 'OCT20';
+        const activeRow = adminCampaignsList.find(c => c.is_active);
+        adminActiveCampaignId = (activeRow && activeRow.campaign_id) || res.active_campaign_id || 'NONE';
       } else {
         adminCampaignsList = (Array.isArray(res.data.campaigns) && res.data.campaigns.length > 0)
           ? sanitizeCampaigns(res.data.campaigns)
           : DEFAULT_FALLBACK_CAMPAIGNS;
-        adminActiveCampaignId = res.data.activeCampaignId || res.activeCampaignId || 'OCT20';
-        adminLastEmailDispatch = res.data.lastEmailDispatch || null;
+        const activeRow = adminCampaignsList.find(c => c.is_active);
+        adminActiveCampaignId = (activeRow && activeRow.campaign_id) || res.data.active_campaign_id || res.active_campaign_id || 'NONE';
+        adminLastEmailDispatch = res.data.last_email_dispatch || res.data.lastEmailDispatch || null;
       }
 
       if (!adminSelectedCampaignId || adminSelectedCampaignId === 'NONE') {
@@ -150,8 +203,44 @@ export async function loadAdminCampaigns(force = false) {
     adminCampaignsList = DEFAULT_FALLBACK_CAMPAIGNS;
   }
 
+  // Tải danh sách quà tặng đã nhận của thành viên (Member Gift Claims) & cấu hình Kho quà
+  try {
+    const [giftsRes, boxCfgRes] = await Promise.all([
+      callApi('getMemberGifts', { all: true }, { skipCache: force }),
+      getPrivilegeBoxConfig({ skipCache: force })
+    ]);
+    if (giftsRes && giftsRes.success && Array.isArray(giftsRes.data)) {
+      adminMemberGiftsList = giftsRes.data;
+    }
+    if (boxCfgRes && boxCfgRes.success && boxCfgRes.data) {
+      adminPrivilegeBoxConfig = boxCfgRes.data;
+      appState.privilegeBoxConfig = boxCfgRes.data;
+    }
+  } catch (err) {
+    console.warn('Không thể tải danh sách member gifts / cấu hình kho quà:', err);
+  }
+
   adminCampaignsLoaded = true;
   renderAdminCampaignsView();
+}
+
+/**
+ * Lấy danh sách thành viên hợp lệ theo cấu hình chiến dịch (Supabase v2.2 snake_case)
+ * @param {Array} members
+ * @param {Object} campaign
+ */
+function getCampaignEligibleMembers(members, campaign) {
+  const targetAudience = (campaign && campaign.config && campaign.config.target_audience) || 'all';
+  const isFemaleTarget = targetAudience === 'female';
+  const targetMembers = (members || []).filter(m => {
+    if (m.is_active === false) return false;
+    if (isFemaleTarget) {
+      return String(m.gender || '').trim().toLowerCase() === 'female';
+    }
+    return true;
+  });
+  const validEmailMembers = targetMembers.filter(m => m.email && String(m.email).includes('@'));
+  return { targetMembers, validEmailMembers };
 }
 
 /**
@@ -171,19 +260,12 @@ export function renderAdminCampaignsView() {
   const contentContainer = document.getElementById('admin-campaign-tab-content') || tabEl;
   const members = appState.members || [];
 
-  const currentCamp = adminCampaignsList.find(c => c.id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
-  const isFemaleTarget = (currentCamp.targetAudience === 'female');
-  const targetMembers = members.filter(m => {
-    if (isFemaleTarget) {
-      return String(m.Sex || '').trim().toLowerCase() === 'female';
-    }
-    return true;
-  });
-  const validEmailMembers = targetMembers.filter(m => m.Email && String(m.Email).includes('@'));
+  const currentCamp = adminCampaignsList.find(c => c.campaign_id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
+  const { validEmailMembers } = getCampaignEligibleMembers(members, currentCamp);
 
   // Khởi tạo danh sách người nhận được chọn nếu chưa có
   if (!adminRecipientSelectionMap[adminSelectedCampaignId]) {
-    adminRecipientSelectionMap[adminSelectedCampaignId] = new Set(validEmailMembers.map(m => m.MSSV));
+    adminRecipientSelectionMap[adminSelectedCampaignId] = new Set(validEmailMembers.map(m => m.mssv));
   }
   const currentSelectedSet = adminRecipientSelectionMap[adminSelectedCampaignId];
 
@@ -193,16 +275,34 @@ export function renderAdminCampaignsView() {
     selectedCampaignId: adminSelectedCampaignId,
     members: members,
     lastDispatch: adminLastEmailDispatch,
-    selectedMssvs: Array.from(currentSelectedSet)
+    selectedMssvs: Array.from(currentSelectedSet),
+    memberGifts: adminMemberGiftsList,
+    activeSubTab: adminCampaignActiveSubTab,
+    privilegeBoxConfig: adminPrivilegeBoxConfig,
+    giftFilterStatus: adminGiftFilterStatus,
+    giftSearchKeyword: adminGiftSearchKeyword
   });
 
-  // Tự động gắn sự kiện input để Live Preview phản hồi gõ phím theo thời gian thực
+  // Tự động gắn sự kiện input để Live Preview / Tìm kiếm phản hồi theo thời gian thực
   const subjInput = document.getElementById('admin-campaign-email-subject');
   const bodyInput = document.getElementById('admin-campaign-email-body');
   const linkInput = document.getElementById('admin-campaign-web-link');
+  const giftSearchInput = document.getElementById('admin-gift-search-input');
   if (subjInput) subjInput.addEventListener('input', handleUpdateCampaignEmailPreview);
   if (bodyInput) bodyInput.addEventListener('input', handleUpdateCampaignEmailPreview);
   if (linkInput) linkInput.addEventListener('input', handleUpdateCampaignEmailPreview);
+  if (giftSearchInput) {
+    giftSearchInput.addEventListener('input', (e) => {
+      adminGiftSearchKeyword = e.target.value || '';
+      renderAdminCampaignsView();
+      const restored = document.getElementById('admin-gift-search-input');
+      if (restored) {
+        restored.focus();
+        const len = restored.value.length;
+        restored.setSelectionRange(len, len);
+      }
+    });
+  }
 }
 
 /**
@@ -225,6 +325,10 @@ export async function handleSwitchAdminCampaign(campaignId, triggerBtn = null) {
     if (res && res.success) {
       adminActiveCampaignId = campaignId;
       adminSelectedCampaignId = campaignId;
+      adminCampaignsList = adminCampaignsList.map(c => ({
+        ...c,
+        is_active: c.campaign_id === campaignId
+      }));
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('bht_active_campaign', campaignId);
       }
@@ -258,9 +362,10 @@ export async function handleSelectAdminCampaign(campaignId, triggerBtn = null) {
     if (btn) setButtonLoading(btn, true);
 
     try {
-      const res = await callApi('setActiveCampaign', { campaignId: 'NONE' });
+      const res = await callApi('setActiveCampaign', { campaign_id: 'NONE' });
       if (res && res.success) {
         adminActiveCampaignId = 'NONE';
+        adminCampaignsList = adminCampaignsList.map(c => ({ ...c, is_active: false }));
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('bht_active_campaign', 'NONE');
         }
@@ -314,17 +419,24 @@ export async function handleSaveCampaignSchedule(campaignId, triggerBtn = null) 
   if (btn) setButtonLoading(btn, true);
 
   try {
+    const existingCamp = adminCampaignsList.find(c => c.campaign_id === targetId) || {};
+    const existingConfig = (existingCamp.config && typeof existingCamp.config === 'object') ? existingCamp.config : {};
+    const updatedConfig = {
+      ...existingConfig,
+      schedule_date: startDate,
+      target_audience: targetAudience,
+      email_subject: emailSubject,
+      email_template: emailTemplate,
+      web_link: webLink
+    };
+
     const res = await callApi('saveCampaignConfig', {
-      campaignId: targetId,
-      startDate,
-      endDate,
-      scheduleDate: startDate,
-      targetAudience,
-      emailSubject,
-      subject: emailSubject,
-      emailTemplate,
-      webLink,
-      setActive: true
+      campaign_id: targetId,
+      title: existingCamp.title || targetId,
+      start_date: startDate,
+      end_date: endDate,
+      is_active: true,
+      config: updatedConfig
     });
 
     if (res && res.success) {
@@ -332,8 +444,16 @@ export async function handleSaveCampaignSchedule(campaignId, triggerBtn = null) 
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('bht_active_campaign', targetId);
       }
-      adminCampaignsList = adminCampaignsList.map(c => 
-        c.id === targetId ? { ...c, startDate, endDate, scheduleDate: startDate, targetAudience, emailSubject, subject: emailSubject, emailTemplate, webLink } : c
+      adminCampaignsList = adminCampaignsList.map(c =>
+        c.campaign_id === targetId
+          ? {
+              ...c,
+              start_date: startDate,
+              end_date: endDate,
+              is_active: true,
+              config: updatedConfig
+            }
+          : { ...c, is_active: false }
       );
 
       broadcastDataSync('activeCampaign');
@@ -381,18 +501,24 @@ export function handleUpdateCampaignEmailPreview() {
 
   if (!previewSubjectEl || !previewBodyEl) return;
 
-  const sampleName = 'Nguyễn Thu Trang';
-  const sampleMSSV = '2251120002';
-  const currentCamp = adminCampaignsList.find(c => c.id === adminSelectedCampaignId) || {
-    title: 'Hộp Quà May Mắn'
+  const currentCamp = adminCampaignsList.find(c => c.campaign_id === adminSelectedCampaignId) || {
+    title: 'Hộp Quà May Mắn',
+    config: {}
   };
+  const { validEmailMembers, targetMembers } = getCampaignEligibleMembers(appState.members || [], currentCamp);
+  const sampleMember = validEmailMembers[0] || targetMembers[0] || {
+    full_name: 'Nguyễn Thu Trang',
+    mssv: '2251120002'
+  };
+  const sampleName = sampleMember.full_name || 'Nguyễn Thu Trang';
+  const sampleMssv = sampleMember.mssv || '2251120002';
 
   const defaultWebOrigin = (typeof window !== 'undefined' && window.location && window.location.origin) 
     ? (window.location.origin + window.location.pathname) 
     : 'https://vnuf2-itc.edu.vn/app';
   const webLink = (linkInput && linkInput.value.trim()) 
     ? linkInput.value.trim() 
-    : (currentCamp.webLink || defaultWebOrigin);
+    : ((currentCamp.config && currentCamp.config.web_link) || defaultWebOrigin);
 
   if (ctaBtnEl) {
     ctaBtnEl.setAttribute('href', webLink);
@@ -403,7 +529,7 @@ export function handleUpdateCampaignEmailPreview() {
 
   previewSubjectEl.textContent = rawSubject
     .replace(/\{HoTen\}/g, sampleName)
-    .replace(/\{MSSV\}/g, sampleMSSV)
+    .replace(/\{MSSV\}/g, sampleMssv)
     .replace(/\{TenSuKien\}/g, currentCamp.title);
 
   const formattedBody = rawBody
@@ -411,7 +537,7 @@ export function handleUpdateCampaignEmailPreview() {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/\{HoTen\}/g, `<strong>${sampleName}</strong>`)
-    .replace(/\{MSSV\}/g, `<code class="font-mono text-accent font-semibold">${sampleMSSV}</code>`)
+    .replace(/\{MSSV\}/g, `<code class="font-mono text-accent font-semibold">${sampleMssv}</code>`)
     .replace(/\{TenSuKien\}/g, `<strong>${currentCamp.title}</strong>`)
     .replace(/\{LinkWeb\}/g, `<a href="${webLink}" target="_blank" rel="noopener noreferrer" class="text-accent underline font-mono break-all">${webLink}</a>`)
     .replace(/\n/g, '<br>');
@@ -447,11 +573,9 @@ export function handleToggleCampaignRecipientCheckbox(mssv, isChecked) {
  */
 export function handleToggleCampaignSelectAll(isChecked) {
   const members = appState.members || [];
-  const currentCamp = adminCampaignsList.find(c => c.id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
-  const isFemale = (currentCamp.targetAudience === 'female');
-  const validMssvs = members
-    .filter(m => (!isFemale || String(m.Sex || '').trim().toLowerCase() === 'female') && m.Email && String(m.Email).includes('@'))
-    .map(m => m.MSSV);
+  const currentCamp = adminCampaignsList.find(c => c.campaign_id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
+  const { validEmailMembers } = getCampaignEligibleMembers(members, currentCamp);
+  const validMssvs = validEmailMembers.map(m => m.mssv);
 
   if (!adminRecipientSelectionMap[adminSelectedCampaignId]) {
     adminRecipientSelectionMap[adminSelectedCampaignId] = new Set();
@@ -497,11 +621,10 @@ export function handleDeselectAllCampaignRecipients() {
  */
 function updateCampaignRecipientSelectionUI() {
   const members = appState.members || [];
-  const currentCamp = adminCampaignsList.find(c => c.id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
-  const isFemale = (currentCamp.targetAudience === 'female');
-  const validEmailMembers = members.filter(m => (!isFemale || String(m.Sex || '').trim().toLowerCase() === 'female') && m.Email && String(m.Email).includes('@'));
+  const currentCamp = adminCampaignsList.find(c => c.campaign_id === adminSelectedCampaignId) || adminCampaignsList[0] || {};
+  const { validEmailMembers } = getCampaignEligibleMembers(members, currentCamp);
   const set = adminRecipientSelectionMap[adminSelectedCampaignId] || new Set();
-  const selectedCount = validEmailMembers.filter(m => set.has(m.MSSV)).length;
+  const selectedCount = validEmailMembers.filter(m => set.has(m.mssv)).length;
   const isAll = (validEmailMembers.length > 0 && selectedCount === validEmailMembers.length);
 
   // 1. Cập nhật Badge số lượng
@@ -566,23 +689,172 @@ export async function handleDispatchCampaignBulkEmail(campaignId, triggerBtn = n
 
   try {
     const res = await callApi('sendEventBulkEmail', {
-      campaignId: targetId,
+      campaign_id: targetId,
       subject,
       template,
-      targetFilter,
-      webLink,
-      selectedMssvs
+      target_filter: targetFilter,
+      web_link: webLink,
+      selected_mssvs: selectedMssvs
     });
 
     if (res && res.success && res.data) {
       adminLastEmailDispatch = res.data;
-      showToast(res.message || `Đã phát gửi thành công ${res.data.sentCount} email!`, 'success');
+      const sentCount = res.data.sent_count ?? res.data.sentCount ?? selectedMssvs.length;
+      showToast(res.message || `Đã phát gửi thành công ${sentCount} email!`, 'success');
       renderAdminCampaignsView();
     } else {
       showToast(res.message || 'Lỗi khi phát gửi email hàng loạt!', 'error');
     }
   } catch (err) {
     showToast('Lỗi gửi email: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (btn) setButtonLoading(btn, false);
+  }
+}
+
+/**
+ * Chuyển đổi sub-tab trong Sự Kiện & Email ('gifts' | 'campaigns')
+ */
+export function handleSwitchAdminCampaignSubTab(subtab) {
+  adminCampaignActiveSubTab = subtab === 'gifts' ? 'gifts' : 'campaigns';
+  renderAdminCampaignsView();
+}
+
+/**
+ * Lọc bảng voucher theo trạng thái
+ */
+export function handleFilterAdminGifts(status) {
+  adminGiftFilterStatus = status || 'ALL';
+  renderAdminCampaignsView();
+}
+
+/**
+ * Lưu cấu hình Hộp Quà Đặc Quyền & Tủ Quà Đổi Xu
+ */
+export async function handleSavePrivilegeBoxConfig(triggerBtn = null) {
+  const btn = triggerBtn || document.getElementById('btn-save-privilege-box-config');
+  if (btn) setButtonLoading(btn, true);
+
+  try {
+    const isEnabled = Boolean(document.getElementById('priv-box-enabled')?.checked);
+    const subtitle = document.getElementById('priv-box-subtitle')?.value?.trim() || 'Hộp Quà Đặc Quyền Học Thuật';
+    const title = document.getElementById('priv-box-title')?.value?.trim() || 'Đặc Quyền Chuyên Môn & Hỗ Trợ Kỹ Thuật Dành Cho Thành Viên';
+    const description = document.getElementById('priv-box-description')?.value?.trim() || '';
+
+    const boxGifts = Array.from(document.querySelectorAll('.js-priv-box-gift-row')).map(row => ({
+      gift_id: row.dataset.giftId || '',
+      icon: row.querySelector('.js-gift-icon')?.value?.trim() || '🎁',
+      title: row.querySelector('.js-gift-title')?.value?.trim() || '',
+      short_title: row.querySelector('.js-gift-title')?.value?.trim() || '',
+      description: row.querySelector('.js-gift-desc')?.value?.trim() || '',
+      is_active: Boolean(row.querySelector('.js-gift-active')?.checked)
+    })).filter(g => g.gift_id);
+
+    const shopItems = Array.from(document.querySelectorAll('.js-priv-shop-row')).map(row => ({
+      gift_id: row.dataset.giftId || '',
+      title: row.querySelector('.js-shop-title')?.value?.trim() || '',
+      cost: Math.max(0, Number(row.querySelector('.js-shop-cost')?.value) || 0),
+      description: row.querySelector('.js-shop-desc')?.value?.trim() || '',
+      is_active: Boolean(row.querySelector('.js-shop-active')?.checked)
+    })).filter(s => s.gift_id);
+
+    const configPayload = {
+      is_enabled: isEnabled,
+      subtitle,
+      title,
+      description,
+      box_gifts: boxGifts,
+      shop_items: shopItems
+    };
+
+    const res = await savePrivilegeBoxConfig(configPayload);
+    if (res && res.success) {
+      adminPrivilegeBoxConfig = configPayload;
+      appState.privilegeBoxConfig = configPayload;
+      if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('bht_privilege_box_config', JSON.stringify(configPayload)); } catch {}
+      }
+      broadcastDataSync('privilegeBoxConfig');
+      showToast(res.message || 'Đã lưu cấu hình Kho Quà & Đặc Quyền!', 'success');
+    } else {
+      showToast((res && res.message) || 'Không thể lưu cấu hình!', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi lưu cấu hình: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (btn) setButtonLoading(btn, false);
+  }
+}
+
+/**
+ * Admin cập nhật trạng thái voucher của thành viên (used | revoked | active)
+ */
+export async function handleAdminUpdateGiftStatus({ id, claimCode, status }, triggerBtn = null) {
+  if (!status) return;
+  if (status === 'revoked' && !confirm(`Bạn có chắc chắn muốn thu hồi voucher ${claimCode || ''}?`)) {
+    return;
+  }
+  if (triggerBtn) setButtonLoading(triggerBtn, true);
+
+  try {
+    const res = await updateMemberGiftStatus({
+      id: id || undefined,
+      claim_code: claimCode || undefined,
+      status
+    });
+    if (res && res.success && res.data) {
+      const updated = res.data;
+      adminMemberGiftsList = adminMemberGiftsList.map(g =>
+        ((updated.id && g.id === updated.id) || (updated.claim_code && g.claim_code === updated.claim_code))
+          ? { ...g, ...updated }
+          : g
+      );
+      showToast(res.message || 'Đã cập nhật trạng thái voucher!', 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể cập nhật trạng thái!', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi cập nhật voucher: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (triggerBtn) setButtonLoading(triggerBtn, false);
+  }
+}
+
+/**
+ * Admin cấp tặng quà/voucher thủ công cho thành viên
+ */
+export async function handleAdminGrantMemberGift(triggerBtn = null) {
+  const mssv = document.getElementById('admin-grant-gift-mssv')?.value?.trim();
+  const giftSelect = document.getElementById('admin-grant-gift-id');
+  const giftId = giftSelect?.value?.trim();
+  const selectedOpt = giftSelect?.selectedOptions?.[0];
+  const giftName = selectedOpt?.dataset?.name || selectedOpt?.textContent || giftId;
+
+  if (!mssv || !giftId) {
+    showToast('Vui lòng chọn thành viên và phần quà cần cấp tặng!', 'warning');
+    return;
+  }
+
+  const btn = triggerBtn || document.getElementById('btn-admin-grant-gift');
+  if (btn) setButtonLoading(btn, true);
+
+  try {
+    const res = await grantMemberGift({
+      mssv,
+      gift_id: giftId,
+      gift_name: giftName,
+      gift_type: 'privilege'
+    });
+    if (res && res.success && res.data) {
+      adminMemberGiftsList = [res.data, ...adminMemberGiftsList];
+      showToast(res.message || `Đã cấp tặng quà cho ${mssv}!`, 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể cấp tặng quà!', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi cấp tặng quà: ' + (err.message || err.toString()), 'error');
   } finally {
     if (btn) setButtonLoading(btn, false);
   }

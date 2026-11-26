@@ -11,6 +11,7 @@
  */
 
 import { callApi } from '../../services/api.js';
+import { isIdEqual } from '../../utils/dom.js';
 import { 
   showToast, 
   showGlobalLoading, 
@@ -39,7 +40,7 @@ export async function loadAdminQuiz(sessionId) {
   if (!container || !sessionId) return;
 
   try {
-    const res = await callApi('getQuizResultsBySession', { sessionId });
+    const res = await callApi('getQuizResultsBySession', { session_id: sessionId }, { skipCache: true });
     if (res.success && res.data) {
       currentAdminQuiz = res.data.quiz;
       currentAdminQuizResults = res.data.results || [];
@@ -69,22 +70,23 @@ export async function loadAdminQuiz(sessionId) {
  * Đóng hoặc mở đề thi trắc nghiệm cho sinh viên
  * @param {string} sessionId
  * @param {string} quizId
- * @param {'Open'|'Closed'} targetStatus
+ * @param {'open'|'closed'} targetStatus
  */
 export async function handleToggleAdminQuizStatus(sessionId, quizId, targetStatus) {
   const sid = sessionId || getCurrentAdminActiveSessionId();
-  showGlobalLoading(`Đang ${targetStatus === 'Open' ? 'mở' : 'đóng'} đề trắc nghiệm...`);
+  const status = String(targetStatus || '').toLowerCase() === 'open' ? 'open' : 'closed';
+  showGlobalLoading(`Đang ${status === 'open' ? 'mở' : 'đóng'} đề trắc nghiệm...`);
   try {
     const res = await callApi('toggleQuizStatus', {
-      sessionId: sid,
-      quizId,
-      trangThai: targetStatus
-    });
+      session_id: sid,
+      ...(quizId ? { quiz_id: quizId } : {}),
+      status
+    }, { skipCache: true });
 
     hideGlobalLoading();
     if (res.success) {
       showToast(res.message || 'Đã cập nhật trạng thái đề thi!', 'success');
-      loadAdminQuiz(sid);
+      await loadAdminQuiz(sid);
     } else {
       showToast(res.message || 'Không thể cập nhật trạng thái đề thi!', 'error');
     }
@@ -109,8 +111,8 @@ export async function handleResetMemberQuizSubmission(sessionId, quizId, mssv) {
   showGlobalLoading(`Đang reset lượt thi cho sinh viên ${mssv}...`);
   try {
     const res = await callApi('resetQuizSubmission', {
-      sessionId: sid,
-      quizId,
+      session_id: sid,
+      quiz_id: quizId,
       mssv
     });
     hideGlobalLoading();
@@ -140,8 +142,8 @@ export async function handleResetAllQuizSubmissions(sessionId, quizId) {
   showGlobalLoading('Đang reset toàn bộ kết quả thi...');
   try {
     const res = await callApi('resetAllQuizSubmissions', {
-      sessionId: sid,
-      quizId
+      session_id: sid,
+      quiz_id: quizId
     });
     hideGlobalLoading();
     if (res.success) {
@@ -174,7 +176,7 @@ export function handleOpenCreateQuizModal(sessionId) {
   document.getElementById('edit-quiz-duration').value = 10;
   const countEl = document.getElementById('edit-quiz-exam-questions-count');
   if (countEl) countEl.value = 10;
-  document.getElementById('edit-quiz-status').value = 'Open';
+  document.getElementById('edit-quiz-status').value = 'open';
   document.getElementById('edit-quiz-desc').value = '';
   document.getElementById('edit-quiz-questions-json').value = '';
   document.getElementById('modal-edit-quiz-title').textContent = 'Soạn Đề Trắc Nghiệm Mới';
@@ -193,15 +195,15 @@ export function handleOpenEditQuizModal(sessionId, quizId) {
   if (!modal || !form || !currentAdminQuiz) return;
 
   clearFormError(form);
-  document.getElementById('edit-quiz-id').value = currentAdminQuiz.QuizID || '';
-  document.getElementById('edit-quiz-session-id').value = sessionId || currentAdminQuiz.SessionID || getCurrentAdminActiveSessionId();
-  document.getElementById('edit-quiz-title').value = currentAdminQuiz.TieuDe || '';
-  document.getElementById('edit-quiz-duration').value = currentAdminQuiz.ThoiGianPhut || 10;
+  document.getElementById('edit-quiz-id').value = currentAdminQuiz.id || '';
+  document.getElementById('edit-quiz-session-id').value = sessionId || currentAdminQuiz.session_id || getCurrentAdminActiveSessionId();
+  document.getElementById('edit-quiz-title').value = currentAdminQuiz.title || '';
+  document.getElementById('edit-quiz-duration').value = currentAdminQuiz.duration_minutes || 10;
   const countEl = document.getElementById('edit-quiz-exam-questions-count');
-  if (countEl) countEl.value = currentAdminQuiz.SoCauThi || 10;
-  document.getElementById('edit-quiz-status').value = currentAdminQuiz.TrangThai || 'Open';
-  document.getElementById('edit-quiz-desc').value = currentAdminQuiz.MoTa || '';
-  document.getElementById('edit-quiz-questions-json').value = JSON.stringify(currentAdminQuiz.DanhSachCauHoi || [], null, 2);
+  if (countEl) countEl.value = currentAdminQuiz.exam_question_limit || 10;
+  document.getElementById('edit-quiz-status').value = String(currentAdminQuiz.status || 'open').toLowerCase();
+  document.getElementById('edit-quiz-desc').value = currentAdminQuiz.description || '';
+  document.getElementById('edit-quiz-questions-json').value = JSON.stringify(currentAdminQuiz.questions_json || [], null, 2);
   document.getElementById('modal-edit-quiz-title').textContent = 'Chỉnh Sửa Bộ Câu Hỏi Trắc Nghiệm';
 
   modal.classList.remove('hidden');
@@ -256,23 +258,24 @@ export async function handleSubmitEditQuizForm(e) {
 
   const quizId = document.getElementById('edit-quiz-id').value.trim();
   const sessionId = document.getElementById('edit-quiz-session-id').value.trim();
-  const tieuDe = document.getElementById('edit-quiz-title').value.trim();
-  const thoiGianPhut = Number(document.getElementById('edit-quiz-duration').value) || 10;
+  const title = document.getElementById('edit-quiz-title').value.trim();
+  const durationMinutes = Number(document.getElementById('edit-quiz-duration').value) || 10;
   const countInput = document.getElementById('edit-quiz-exam-questions-count');
-  const soCauThi = Number(countInput ? countInput.value : 10) || 10;
-  const trangThai = document.getElementById('edit-quiz-status').value.trim();
-  const moTa = document.getElementById('edit-quiz-desc').value.trim();
+  const examQuestionLimit = Number(countInput ? countInput.value : 10) || 10;
+  const statusRaw = document.getElementById('edit-quiz-status').value.trim().toLowerCase();
+  const status = ['draft', 'open', 'closed'].includes(statusRaw) ? statusRaw : 'draft';
+  const description = document.getElementById('edit-quiz-desc').value.trim();
   const jsonRaw = document.getElementById('edit-quiz-questions-json').value.trim();
 
-  if (!tieuDe) {
+  if (!title) {
     showFormError(form, 'Vui lòng nhập tiêu đề cho bài trắc nghiệm!', 'edit-quiz-title');
     return;
   }
 
-  let danhSachCauHoi = [];
+  let questionsJson = [];
   try {
-    danhSachCauHoi = JSON.parse(jsonRaw);
-    if (!Array.isArray(danhSachCauHoi) || danhSachCauHoi.length === 0) {
+    questionsJson = JSON.parse(jsonRaw);
+    if (!Array.isArray(questionsJson) || questionsJson.length === 0) {
       showFormError(form, 'Danh sách câu hỏi phải là một mảng JSON chứa ít nhất 1 câu hỏi!', 'edit-quiz-questions-json');
       return;
     }
@@ -286,14 +289,14 @@ export async function handleSubmitEditQuizForm(e) {
 
   try {
     const res = await callApi('saveQuiz', {
-      quizId,
-      sessionId,
-      tieuDe,
-      thoiGianPhut,
-      soCauThi,
-      trangThai,
-      moTa,
-      danhSachCauHoi
+      ...(quizId ? { id: quizId } : {}),
+      session_id: sessionId,
+      title,
+      duration_minutes: durationMinutes,
+      exam_question_limit: examQuestionLimit,
+      status,
+      description,
+      questions_json: questionsJson
     });
 
     setButtonLoading(submitBtn, false);
@@ -319,7 +322,7 @@ export async function handleSubmitEditQuizForm(e) {
  */
 export async function handleDeleteAdminQuiz(sessionId, quizId) {
   const sid = sessionId || getCurrentAdminActiveSessionId();
-  const qid = quizId || (currentAdminQuiz && currentAdminQuiz.QuizID);
+  const qid = quizId || (currentAdminQuiz && currentAdminQuiz.id);
   if (!qid) return;
 
   const isConfirmed = window.confirm('Bạn có chắc chắn muốn xóa bộ đề trắc nghiệm này cùng toàn bộ kết quả nộp bài của sinh viên?');
@@ -327,7 +330,7 @@ export async function handleDeleteAdminQuiz(sessionId, quizId) {
 
   showGlobalLoading('Đang xóa bộ đề trắc nghiệm...');
   try {
-    const res = await callApi('deleteQuiz', { quizId: qid });
+    const res = await callApi('deleteQuiz', { id: qid, quiz_id: qid, session_id: sid });
     hideGlobalLoading();
     if (res.success) {
       showToast(res.message || 'Đã xóa bộ đề trắc nghiệm thành công!', 'success');

@@ -47,7 +47,7 @@ export function applyDocsFilter() {
     container.innerHTML = renderTopicFilterBarHtml({
       activeCat: currentDocCategory,
       items: allDocs,
-      tagField: 'PhanLoai',
+      tagField: 'category',
       actionName: 'filter-docs-category'
     });
   }
@@ -55,12 +55,12 @@ export function applyDocsFilter() {
   const filtered = allDocs.filter(d => {
     // 1. Lọc theo Danh mục
     if (currentDocCategory && currentDocCategory !== 'ALL') {
-      if (!matchesTopicCategory(d.PhanLoai, currentDocCategory)) return false;
+      if (!matchesTopicCategory(d.category, currentDocCategory)) return false;
     }
 
     // 2. Lọc theo Từ khóa tìm kiếm
     if (query) {
-      const matchText = ((d.TenTaiLieu || '') + ' ' + (d.MoTa || '') + ' ' + (d.PhanLoai || '')).toLowerCase();
+      const matchText = ((d.title || '') + ' ' + (d.description || '') + ' ' + (d.category || '')).toLowerCase();
       if (!matchText.includes(query)) return false;
     }
 
@@ -88,12 +88,20 @@ export function renderMemberDocs(filteredDocs) {
     filterContainer.innerHTML = renderTopicFilterBarHtml({
       activeCat: currentDocCategory,
       items: allDocs,
-      tagField: 'PhanLoai',
+      tagField: 'category',
       actionName: 'filter-docs-category'
     });
   }
 
-  const docs = filteredDocs !== undefined ? filteredDocs : (lastMemberFilteredDocs || appState.docs || []);
+  const searchInput = document.getElementById('input-search-docs');
+  const hasSearchQuery = Boolean(searchInput && searchInput.value && searchInput.value.trim());
+  const hasActiveFilter = Boolean(hasSearchQuery || (currentDocCategory && currentDocCategory !== 'ALL'));
+
+  const docs = filteredDocs !== undefined
+    ? filteredDocs
+    : (hasActiveFilter && Array.isArray(lastMemberFilteredDocs))
+      ? lastMemberFilteredDocs
+      : (appState.docs || []);
   lastMemberFilteredDocs = docs;
 
   if (docs.length === 0) {

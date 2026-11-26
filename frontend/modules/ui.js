@@ -10,6 +10,7 @@ export { store, getState, setState, subscribe, appState } from './store.js';
 export {
   escapeHTML,
   escapeHtml,
+  isIdEqual,
   showToast,
   hideToast,
   showGlobalLoading,
@@ -23,12 +24,20 @@ export {
   attachEventDelegation,
   attachFormDelegation,
   diffRenderList,
+  patchHTML,
+  formatForDateTimeLocal,
+  normalizeDateTimeToVN,
   initHorizontalDragScroll,
   $,
   $$
 } from '../utils/dom.js';
 
 export { registerViewCleanup, runViewCleanup } from '../services/viewLoader.js';
+export {
+  buildDriveFolderUrl,
+  getSessionAttendeeMssvs,
+  getMemberCoins
+} from '../services/api/apiHelpers.js';
 import { runViewCleanup } from '../services/viewLoader.js';
 import { store } from './store.js';
 

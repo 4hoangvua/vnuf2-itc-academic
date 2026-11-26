@@ -12,6 +12,158 @@
 
 import { escapeHTML } from '../../utils/dom.js';
 import { getClaimedGift, getDeterministicGiftForUser } from '../gift2010.js';
+import { formatSessionDateVN } from '../templates.js';
+import {
+  ARENA_MASCOTS as CLASSROOM_MASCOTS,
+  renderMascotSvg,
+  normalizeMascotId
+} from './arenaClassroomTemplates.js';
+
+// ====================================================================
+// DANH MỤC LINH VẬT ĐẤU TRƯỜNG THỜI GIAN THỰC (ARENA MASCOTS)
+// ====================================================================
+export const ARENA_MASCOTS = CLASSROOM_MASCOTS;
+
+/**
+ * Lấy ID avatar linh vật hiện tại của sinh viên
+ * @returns {string}
+ */
+export function getMemberArenaAvatar() {
+  if (typeof sessionStorage !== 'undefined') {
+    return normalizeMascotId(sessionStorage.getItem('bht_arena_avatar') || 'owl');
+  }
+  return 'owl';
+}
+
+/**
+ * Lấy biểu tượng emoji của avatar linh vật
+ * @returns {string}
+ */
+export function getMemberArenaAvatarIcon() {
+  const currentId = getMemberArenaAvatar();
+  const m = ARENA_MASCOTS.find(x => x.id === currentId);
+  return m ? m.icon : '🦉';
+}
+
+/**
+ * Lấy tên gọi tiếng Việt của avatar linh vật
+ * @returns {string}
+ */
+export function getMemberArenaAvatarLabel() {
+  const currentId = getMemberArenaAvatar();
+  const m = ARENA_MASCOTS.find(x => x.id === currentId);
+  return m ? m.label : 'Cú Thông Thái';
+}
+
+/**
+ * Render Thẻ Đấu Trường Trực Tiếp kèm Bộ Chọn Linh Vật SVG cho Member (Lobby Card)
+ * Đảm bảo sinh viên luôn thấy và chọn linh vật trước khi bấm tham gia phòng đấu
+ * @param {Object} options
+ * @returns {string} Chuỗi HTML
+ */
+export function renderRealtimeArenaLobbyCard(options = {}) {
+  const {
+    sessionId = '',
+    quizId = '',
+    currentAvatar = getMemberArenaAvatar(),
+    currentAvatarLabel = getMemberArenaAvatarLabel(),
+    soundActive = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('bht_sound_enabled') !== 'false' : true)
+  } = options;
+  const normalizedAvatar = normalizeMascotId(currentAvatar);
+  const sid = escapeHTML(sessionId);
+  const qid = escapeHTML(quizId);
+  const currentMascotSvg = renderMascotSvg(normalizedAvatar, { size: 28, sitting: false });
+  const ctaMascotSvg = renderMascotSvg(normalizedAvatar, { size: 22, sitting: false });
+
+  return `
+    <div class="bht-card p-5 sm:p-7 bg-surface border-2 border-accent/40 shadow-lg transition-all flex flex-col justify-between text-left space-y-4 relative overflow-hidden group">
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-2xl bg-accent text-accent-fg flex items-center justify-center text-xl font-bold shadow-xs">
+            <i class="fa-solid fa-tower-broadcast animate-pulse"></i>
+          </div>
+          <div class="flex items-center gap-2">
+            <button 
+              type="button" 
+              data-action="member-toggle-arena-sound" 
+              class="bht-btn bht-btn-ghost bht-btn-xs font-mono text-ink-muted"
+              title="Bật/Tắt Âm thanh"
+            >
+              <i class="fa-solid ${soundActive ? 'fa-volume-high text-accent' : 'fa-volume-xmark text-ink-faint'}"></i>
+            </button>
+            <span class="bht-badge bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold text-xs px-2.5 py-1 border border-rose-500/20">
+              <i class="fa-solid fa-circle text-[8px] mr-1.5 text-rose-500 animate-ping"></i> Đang Mở Thi Đấu Trực Tiếp
+            </span>
+          </div>
+        </div>
+        <div>
+          <h4 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">Đấu Trường Lớp Học 2D</h4>
+          <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mt-1.5">
+            Phòng thi đấu trực tiếp đang mở! Hãy chọn linh vật đại diện của bạn dưới đây, sau đó bấm <strong>Tham Gia Đấu Trường</strong> để vào chỗ ngồi và tranh tài cùng cả lớp.
+          </p>
+        </div>
+      </div>
+
+      <!-- BỘ CHỌN AVATAR LINH VẬT SVG TRỰC TIẾP TRƯỚC KHI VÀO TRẬN -->
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-subtle/50 border border-hairline space-y-2.5">
+        <div class="flex items-center justify-between text-xs text-ink-muted flex-wrap gap-2">
+          <div class="font-semibold flex items-center gap-2">
+            <span class="text-ink">1. Chọn Linh Vật Thi Đấu:</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-accent-soft text-accent font-bold border border-accent/20">
+              <span class="inline-flex items-center justify-center shrink-0">${currentMascotSvg}</span>
+              <span class="font-mono">${escapeHTML(currentAvatarLabel)}</span>
+            </span>
+          </div>
+          <span class="text-[11px] font-mono text-ink-faint">Linh vật sẽ ngồi tại bàn học 2D trên máy chiếu</span>
+        </div>
+
+        <div class="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2 pt-1">
+          ${ARENA_MASCOTS.map(m => {
+            const isSelected = normalizedAvatar === m.id;
+            const mSvg = renderMascotSvg(m.id, { size: 32, sitting: false, isMe: isSelected });
+            return `
+              <button 
+                type="button" 
+                data-action="member-select-arena-avatar" 
+                data-avatar-id="${escapeHTML(m.id)}"
+                class="px-2.5 py-2 rounded-xl border text-xs font-medium flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center ${isSelected ? 'bg-accent text-accent-fg font-bold shadow-sm ring-2 ring-accent/30 border-accent' : 'bg-surface border-hairline text-ink-muted hover:border-accent/40 hover:bg-subtle'}"
+              >
+                <span class="inline-flex items-center justify-center shrink-0">${mSvg}</span>
+                <span class="truncate w-full text-[11px]">${escapeHTML(m.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- NÚT THAM GIA ĐẤU TRƯỜNG -->
+      <div class="pt-1 space-y-2.5">
+        <div class="text-xs text-ink-muted font-medium flex items-center gap-1.5">
+          <span>2. Sẵn sàng vào thi:</span>
+        </div>
+        <button 
+          type="button"
+          data-action="join-realtime-arena"
+          data-session-id="${sid}"
+          data-quiz-id="${qid}"
+          class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-bold shadow-md w-full justify-center group-hover:scale-[1.01] transition-transform text-sm sm:text-base py-3 cursor-pointer"
+        >
+          <i class="fa-solid fa-right-to-bracket text-sm mr-2"></i>
+          <span>Tham Gia Đấu Trường Với Linh Vật</span>
+          <span class="inline-flex items-center justify-center ml-1.5 shrink-0">${ctaMascotSvg}</span>
+        </button>
+        <button type="button" data-action="start-official-quiz" data-session-id="${sid}" data-quiz-id="${qid}" class="hidden" aria-hidden="true" style="display:none"></button>
+        <div class="flex items-center justify-center gap-4 text-xs text-ink-muted font-mono pt-1">
+          <span><i class="fa-solid fa-coins text-amber-500 mr-1"></i>Thưởng Xu CLB</span>
+          <span>•</span>
+          <span><i class="fa-solid fa-trophy text-accent mr-1"></i>Đua Top 1-2-3</span>
+          <span>•</span>
+          <span><i class="fa-solid fa-bolt text-rose-500 mr-1"></i>Thời gian thực</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 /**
  * Render ma trận câu hỏi cho modal chuyển câu nhanh (Question Grid)
@@ -140,7 +292,7 @@ export function renderZenQuestionCard(currentQ, safeIndex, totalCount, selectedO
           </span>
           <span class="hidden sm:inline-block text-[10px] text-ink-faint font-mono">(${numKey})</span>
         </div>
-        <span class="text-xs sm:text-sm md:text-base leading-relaxed grow pt-0.5">${escapeHTML(optText)}</span>
+        <span class="text-xs sm:text-sm md:text-base leading-relaxed grow min-w-0 break-words pt-0.5">${escapeHTML(optText)}</span>
         ${iconBadge}
       </button>
     `;
@@ -180,14 +332,14 @@ export function renderZenQuestionCard(currentQ, safeIndex, totalCount, selectedO
   }
 
   return `
-    <div class="bht-card p-4 sm:p-6 md:p-8 bg-surface border border-hairline space-y-4 sm:space-y-5 shadow-sm rounded-2xl sm:rounded-3xl min-h-0 sm:min-h-[380px] flex flex-col justify-between transition-all duration-200">
-      <div class="space-y-3.5 sm:space-y-4">
+    <div class="bht-card p-4 sm:p-6 md:p-8 bg-surface border border-hairline space-y-4 sm:space-y-5 shadow-sm rounded-2xl sm:rounded-3xl min-h-0 sm:min-h-[380px] min-w-0 w-full flex flex-col justify-between transition-all duration-200">
+      <div class="space-y-3.5 sm:space-y-4 min-w-0">
         <!-- Question Badge & Question Content -->
-        <div class="flex items-start gap-2.5 sm:gap-3.5">
+        <div class="flex items-start gap-2.5 sm:gap-3.5 min-w-0">
           <span class="text-accent font-mono font-black text-xs sm:text-sm px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-accent-soft shrink-0 mt-0.5">
             #${safeIndex + 1}
           </span>
-          <h2 class="bht-heading-serif text-base sm:text-xl md:text-2xl font-bold text-ink leading-snug sm:leading-relaxed">
+          <h2 class="bht-heading-serif text-base sm:text-xl md:text-2xl font-bold text-ink leading-snug sm:leading-relaxed min-w-0 flex-1 break-words">
             ${escapeHTML(currentQ.cauHoi)}
           </h2>
         </div>
@@ -324,39 +476,53 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
     `.trim();
   }
 
-  const qid = escapeHTML(quiz.QuizID || '');
-  const sid = escapeHTML(sessionId || quiz.SessionID || '');
-  const tieuDe = escapeHTML(quiz.TieuDe || 'Trắc nghiệm củng cố kiến thức');
-  const moTa = escapeHTML(quiz.MoTa || '');
-  const thoiGianPhut = Number(quiz.ThoiGianPhut) || 10;
-  const questions = quiz.DanhSachCauHoi || [];
-  const isOpen = quiz.TrangThai === 'Open';
+  const qid = escapeHTML(quiz.id || '');
+  const sid = escapeHTML(sessionId || quiz.session_id || '');
+  const tieuDe = escapeHTML(quiz.title || 'Trắc nghiệm củng cố kiến thức');
+  const moTa = escapeHTML(quiz.description || '');
+  const thoiGianPhut = Number(quiz.duration_minutes) || 10;
+  const questions = quiz.questions_json || [];
+  const statusRaw = String(quiz.status || 'draft').toLowerCase();
+  const isOpen = statusRaw === 'open';
+  const isClosed = statusRaw === 'closed';
+  const isDraft = statusRaw === 'draft';
 
-  const streakDays = Number(memberProfile.StreakDays) || 0;
-  const wrongIds = memberProfile.WrongQuestionIds || [];
-  const bookmarkIds = memberProfile.BookmarkedQuestionIds || [];
+  const streakDays = Number(memberProfile.streak_days) || 0;
+  const wrongIds = memberProfile.wrong_q_ids || [];
+  const bookmarkIds = memberProfile.bookmarked_q_ids || [];
 
-  const hasOfficialResult = Boolean(userResult && userResult.IsOfficial !== false);
+  const practiceResult = options.practiceResult || null;
+  const effectiveResult = userResult || practiceResult || null;
+  const hasOfficialResult = Boolean(userResult && userResult.is_official !== false);
+  const activeArenaRoom = options.activeArenaRoom || null;
+  const isArenaRoomActive = Boolean(
+    isOpen &&
+    activeArenaRoom &&
+    activeArenaRoom.id &&
+    String(activeArenaRoom.status || '').toLowerCase() !== 'completed' &&
+    String(activeArenaRoom.phase || '').toUpperCase() !== 'PODIUM'
+  );
+  const canShowReview = Boolean(effectiveResult || isClosed || (questions.length > 0 && questions[0].dapAnDung !== undefined));
 
   const myMssv = String(
     options.currentMssv || 
-    (options.currentUser && (options.currentUser.mssv || options.currentUser.MSSV)) || 
-    (userResult && userResult.MSSV) || 
-    (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || 
+    (options.currentUser && options.currentUser.mssv) || 
+    (userResult && userResult.mssv) || 
+    (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function' ? localStorage.getItem('bht_mssv') : '') || 
     ''
   ).trim().toUpperCase();
 
   let myRank = -1;
   let myRowInLeaderboard = null;
   if (leaderboard && leaderboard.length > 0 && myMssv) {
-    const idx = leaderboard.findIndex(r => String(r.MSSV || '').trim().toUpperCase() === myMssv);
+    const idx = leaderboard.findIndex(r => String(r.mssv || '').trim().toUpperCase() === myMssv);
     if (idx !== -1) {
       myRank = idx + 1;
       myRowInLeaderboard = leaderboard[idx];
     }
   }
 
-  const mySeconds = myRowInLeaderboard ? (myRowInLeaderboard.ThoiGianLamGiay || 0) : (userResult ? (userResult.ThoiGianLamGiay || 0) : 0);
+  const mySeconds = myRowInLeaderboard ? (myRowInLeaderboard.time_spent_seconds || 0) : (userResult ? (userResult.time_spent_seconds || 0) : 0);
   const myM = Math.floor(mySeconds / 60);
   const myS = mySeconds % 60;
   const myTimeStr = `${myM}m ${myS < 10 ? '0' : ''}${myS}s`;
@@ -371,8 +537,8 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
       else if (rankNumber === 3) rankBadge = '<span class="text-amber-700 dark:text-amber-600 font-bold">🥉 #3</span>';
       else rankBadge = `<span class="${isCurrentUser ? 'text-accent font-bold' : 'text-ink-muted'} font-mono">#${rankNumber}</span>`;
 
-      const m = Math.floor((r.ThoiGianLamGiay || 0) / 60);
-      const s = (r.ThoiGianLamGiay || 0) % 60;
+      const m = Math.floor((r.time_spent_seconds || 0) / 60);
+      const s = (r.time_spent_seconds || 0) % 60;
       const timeStr = `${m}m ${s < 10 ? '0' : ''}${s}s`;
 
       const rowClass = isCurrentUser
@@ -384,14 +550,15 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
           <td class="py-2.5 px-3 text-center text-xs">${rankBadge}</td>
           <td class="py-2.5 px-3 text-xs font-semibold text-ink">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span>${escapeHTML(r.HoTen || r.MSSV)}</span>
+              <span>${escapeHTML(r.student_name || r.mssv)}</span>
               ${isCurrentUser ? '<span class="bht-badge bht-badge-ok text-[10px] py-0 px-1.5 font-bold shadow-xs">Bạn</span>' : ''}
             </div>
           </td>
-          <td class="py-2.5 px-3 text-xs text-ink-muted font-mono hidden sm:table-cell">${escapeHTML(r.MSSV)}</td>
+          <td class="py-2.5 px-3 text-xs text-ink-muted font-mono hidden sm:table-cell">${escapeHTML(r.mssv)}</td>
           <td class="py-2.5 px-3 text-right font-mono font-bold text-accent text-sm">
-            <span>${r.DiemSo}</span>
+            <span>${r.score}</span>
             ${r.appliedGift2010 ? '<span class="inline-flex items-center text-[10px] text-rose-500 font-bold ml-1" title="Đã dùng Voucher (+10đ)">🌸</span>' : ''}
+            ${(r.answers_json && r.answers_json.arena_points) ? `<div class="text-[10px] text-ink-muted/80 font-normal font-mono">${r.answers_json.arena_points} pts</div>` : ''}
           </td>
           <td class="py-2.5 px-3 text-right text-[11px] text-ink-faint font-mono hidden sm:table-cell">${timeStr}</td>
         </tr>
@@ -399,7 +566,7 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
     };
 
     const topRows = leaderboard.slice(0, 5).map((r, idx) => {
-      const isCurrentUser = Boolean(myMssv && String(r.MSSV || '').trim().toUpperCase() === myMssv);
+      const isCurrentUser = Boolean(myMssv && String(r.mssv || '').trim().toUpperCase() === myMssv);
       return renderLeaderboardRow(r, idx + 1, isCurrentUser);
     }).join('');
 
@@ -437,7 +604,7 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
                   <span class="text-ink-muted text-[11px] font-normal hidden sm:inline">/ ${leaderboard.length} thí sinh</span>
                 </div>
                 <div class="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5">
-                  <span>Điểm: <strong class="text-ink font-mono font-bold">${myRowInLeaderboard ? myRowInLeaderboard.DiemSo : (userResult ? userResult.DiemSo : 0)}đ</strong></span>
+                  <span>Điểm: <strong class="text-ink font-mono font-bold">${myRowInLeaderboard ? myRowInLeaderboard.score : (userResult ? userResult.score : 0)}đ</strong></span>
                   <span>•</span>
                   <span>Thời gian: <span class="font-mono">${myTimeStr}</span></span>
                 </div>
@@ -493,9 +660,13 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
                   <span class="bht-badge bht-badge-ok text-[11px] sm:text-xs">
                     <i class="fa-solid fa-bolt mr-1"></i> Đang mở thi
                   </span>
+                ` : isClosed ? `
+                  <span class="bht-badge bht-badge-ok text-[11px] sm:text-xs">
+                    <i class="fa-solid fa-flag-checkered mr-1"></i> Đã kết thúc thi đấu
+                  </span>
                 ` : `
                   <span class="bht-badge bg-subtle text-ink-muted text-[11px] sm:text-xs">
-                    <i class="fa-solid fa-lock mr-1"></i> Đề thi đang đóng
+                    <i class="fa-solid fa-lock mr-1"></i> Đang chuẩn bị đề
                   </span>
                 `
               )}
@@ -511,10 +682,10 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
             <div class="flex items-center gap-3 shrink-0 sm:border-l sm:border-hairline sm:pl-6 text-center justify-center sm:justify-start pt-2 sm:pt-0 border-t sm:border-t-0 border-hairline">
               <div>
                 <div class="text-3xl sm:text-4xl font-extrabold text-accent font-mono flex items-center justify-center gap-1.5">
-                  <span>${userResult.DiemSo}</span>
+                  <span>${userResult.score}</span>
                   ${userResult.appliedGift2010 ? `<span class="text-xs px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 font-sans font-bold" title="Điểm đã được cộng +10 theo Voucher 20/10">🌸 +10đ</span>` : ''}
                 </div>
-                <div class="text-[11px] text-ink-muted font-medium mt-0.5">Điểm chính thức (${userResult.SoCauDung}/${userResult.TongSoCau} câu)</div>
+                <div class="text-[11px] text-ink-muted font-medium mt-0.5">Điểm chính thức (${userResult.correct_count}/${userResult.total_count} câu)</div>
                 <div class="text-[10px] text-ink-faint font-mono mt-0.5">Đã chốt xếp hạng</div>
 
                 <!-- Thứ hạng của chính account -->
@@ -525,37 +696,43 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
 
                 ${(() => {
                   const targetMssv = String(
-                    (userResult && userResult.MSSV) || 
+                    (userResult && userResult.mssv) || 
                     options.currentMssv || 
-                    (options.currentUser && (options.currentUser.mssv || options.currentUser.MSSV)) || 
+                    (options.currentUser && options.currentUser.mssv) || 
                     myMssv || 
                     ''
                   ).trim().toUpperCase();
 
-                  const effectiveGift = claimedGift 
-                    || (options.currentUser ? getClaimedGift(options.currentUser) : null) 
-                    || (targetMssv ? getClaimedGift({ mssv: targetMssv }) : null) 
-                    || (targetMssv ? getDeterministicGiftForUser({ mssv: targetMssv }) : null);
+                  const rawEffectiveGift = claimedGift
+                    || (options.currentUser ? getClaimedGift(options.currentUser) : null)
+                    || (targetMssv ? getClaimedGift({ mssv: targetMssv }) : null);
+                  const effectiveGift = (rawEffectiveGift && !String(rawEffectiveGift.claim_code || '').startsWith('COINS_'))
+                    ? rawEffectiveGift
+                    : null;
 
-                  const effectiveGiftId = effectiveGift ? (effectiveGift.giftId || effectiveGift.id || '') : '';
-                  const isBonusVoucher = effectiveGiftId === 'BONUS_10PT' 
-                    || effectiveGiftId === 'BONUS_15PT' 
-                    || effectiveGiftId === 'BONUS_10PT_ANNI' 
-                    || (effectiveGift && effectiveGift.giftTitle && effectiveGift.giftTitle.includes('Điểm'))
-                    || (effectiveGift && effectiveGift.shortTitle && effectiveGift.shortTitle.includes('Điểm'));
+                  const effectiveGiftId = effectiveGift ? (effectiveGift.gift_id || effectiveGift.id || '') : '';
+                  const effectiveGiftName = effectiveGift ? (effectiveGift.gift_name || effectiveGift.title || effectiveGift.shortTitle || '') : '';
+                  const isOct20Gift = Boolean(effectiveGift && String(effectiveGift.campaign_id || '').toUpperCase() === 'OCT20');
+                  const isBonusVoucher = effectiveGiftId === 'BONUS_10PT'
+                    || effectiveGiftId === 'BONUS_15PT'
+                    || effectiveGiftId === 'BONUS_10PT_ANNI'
+                    || effectiveGiftName.includes('Điểm');
 
-                  const isGiftAlreadyUsed = Boolean(userResult.appliedGift2010 || (effectiveGift && effectiveGift.used));
+                  const isGiftAlreadyUsed = Boolean(
+                    userResult.appliedGift2010
+                    || (effectiveGift && (String(effectiveGift.status || '').toLowerCase() === 'used' || Boolean(effectiveGift.used_at)))
+                  );
 
                   if (!isGiftAlreadyUsed && isBonusVoucher) {
-                    const claimCode = (effectiveGift && effectiveGift.claimCode) || '';
+                    const claimCode = (effectiveGift && effectiveGift.claim_code) || '';
                     return `
-                      <button 
-                        type="button" 
-                        data-action="apply-quiz-bonus-voucher" 
-                        data-session-id="${escapeHTML(sessionId)}" 
+                      <button
+                        type="button"
+                        data-action="apply-quiz-bonus-voucher"
+                        data-session-id="${escapeHTML(sessionId)}"
                         data-gift-code="${escapeHTML(claimCode)}"
                         class="mt-2.5 bht-btn bht-btn-xs bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold shadow-xs active:scale-95 transition-all w-full justify-center py-1 px-2.5"
-                        title="Áp dụng Voucher 20/10 để cộng trực tiếp +10 điểm vào bài thi này"
+                        title="${isOct20Gift ? 'Áp dụng Voucher 20/10 để cộng trực tiếp +10 điểm vào bài thi này' : 'Áp dụng Thẻ Điểm Thưởng để cộng trực tiếp +10 điểm vào bài thi này'}"
                       >
                         <i class="fa-solid fa-wand-magic-sparkles mr-1 text-[10px]"></i>
                         <span>Dùng Voucher (+10đ)</span>
@@ -568,7 +745,7 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
                       <div class="mt-1.5">
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-300 border border-rose-500/20">
                           <i class="fa-solid fa-check text-[9px]"></i>
-                          <span>Đã áp dụng Voucher 20/10</span>
+                          <span>${isOct20Gift ? 'Đã áp dụng Voucher 20/10' : 'Đã áp dụng Thẻ (+10đ)'}</span>
                         </span>
                       </div>
                     `;
@@ -592,16 +769,26 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
 
           <div class="flex items-center gap-2 flex-wrap">
             ${wrongIds.length > 0 ? `
-              <button 
-                type="button" 
-                data-action="switch-quiz-pool" 
-                data-pool="wrong" 
-                class="bht-btn bht-btn-secondary bht-btn-xs text-rose-500 hover:text-rose-600 font-mono"
-                title="Ôn tập các câu bạn đã từng trả lời sai"
-              >
-                <i class="fa-solid fa-bullseye text-[10px]"></i>
-                <span>${wrongIds.length} Câu sai</span>
-              </button>
+              <div class="inline-flex items-center rounded-lg bg-rose-500/10 border border-rose-500/20 p-0.5">
+                <button 
+                  type="button" 
+                  data-action="switch-quiz-pool" 
+                  data-pool="wrong" 
+                  class="bht-btn bht-btn-ghost bht-btn-xs text-rose-500 hover:text-rose-600 font-mono px-2 py-1"
+                  title="Ôn tập các câu bạn đã từng trả lời sai"
+                >
+                  <i class="fa-solid fa-bullseye text-[10px] mr-1"></i>
+                  <span>${wrongIds.length} Câu sai</span>
+                </button>
+                <button
+                  type="button"
+                  data-action="clear-wrong-history"
+                  class="bht-btn bht-btn-ghost bht-btn-xs text-rose-400 hover:text-rose-600 px-1.5 py-1"
+                  title="Làm sạch kho câu hỏi làm sai"
+                >
+                  <i class="fa-solid fa-trash-can text-[10px]"></i>
+                </button>
+              </div>
             ` : ''}
             ${bookmarkIds.length > 0 ? `
               <button 
@@ -619,90 +806,159 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
         </div>
       </div>
 
-      <!-- 3. ACTION HUB: BẮT ĐẦU THI HOẶC VÀO PHÒNG ÔN LUYỆN -->
-      <div class="bht-card p-5 sm:p-7 bg-surface border border-hairline space-y-3.5 sm:space-y-4 text-center">
-        ${!hasOfficialResult ? `
-          <!-- CHƯA THI CHÍNH THỨC -->
-          <div class="max-w-md mx-auto space-y-1.5 sm:space-y-2">
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-accent-soft text-accent mx-auto flex items-center justify-center text-lg sm:text-xl">
-              <i class="fa-solid fa-stopwatch"></i>
+      <!-- 3. ACTION HUB: CHỈ HIỂN THỊ ĐÚNG 1 TRONG 3 TRẠNG THÁI CHUẨN CỦA MEMBER -->
+      <!-- Trạng thái 1: Khi Admin chưa mở đề -> Hiện thông báo đề thi đang đóng, chờ hiệu lệnh mở đề -->
+      <!-- Trạng thái 2: Khi Admin mở đề -> Vào Đấu trường trực tiếp thi đấu tính điểm -->
+      <!-- Trạng thái 3: Nếu đã thi xong -> Mở Phòng Ôn Luyện Tự Do vô hạn lần & Xem Lời Giải -->
+      <div id="realtime-arena-container" class="w-full">
+        ${isArenaRoomActive ? `
+          <!-- TRẠNG THÁI 2 (ƯU TIÊN KHI PHÒNG ĐẤU TRƯỜNG ĐANG HOẠT ĐỘNG): VÀO ĐẤU TRƯỜNG THI ĐẤU TÍNH ĐIỂM -->
+          ${renderRealtimeArenaLobbyCard({ sessionId: sid, quizId: qid })}
+        ` : hasOfficialResult ? `
+          <!-- TRẠNG THÁI 3: ĐÃ THI XONG -> MỞ PHÒNG ÔN LUYỆN TOÀN MÀN HÌNH & XEM LỜI GIẢI -->
+          <div class="bht-card p-5 sm:p-7 bg-surface border-2 border-accent shadow-md transition-all flex flex-col justify-between text-left space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="w-12 h-12 rounded-2xl bg-accent text-accent-fg flex items-center justify-center text-xl shadow-xs">
+                  <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <span class="bht-badge bht-badge-ok font-semibold text-xs px-2.5 py-1">
+                  Đã Hoàn Thành Thi Đấu • Ôn Luyện Tự Do
+                </span>
+              </div>
+              <div>
+                <h4 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">Phòng Ôn Luyện Toàn Màn Hình</h4>
+                <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mt-1.5">
+                  Bạn đã hoàn thành phần thi Đấu trường và điểm số đã được chốt trên bảng xếp hạng (<strong>${userResult.score}/100đ</strong>). Bạn có thể tự do vào phòng ôn luyện làm lại vô hạn lần, xem đáp án giải thích chi tiết để củng cố kiến thức mà <strong>không ảnh hưởng đến điểm thi chính thức</strong>.
+                </p>
+              </div>
             </div>
-            <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Bài Thi Đánh Giá Cuối Buổi</h4>
-            <p class="text-xs text-ink-muted leading-relaxed">
-              Mỗi sinh viên chỉ được làm bài tính điểm trong thời gian ${thoiGianPhut} phút để xếp hạng cuối buổi. Sau khi nộp bài, bạn có thể vào phòng ôn luyện tự do.
-            </p>
-          </div>
 
-          <div class="pt-1 sm:pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
-            ${isOpen ? `
-              <button 
-                type="button"
-                data-action="start-official-quiz"
-                data-session-id="${sid}"
-                data-quiz-id="${qid}"
-                class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-semibold shadow-md px-6 sm:px-8 w-full sm:w-auto justify-center"
-              >
-                <i class="fa-solid fa-play text-xs mr-2"></i>
-                <span>Bắt Đầu Làm Bài Thi</span>
-              </button>
-            ` : `
-              <button 
-                type="button"
-                data-action="start-practice-quiz"
-                data-session-id="${sid}"
-                data-quiz-id="${qid}"
-                class="bht-btn bht-btn-secondary bht-btn-md sm:bht-btn-lg font-semibold px-6 sm:px-8 w-full sm:w-auto justify-center"
-              >
-                <i class="fa-solid fa-bolt text-xs mr-2 text-accent"></i>
-                <span>Vào Phòng Ôn Luyện Thử Sức</span>
-              </button>
-            `}
+            <div class="pt-3 space-y-2.5">
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <button 
+                  type="button"
+                  data-action="start-practice-quiz"
+                  data-session-id="${sid}"
+                  data-quiz-id="${qid}"
+                  class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-bold w-full justify-center text-sm sm:text-base py-3 shadow-sm"
+                >
+                  <i class="fa-solid fa-expand text-sm mr-2"></i>
+                  <span>Vào Phòng Ôn Luyện Toàn Màn Hình</span>
+                </button>
+                <button type="button" data-action="start-official-quiz" data-session-id="${sid}" data-quiz-id="${qid}" class="hidden" aria-hidden="true" style="display:none"></button>
+                <button 
+                  type="button" 
+                  data-action="open-quiz-review-drawer" 
+                  class="bht-btn bht-btn-secondary bht-btn-md sm:bht-btn-lg text-ink-muted hover:text-ink shrink-0 justify-center font-semibold px-4"
+                  title="Xem lời giải chi tiết"
+                >
+                  <i class="fa-solid fa-clipboard-check text-xs mr-1.5 text-accent"></i>
+                  <span>Xem Lời Giải</span>
+                </button>
+              </div>
+             
+            </div>
+          </div>
+        ` : isOpen ? `
+          <!-- TRẠNG THÁI 2: ADMIN ĐANG MỞ ĐỀ -> VÀO ĐẤU TRƯỜNG THI ĐẤU TÍNH ĐIỂM -->
+          ${renderRealtimeArenaLobbyCard({ sessionId: sid, quizId: qid })}
+        ` : (isClosed || (leaderboard && leaderboard.length > 0)) ? `
+          <!-- TRẠNG THÁI 4: ĐẤU TRƯỜNG ĐÃ KẾT THÚC -> MỞ PHÒNG ÔN LUYỆN TỰ DO CHO THÀNH VIÊN CHƯA THI -->
+          <div class="bht-card p-5 sm:p-7 bg-surface border-2 border-accent/60 shadow-md transition-all flex flex-col justify-between text-left space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="w-12 h-12 rounded-2xl bg-accent-soft text-accent flex items-center justify-center text-xl shadow-xs">
+                  <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <span class="bht-badge bht-badge-ok font-semibold text-xs px-2.5 py-1">
+                  Đấu Trường Đã Kết Thúc • Ôn Luyện Tự Do
+                </span>
+              </div>
+              <div>
+                <h4 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">Phòng Ôn Luyện Tự Do Toàn Màn Hình</h4>
+                <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mt-1.5">
+                  Phần thi Đấu trường trực tiếp trên lớp đã kết thúc và bảng xếp hạng đã chốt. Bạn chưa tham gia đợt thi đấu này, nhưng bạn hoàn toàn có thể <strong>vào phòng ôn luyện tự do để làm toàn bộ câu hỏi</strong>, xem giải thích chi tiết từng câu và củng cố kiến thức mà không ảnh hưởng đến bảng xếp hạng lớp.
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-3 space-y-2.5">
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <button 
+                  type="button"
+                  data-action="start-practice-quiz"
+                  data-session-id="${sid}"
+                  data-quiz-id="${qid}"
+                  class="bht-btn bht-btn-primary bht-btn-md sm:bht-btn-lg font-bold w-full justify-center text-sm sm:text-base py-3 shadow-sm"
+                >
+                  <i class="fa-solid fa-expand text-sm mr-2"></i>
+                  <span>Vào Phòng Ôn Luyện Tự Do</span>
+                </button>
+                ${canShowReview ? `
+                  <button 
+                    type="button" 
+                    data-action="open-quiz-review-drawer" 
+                    class="bht-btn bht-btn-secondary bht-btn-md sm:bht-btn-lg text-ink-muted hover:text-ink shrink-0 justify-center font-semibold px-4"
+                    title="Xem lời giải chi tiết"
+                  >
+                    <i class="fa-solid fa-clipboard-check text-xs mr-1.5 text-accent"></i>
+                    <span>Xem Lời Giải</span>
+                  </button>
+                ` : ''}
+              </div>
+              ${practiceResult ? `
+                <div class="p-2.5 sm:p-3 rounded-xl bg-accent-soft/60 border border-hairline text-xs text-ink flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-award text-accent text-sm"></i>
+                    <span>Lần ôn luyện gần nhất: <strong>${practiceResult.score}/100đ</strong> (${practiceResult.correct_count}/${practiceResult.total_count} câu đúng)</span>
+                  </div>
+                  <span class="text-[11px] text-ink-muted font-mono">Tự luyện</span>
+                </div>
+              ` : ''}
+              ${wrongIds.length > 0 ? `
+                <button 
+                  type="button" 
+                  data-action="switch-quiz-pool" 
+                  data-pool="wrong" 
+                  class="bht-btn bht-btn-ghost bht-btn-xs text-rose-500 hover:text-rose-600 w-full justify-center font-mono"
+                >
+                  <i class="fa-solid fa-bullseye text-[10px] mr-1.5"></i>
+                  <span>Ôn lại ${wrongIds.length} câu bạn đã từng làm sai</span>
+                </button>
+              ` : ''}
+            </div>
           </div>
         ` : `
-          <!-- ĐÃ HOÀN THÀNH BÀI THI CHÍNH THỨC -->
-          <div class="max-w-md mx-auto space-y-1.5 sm:space-y-2">
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-lg sm:text-xl">
-              <i class="fa-solid fa-graduation-cap"></i>
+          <!-- TRẠNG THÁI 1: ADMIN CHƯA MỞ ĐỀ (BẢN NHÁP/DRAFT) -> HIỆN CHỜ ADMIN MỞ ĐỀ (KHÓA ÔN LUYỆN) -->
+          <div class="bht-card p-5 sm:p-7 bg-surface border border-hairline transition-all flex flex-col justify-between text-left space-y-4 bg-subtle/20">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="w-12 h-12 rounded-2xl bg-subtle text-ink-muted flex items-center justify-center text-xl shadow-xs">
+                  <i class="fa-solid fa-lock"></i>
+                </div>
+                <span class="bht-badge bg-subtle text-ink-muted font-semibold text-xs px-2.5 py-1">
+                  Đang Khóa Đề • Chưa Mở Thi
+                </span>
+              </div>
+              <div>
+                <h4 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">Đề Thi Trắc Nghiệm Đang Chuẩn Bị</h4>
+                <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mt-1.5">
+                  Bộ đề trắc nghiệm củng cố kiến thức (${thoiGianPhut} phút • ${questions.length} câu) hiện đang được chuẩn bị (bản nháp). Bạn vui lòng chờ hiệu lệnh mở đề từ Admin trong buổi sinh hoạt để tham gia Đấu trường. Sau khi thi xong, phòng ôn luyện tự do sẽ được mở!
+                </p>
+              </div>
             </div>
-            <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">Phòng Ôn Luyện Toàn Màn Hình</h4>
-            <p class="text-xs text-ink-muted leading-relaxed">
-              Điểm thi của bạn đã được chốt. Hãy vào phòng ôn luyện toàn màn hình để làm lại vô hạn lần, đọc giải thích chi tiết và củng cố kiến thức!
-            </p>
-          </div>
 
-          <div class="pt-1 sm:pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-            <button 
-              type="button"
-              data-action="start-practice-quiz"
-              data-session-id="${sid}"
-              data-quiz-id="${qid}"
-              class="bht-btn bht-btn-primary bht-btn-md font-semibold px-5 sm:px-6 w-full sm:w-auto justify-center"
-            >
-              <i class="fa-solid fa-expand text-xs mr-2"></i>
-              <span class="hidden sm:inline">Vào Phòng Ôn Luyện Toàn Màn Hình</span>
-              <span class="sm:hidden">Vào Phòng Ôn Luyện</span>
-            </button>
-
-            ${wrongIds.length > 0 ? `
+            <div class="pt-3">
               <button 
-                type="button" 
-                data-action="switch-quiz-pool" 
-                data-pool="wrong" 
-                class="bht-btn bht-btn-secondary bht-btn-md font-medium text-rose-500 hover:text-rose-600 w-full sm:w-auto justify-center"
+                type="button"
+                disabled
+                class="bht-btn bht-btn-secondary opacity-60 cursor-not-allowed bht-btn-md sm:bht-btn-lg font-bold w-full justify-center text-sm sm:text-base py-3"
               >
-                <i class="fa-solid fa-bullseye text-xs mr-1.5"></i>
-                <span>Ôn ${wrongIds.length} câu làm sai</span>
+                <i class="fa-solid fa-hourglass-half text-sm mr-2 text-ink-muted"></i>
+                <span>Chờ Admin Mở Đề Thi...</span>
               </button>
-            ` : ''}
-
-            <button 
-              type="button" 
-              data-action="open-quiz-review-drawer" 
-              class="bht-btn bht-btn-ghost bht-btn-md text-ink-muted hover:text-ink w-full sm:w-auto justify-center"
-            >
-              <i class="fa-solid fa-clipboard-check text-xs mr-1.5 text-accent"></i>
-              <span>Xem Lời Giải Chi Tiết</span>
-            </button>
+            </div>
           </div>
         `}
       </div>
@@ -710,8 +966,8 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
       <!-- 4. LEADERBOARD BUỔI HỌC -->
       ${leaderboardHtml}
 
-      <!-- 5. DANH SÁCH CHI TIẾT LỜI GIẢI (NẾU ĐÃ THI VÀ MUỐN XEM LẠI) -->
-      ${hasOfficialResult ? `
+      <!-- 5. DANH SÁCH CHI TIẾT LỜI GIẢI (NẾU ĐÃ THI, ĐÃ ÔN HOẶC ĐỀ ĐÃ ĐÓNG) -->
+      ${canShowReview ? `
         <div id="member-quiz-review-section" class="space-y-3 pt-2">
           <div class="flex items-center justify-between px-1">
             <h4 class="font-semibold text-xs text-ink uppercase tracking-wider">Chi Tiết Từng Câu & Giải Thích Học Thuật</h4>
@@ -719,8 +975,9 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
           </div>
 
           ${questions.map((q, idx) => {
-            const userAns = (userResult.ChiTietTraLoi || {})[q.id];
-            const isCorrect = Number(userAns) === Number(q.dapAnDung);
+            const userAns = effectiveResult ? (effectiveResult.answers_json || {})[q.id] : undefined;
+            const hasAns = userAns !== undefined;
+            const isCorrect = hasAns && Number(userAns) === Number(q.dapAnDung);
             const isBookmarked = bookmarkIds.includes(q.id);
 
             return `
@@ -740,17 +997,19 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
                     >
                       <i class="fa-solid fa-star"></i>
                     </button>
-                    <span class="${isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'} font-semibold text-[11px] sm:text-xs flex items-center gap-1 shrink-0">
-                      <i class="fa-solid ${isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
-                      <span class="hidden xs:inline">${isCorrect ? '+ Đúng' : 'Chưa đúng'}</span>
-                    </span>
+                    ${hasAns ? `
+                      <span class="${isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'} font-semibold text-[11px] sm:text-xs flex items-center gap-1 shrink-0">
+                        <i class="fa-solid ${isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+                        <span class="hidden xs:inline">${isCorrect ? '+ Đúng' : 'Chưa đúng'}</span>
+                      </span>
+                    ` : ''}
                   </div>
                 </div>
 
                 <div class="space-y-1.5 sm:space-y-2 pt-1">
                   ${(q.luaChon || []).map((optText, optIdx) => {
-                    const isUserChoice = Number(userAns) === optIdx;
-                    const isRightAnswer = Number(q.dapAnDung) === optIdx;
+                    const isUserChoice = hasAns && Number(userAns) === optIdx;
+                    const isRightAnswer = q.dapAnDung !== undefined && Number(q.dapAnDung) === optIdx;
 
                     let optClass = 'border-hairline bg-surface text-ink-muted';
                     let badgeIcon = '';
@@ -805,7 +1064,7 @@ export function renderMemberQuizView(quiz, userResult, options = {}) {
  * @returns {string} Chuỗi HTML
  */
 export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId = '') {
-  const sid = escapeHTML(sessionId || (quiz && quiz.SessionID) || '');
+  const sid = escapeHTML(sessionId || (quiz && quiz.session_id) || '');
 
   // 1. Nếu chưa có đề trắc nghiệm cho buổi này
   if (!quiz) {
@@ -832,21 +1091,24 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
     `.trim();
   }
 
-  const qid = escapeHTML(quiz.QuizID || '');
-  const tieuDe = escapeHTML(quiz.TieuDe || 'Đề trắc nghiệm');
-  const moTa = escapeHTML(quiz.MoTa || '');
-  const thoiGianPhut = Number(quiz.ThoiGianPhut) || 10;
-  const questions = quiz.DanhSachCauHoi || [];
-  const isOpen = quiz.TrangThai === 'Open';
+  const qid = escapeHTML(quiz.id || '');
+  const tieuDe = escapeHTML(quiz.title || 'Đề trắc nghiệm');
+  const moTa = escapeHTML(quiz.description || '');
+  const thoiGianPhut = Number(quiz.duration_minutes) || 10;
+  const questions = quiz.questions_json || [];
+  const statusRaw = String(quiz.status || 'draft').toLowerCase();
+  const isOpen = statusRaw === 'open';
+  const isClosed = statusRaw === 'closed';
+  const isDraft = statusRaw === 'draft';
 
   const totalSubs = results.length;
-  const avgScore = stats ? stats.avgScore : (totalSubs ? Math.round(results.reduce((s, r) => s + Number(r.DiemSo || 0), 0) / totalSubs) : 0);
-  const passSubs = results.filter(r => Number(r.DiemSo) >= 60).length;
+  const avgScore = stats ? stats.avgScore : (totalSubs ? Math.round(results.reduce((s, r) => s + Number(r.score || 0), 0) / totalSubs) : 0);
+  const passSubs = results.filter(r => Number(r.score) >= 60).length;
   const passRate = totalSubs ? Math.round((passSubs / totalSubs) * 100) : 0;
 
   // Bảng phân tích tỷ lệ làm đúng từng câu
   const questionAnalyticsHtml = (stats && stats.questionStats ? stats.questionStats : questions.map(q => {
-    const correctCount = results.filter(r => r.ChiTietTraLoi && Number(r.ChiTietTraLoi[q.id]) === Number(q.dapAnDung)).length;
+    const correctCount = results.filter(r => r.answers_json && Number(r.answers_json[q.id]) === Number(q.dapAnDung)).length;
     return {
       id: q.id,
       cauHoi: q.cauHoi,
@@ -879,14 +1141,20 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
     `;
   }).join('');
 
-  // Bảng kết quả nộp bài của sinh viên (Ẩn cột ngày nộp trên màn hình nhỏ)
-  const resultsTableRows = results.map((r, idx) => {
-    const mssv = escapeHTML(r.MSSV || '');
-    const hoTen = escapeHTML(r.HoTen || '');
-    const diem = Number(r.DiemSo) || 0;
-    const soDung = Number(r.SoCauDung) || 0;
-    const tongCau = Number(r.TongSoCau) || questions.length || 1;
-    const thoiGianNop = escapeHTML(r.ThoiGianNop || '');
+  // Bảng kết quả nộp bài của sinh viên (Sắp xếp theo Điểm giảm dần, sau đó Thời gian làm bài tăng dần)
+  const sortedResults = [...results].sort((a, b) => {
+    const scoreDiff = (Number(b.score) || 0) - (Number(a.score) || 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    return (Number(a.time_spent_seconds) || 0) - (Number(b.time_spent_seconds) || 0);
+  });
+
+  const resultsTableRows = sortedResults.map((r, idx) => {
+    const mssv = escapeHTML(r.mssv || '');
+    const hoTen = escapeHTML(r.student_name || '');
+    const diem = Number(r.score) || 0;
+    const soDung = Number(r.correct_count) || 0;
+    const tongCau = Number(r.total_count) || questions.length || 1;
+    const thoiGianNop = r.submitted_at ? escapeHTML(formatSessionDateVN(r.submitted_at)) : '---';
 
     return `
       <tr class="hover:bg-subtle/40 border-b border-hairline transition-colors">
@@ -937,12 +1205,24 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-hairline">
+          <button 
+            type="button"
+            data-action="open-admin-arena-host"
+            data-session-id="${sid}"
+            data-quiz-id="${qid}"
+            class="bht-btn bht-btn-primary bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold bht-btn-xs sm:bht-btn-sm shadow-md"
+            title="Chiếu màn hình Đấu trường trực tiếp kiểu Kahoot lên máy chiếu phòng học"
+          >
+            <i class="fa-solid fa-tower-broadcast mr-1 text-xs animate-pulse"></i>
+            <span>Đấu Trường Máy Chiếu</span>
+          </button>
+
           ${isOpen ? `
             <button 
               data-action="toggle-admin-quiz-status"
               data-session-id="${sid}"
               data-quiz-id="${qid}"
-              data-status="Closed"
+              data-status="closed"
               class="bht-btn bht-btn-secondary text-amber-600 dark:text-amber-400 bht-btn-xs sm:bht-btn-sm"
               title="Kết thúc bài thi sớm hơn thời gian đếm ngược và chốt bảng điểm"
             >
@@ -954,7 +1234,7 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
               data-action="toggle-admin-quiz-status"
               data-session-id="${sid}"
               data-quiz-id="${qid}"
-              data-status="Open"
+              data-status="open"
               class="bht-btn bht-btn-primary bht-btn-xs sm:bht-btn-sm"
             >
               <i class="fa-solid fa-lock-open mr-1 text-xs"></i>

@@ -3,23 +3,27 @@
  * Tách từ frontend/modules/admin.js để tinh giản kích thước và module hóa hệ thống.
  * 
  * Phụ trách:
- * 1. Bảng duyệt bài nộp: Lọc bài nộp mới nhất của từng thành viên (1 bài/MSSV/Task)
- * 2. Phân loại theo trạng thái (Pending, Approved, Rejected) và TaskID
- * 3. Thẩm định bài nộp trực tiếp tại dòng (Inline Review) kèm Feedback
+ * 1. Bảng duyệt bài nộp: Lọc bài nộp mới nhất của từng thành viên (1 bài/mssv/task)
+ * 2. Phân loại theo trạng thái (pending, approved, rejected) và task_id
+ * 3. Thẩm định bài nộp trực tiếp tại dòng (Inline Review) kèm nhận xét
  * 4. Drawer thẩm định chi tiết toàn màn hình (Review Drawer)
  */
 
 import { callApi } from '../../services/api.js';
 import { 
   appState, 
+  isIdEqual,
+  buildDriveFolderUrl,
   showToast, 
+  escapeHtml,
   diffRenderList, 
   uiActionLocks, 
   setButtonLoading 
 } from '../ui.js';
 import { 
   uiEmptyState, 
-  renderSubmissionRow 
+  renderSubmissionRow,
+  formatSessionDateVN
 } from '../templates.js';
 import { 
   paginate, 
@@ -27,17 +31,16 @@ import {
   resetPagination 
 } from '../pagination.js';
 import { updateAdminStats } from '../admin.js';
+import { refreshDetailSubmissionsIfOpen } from './adminSessions.js';
 
 export function setSubmissionStatusFilter(status) {
   appState.subFilterStatus = status;
   ['all', 'pending', 'approved', 'rejected'].forEach(s => {
     const btn = document.getElementById('btn-sub-filter-' + s);
     if (btn) {
-      if (s === status.toLowerCase()) {
-        btn.className = 'bht-btn bht-btn-xs bht-btn-primary';
-      } else {
-        btn.className = 'bht-btn bht-btn-xs bht-btn-ghost text-ink-muted';
-      }
+      btn.className = s === String(status || '').toLowerCase()
+        ? 'bht-tab-btn active'
+        : 'bht-tab-btn';
     }
   });
   resetPagination('admin-submissions');
@@ -54,13 +57,13 @@ export function handleFilterSubmissions() {
 }
 
 /**
- * Lọc danh sách bài nộp sao cho mỗi thành viên (MSSV) trên từng nhiệm vụ (TaskID)
+ * Lọc danh sách bài nộp sao cho mỗi thành viên (mssv) trên từng nhiệm vụ (task_id)
  * chỉ giữ lại DUY NHẤT 1 bài nộp mới nhất, kèm thuộc tính _submissionTurn (tổng số lần đã nộp).
  */
 export function getLatestSubmissionsPerMember(submissions = []) {
   const map = new Map();
   (submissions || []).forEach(sub => {
-    const key = (sub.TaskID || '') + '_' + (sub.MSSV || '');
+    const key = (sub.task_id || '') + '_' + (sub.mssv || '');
     if (!map.has(key)) {
       map.set(key, []);
     }
@@ -69,15 +72,15 @@ export function getLatestSubmissionsPerMember(submissions = []) {
 
   const latestList = [];
   map.forEach(list => {
-    // Sắp xếp bài mới nhất lên đầu dựa vào ThoiGianNop và SubID
+    // Sắp xếp bài mới nhất lên đầu dựa vào submitted_at và id
     list.sort((a, b) => {
-      const timeA = new Date(a.ThoiGianNop).getTime() || 0;
-      const timeB = new Date(b.ThoiGianNop).getTime() || 0;
+      const timeA = new Date(a.submitted_at).getTime() || 0;
+      const timeB = new Date(b.submitted_at).getTime() || 0;
       if (timeB !== timeA) return timeB - timeA;
-      return String(b.SubID || '').localeCompare(String(a.SubID || ''));
+      return String(b.id || '').localeCompare(String(a.id || ''));
     });
     const latest = { ...list[0] };
-    latest._submissionTurn = list.length;
+    latest._submissionTurn = Math.max(list.length, Number(latest.submission_count) || 1);
     latestList.push(latest);
   });
 
@@ -96,12 +99,12 @@ export function renderAdminSubmissionsTable() {
   const search = appState.subSearchQuery || '';
 
   const filtered = subs.filter(s => {
-    const matchStatus = (statusFilter === 'ALL') || (String(s.TrangThaiDuyet || 'Pending').toLowerCase() === statusFilter.toLowerCase());
-    const matchTask = (taskFilter === 'ALL') || (String(s.TaskID) === taskFilter);
+    const matchStatus = (statusFilter === 'ALL') || (String(s.status || 'pending').toLowerCase() === statusFilter.toLowerCase());
+    const matchTask = (taskFilter === 'ALL') || isIdEqual(s.task_id, taskFilter);
     const matchSearch = !search || 
-      String(s.MSSV || '').toLowerCase().includes(search) || 
-      String(s.HoTen || '').toLowerCase().includes(search) || 
-      String(s.TenFile || '').toLowerCase().includes(search);
+      String(s.mssv || '').toLowerCase().includes(search) || 
+      String(s.student_name || '').toLowerCase().includes(search) || 
+      String(s.file_name || '').toLowerCase().includes(search);
     return matchStatus && matchTask && matchSearch;
   });
 
@@ -121,9 +124,9 @@ export function renderAdminSubmissionsTable() {
     onPageChange: () => renderAdminSubmissionsTable()
   });
 
-  diffRenderList(tbody, pagedItems, 'SubID', s => {
-    const isProcessing = uiActionLocks.activeReviewSubIds.has(s.SubID || s.SubmissionID);
-    return renderSubmissionRow(s, { showTaskColumn: true, isProcessing });
+  diffRenderList(tbody, pagedItems, 'id', s => {
+    const isProcessing = uiActionLocks.activeReviewSubIds.has(String(s.id));
+    return renderSubmissionRow(s, { showTaskColumn: false, mergeMemberCell: true, isProcessing });
   });
 
   if (pagEl) {
@@ -131,43 +134,68 @@ export function renderAdminSubmissionsTable() {
   }
 }
 
-export async function handleReviewSubmission(subId, status) {
-  if (uiActionLocks.activeReviewSubIds.has(subId)) return;
+export async function handleReviewSubmission(subId, status, clickedBtn = null) {
+  const lockKey = String(subId);
+  if (uiActionLocks.activeReviewSubIds.has(lockKey)) return;
 
   const feedbackInput = document.getElementById(`feedback-${subId}`);
   const feedback = feedbackInput ? feedbackInput.value.trim() : '';
 
-  uiActionLocks.activeReviewSubIds.add(subId);
-  renderAdminSubmissionsTable();
+  uiActionLocks.activeReviewSubIds.add(lockKey);
+  const row = clickedBtn ? clickedBtn.closest('tr') : null;
+  if (clickedBtn) {
+    setButtonLoading(clickedBtn, true);
+    if (row) {
+      row.querySelectorAll('button, input').forEach(elem => {
+        if (elem !== clickedBtn) elem.disabled = true;
+      });
+    }
+  }
+
+  const normalized = String(status || '').trim().toLowerCase();
+  const isApprove = normalized === 'approved' || normalized === 'dat';
+  const targetStatus = isApprove ? 'approved' : 'rejected';
 
   try {
     const res = await callApi('reviewSubmission', {
-      subId: subId,
-      trangThaiDuyet: status,
+      id: subId,
+      status: targetStatus,
       feedback: feedback
     });
 
-    uiActionLocks.activeReviewSubIds.delete(subId);
-
     if (res && res.success) {
-      showToast(res.message, 'success');
+      showToast(res.message || 'Cập nhật đánh giá thành công!', 'success');
       // Cập nhật State cục bộ
-      const target = (appState.submissions || []).find(s => s.SubID === subId);
+      const target = (appState.submissions || []).find(s => isIdEqual(s.id, subId));
       if (target) {
-        target.TrangThaiDuyet = status;
-        target.Feedback = feedback;
+        target.status = targetStatus;
+        target.feedback = feedback;
+        if (res && res.data) {
+          Object.assign(target, res.data);
+        }
       }
-      // CHỈ VẼ LẠI BẢNG BÀI NỘP VÀ SỐ LIỆU (KHÔNG TẢI LẠI TRANG)
       renderAdminSubmissionsTable();
+      refreshDetailSubmissionsIfOpen();
       updateAdminStats();
     } else {
       showToast((res && res.message) ? res.message : 'Không thể cập nhật đánh giá!', 'error');
       renderAdminSubmissionsTable();
+      refreshDetailSubmissionsIfOpen();
     }
   } catch (err) {
-    uiActionLocks.activeReviewSubIds.delete(subId);
     showToast('Lỗi: ' + (err.message || err.toString()), 'error');
     renderAdminSubmissionsTable();
+    refreshDetailSubmissionsIfOpen();
+  } finally {
+    uiActionLocks.activeReviewSubIds.delete(lockKey);
+    if (clickedBtn) {
+      setButtonLoading(clickedBtn, false);
+      if (row) {
+        row.querySelectorAll('button, input').forEach(elem => {
+          elem.disabled = false;
+        });
+      }
+    }
   }
 }
 
@@ -177,12 +205,23 @@ export async function handleReviewSubmission(subId, status) {
  */
 export function openReviewDrawer(subId) {
   const subs = appState.submissions || [];
-  const target = subs.find(s => (s.SubID || s.SubmissionID) === subId);
+  const target = subs.find(s => isIdEqual(s.id, subId));
   if (!target) return;
 
   const drawer = document.getElementById('drawer-review');
   const backdrop = document.getElementById('drawer-review-backdrop');
   if (!drawer || !backdrop) return;
+
+  const approveBtn = document.getElementById('drawer-btn-approve');
+  const rejectBtn = document.getElementById('drawer-btn-reject');
+  if (approveBtn) {
+    setButtonLoading(approveBtn, false);
+    approveBtn.disabled = false;
+  }
+  if (rejectBtn) {
+    setButtonLoading(rejectBtn, false);
+    rejectBtn.disabled = false;
+  }
 
   const idInput = document.getElementById('drawer-sub-id');
   const nameEl = document.getElementById('drawer-member-name');
@@ -195,20 +234,26 @@ export function openReviewDrawer(subId) {
   const driveLinkEl = document.getElementById('drawer-drive-link');
   const feedbackInput = document.getElementById('drawer-feedback-input');
 
-  const hoTen = target.HoTen || `Sinh viên ${target.MSSV}`;
-  if (idInput) idInput.value = target.SubID || target.SubmissionID || '';
+  const hoTen = target.student_name || `Sinh viên ${target.mssv}`;
+  const subStatus = String(target.status || 'pending').toLowerCase();
+  if (idInput) idInput.value = target.id || '';
   if (nameEl) nameEl.textContent = hoTen;
-  if (mssvEl) mssvEl.textContent = target.MSSV || '';
+  if (mssvEl) mssvEl.textContent = target.mssv || '';
   if (avatarEl) avatarEl.textContent = (hoTen.split(' ').pop() || 'SV').slice(0, 2).toUpperCase();
   if (statusEl) {
-    statusEl.textContent = target.TrangThaiDuyet === 'Approved' ? 'Đã duyệt đạt' : (target.TrangThaiDuyet === 'Rejected' ? 'Cần sửa lại' : 'Chờ duyệt');
-    statusEl.className = `bht-badge ${target.TrangThaiDuyet === 'Approved' ? 'bht-badge-ok' : (target.TrangThaiDuyet === 'Rejected' ? 'bht-badge-err' : 'bht-badge-warn')} text-[10px]`;
+    statusEl.textContent = subStatus === 'approved' ? 'Đã duyệt đạt' : (subStatus === 'rejected' ? 'Cần sửa lại' : 'Chờ duyệt');
+    statusEl.className = `bht-badge ${subStatus === 'approved' ? 'bht-badge-ok' : (subStatus === 'rejected' ? 'bht-badge-err' : 'bht-badge-warn')} text-[10px]`;
   }
-  if (taskIdEl) taskIdEl.textContent = target.TaskID || '';
-  if (fileNameEl) fileNameEl.textContent = target.TenFile || 'Tệp nộp';
-  if (submitTimeEl) submitTimeEl.textContent = target.ThoiGianNop ? target.ThoiGianNop.replace('T', ' ') : 'Vừa xong';
-  if (driveLinkEl) driveLinkEl.href = target.DriveLink || '#';
-  if (feedbackInput) feedbackInput.value = target.Feedback || '';
+  if (taskIdEl) taskIdEl.textContent = target.task_id || '';
+  if (fileNameEl) fileNameEl.textContent = target.file_name || 'Tệp nộp';
+  if (submitTimeEl) submitTimeEl.textContent = target.submitted_at ? formatSessionDateVN(target.submitted_at) : 'Vừa xong';
+  if (driveLinkEl) {
+    const resolvedUrl = buildDriveFolderUrl(target.drive_file_id);
+    driveLinkEl.href = resolvedUrl || '#';
+    driveLinkEl.classList.toggle('pointer-events-none', !resolvedUrl);
+    driveLinkEl.classList.toggle('opacity-50', !resolvedUrl);
+  }
+  if (feedbackInput) feedbackInput.value = target.feedback || '';
 
   // Xử lý hiển thị Card Quà 20/10 nếu bài nộp hoặc sinh viên sở hữu quà 20/10
   const giftContainer = document.getElementById('drawer-gift-2010-container');
@@ -217,29 +262,31 @@ export function openReviewDrawer(subId) {
   const giftDescEl = document.getElementById('drawer-gift-desc');
   const btnBonus = document.getElementById('btn-apply-bonus-feedback');
 
-  const rawFeedback = target.Feedback || '';
-  const rawFileName = target.TenFile || '';
+  const rawFeedback = target.feedback || '';
+  const rawFileName = target.file_name || '';
   
-  // Tra cứu quà từ thông tin sinh viên trong appState
-  const student = (appState.members || []).find(m => String(m.MSSV).toUpperCase() === String(target.MSSV || '').toUpperCase());
-  let studentGift = null;
-  if (student) {
-    const rawG = student.gift2010 || student.Gift2010;
-    if (typeof rawG === 'string' && rawG.trim()) {
-      try { studentGift = JSON.parse(rawG); } catch (e) {}
-    } else if (typeof rawG === 'object' && rawG !== null) {
-      studentGift = rawG;
-    }
-  }
+  // Tra cứu quà từ thông tin sinh viên trong appState (Supabase v2.2 member_gifts)
+  const student = (appState.members || []).find(m => String(m.mssv || '').toUpperCase() === String(target.mssv || '').toUpperCase());
+  const studentGifts = (student && Array.isArray(student.member_gifts)) ? student.member_gifts : [];
+  const studentGift = studentGifts.find(g => g && g.claim_code && String(g.status || '').toLowerCase() === 'active')
+    || studentGifts.find(g => g && g.claim_code)
+    || studentGifts[0]
+    || null;
 
-  const hasGift = target.giftCode || rawFeedback.includes('20/10') || rawFileName.includes('20/10') || rawFileName.includes('2010_GIFT') || (studentGift && studentGift.claimCode);
+  const hasGift = Boolean(
+    target.gift_code ||
+    rawFeedback.includes('20/10') ||
+    rawFileName.includes('20/10') ||
+    rawFileName.includes('2010_GIFT') ||
+    (studentGift && studentGift.claim_code)
+  );
 
   if (giftContainer) {
     if (hasGift) {
       // Trích xuất mã quà
-      let code = target.giftCode || '';
-      if (!code && studentGift && studentGift.claimCode) {
-        code = studentGift.claimCode;
+      let code = target.gift_code || '';
+      if (!code && studentGift && studentGift.claim_code) {
+        code = studentGift.claim_code;
       }
       if (!code) {
         const match = (rawFeedback + ' ' + rawFileName).match(/ITC2010-[0-9A-Za-z_-]+/);
@@ -250,21 +297,29 @@ export function openReviewDrawer(subId) {
 
       // Nhận diện loại quà dựa trên studentGift hoặc từ khóa
       let giftType = 'BONUS_10PT';
-      if (studentGift && studentGift.giftId) {
-        giftType = studentGift.giftId;
+      if (studentGift && studentGift.gift_id) {
+        giftType = studentGift.gift_id;
       } else if (rawFeedback.includes('Deadline') || rawFileName.includes('Deadline') || rawFeedback.includes('24h') || rawFeedback.includes('24H')) {
         giftType = 'DEADLINE_24H';
       } else if (rawFeedback.includes('Debug') || rawFileName.includes('Debug') || rawFeedback.includes('VIP')) {
         giftType = 'VIP_DEBUG';
       }
 
+      const isUsed = studentGift && String(studentGift.status || '').toLowerCase() === 'used';
+      const statusSuffix = isUsed ? ' <span class="text-[10px] font-mono text-ink-muted">(Đã sử dụng)</span>' : '';
+
       if (giftTitleEl) {
-        if (giftType === 'DEADLINE_24H') {
-          giftTitleEl.innerHTML = '<i class="fa-regular fa-clock text-rose-500 mr-1"></i>Thẻ Gia Hạn Deadline +24H';
+        if (studentGift && studentGift.gift_name) {
+          const iconClass = giftType === 'DEADLINE_24H'
+            ? 'fa-regular fa-clock'
+            : (giftType === 'VIP_DEBUG' ? 'fa-solid fa-laptop-code' : 'fa-solid fa-chart-line');
+          giftTitleEl.innerHTML = `<i class="${iconClass} text-rose-500 mr-1"></i>${escapeHtml(studentGift.gift_name)}${statusSuffix}`;
+        } else if (giftType === 'DEADLINE_24H') {
+          giftTitleEl.innerHTML = `<i class="fa-regular fa-clock text-rose-500 mr-1"></i>Thẻ Gia Hạn Deadline +24H${statusSuffix}`;
         } else if (giftType === 'VIP_DEBUG') {
-          giftTitleEl.innerHTML = '<i class="fa-solid fa-laptop-code text-rose-500 mr-1"></i>Vé Debug Code 1-1 Với Mentor';
+          giftTitleEl.innerHTML = `<i class="fa-solid fa-laptop-code text-rose-500 mr-1"></i>Vé Debug Code 1-1 Với Mentor${statusSuffix}`;
         } else {
-          giftTitleEl.innerHTML = '<i class="fa-solid fa-chart-line text-rose-500 mr-1"></i>Voucher Cộng +10 Điểm Học Thuật';
+          giftTitleEl.innerHTML = `<i class="fa-solid fa-chart-line text-rose-500 mr-1"></i>Voucher Cộng +10 Điểm Học Thuật${statusSuffix}`;
         }
       }
 
@@ -280,39 +335,13 @@ export function openReviewDrawer(subId) {
 
       if (btnBonus) {
         btnBonus.classList.remove('hidden');
+        btnBonus.dataset.giftType = giftType;
         if (giftType === 'BONUS_10PT') {
           btnBonus.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Áp dụng +10 điểm vào nhận xét';
-          btnBonus.onclick = () => {
-            if (feedbackInput) {
-              const bonusText = '[+10 ĐIỂM QUÀ 20/10] Bài làm tốt. Đã áp dụng Voucher +10 điểm 20/10.';
-              if (!feedbackInput.value.includes(bonusText)) {
-                feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + bonusText;
-              }
-            }
-            showToast('Đã thêm ghi chú +10 điểm vào ô nhận xét!', 'info');
-          };
         } else if (giftType === 'DEADLINE_24H') {
           btnBonus.innerHTML = '<i class="fa-regular fa-clock mr-1"></i>Xác nhận Gia hạn Đúng hạn (+24h)';
-          btnBonus.onclick = () => {
-            if (feedbackInput) {
-              const noteText = '[ĐÃ DUYỆT GIA HẠN +24H] Áp dụng Thẻ Gia Hạn Deadline 20/10 (On-time).';
-              if (!feedbackInput.value.includes(noteText)) {
-                feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + noteText;
-              }
-            }
-            showToast('Đã thêm ghi chú duyệt gia hạn vào nhận xét!', 'info');
-          };
         } else {
           btnBonus.innerHTML = '<i class="fa-solid fa-laptop-code mr-1"></i>Xác nhận Lịch Debug 1-1';
-          btnBonus.onclick = () => {
-            if (feedbackInput) {
-              const noteText = '[XÁC NHẬN LỊCH DEBUG 1-1] Mentor sẽ liên hệ sắp xếp buổi hướng dẫn trực tiếp.';
-              if (!feedbackInput.value.includes(noteText)) {
-                feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + noteText;
-              }
-            }
-            showToast('Đã thêm ghi chú duyệt Debug 1-1 vào nhận xét!', 'info');
-          };
         }
       }
 
@@ -328,6 +357,36 @@ export function openReviewDrawer(subId) {
 }
 
 /**
+ * Xử lý áp dụng voucher quà 20/10 vào ô nhận xét trong Review Drawer
+ */
+export function handleApplyBonusFeedback() {
+  const btnBonus = document.getElementById('btn-apply-bonus-feedback');
+  const feedbackInput = document.getElementById('drawer-feedback-input');
+  if (!feedbackInput) return;
+
+  const giftType = (btnBonus && btnBonus.dataset.giftType) || 'BONUS_10PT';
+  if (giftType === 'BONUS_10PT') {
+    const bonusText = '[+10 ĐIỂM QUÀ 20/10] Bài làm tốt. Đã áp dụng Voucher +10 điểm 20/10.';
+    if (!feedbackInput.value.includes(bonusText)) {
+      feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + bonusText;
+    }
+    showToast('Đã thêm ghi chú +10 điểm vào ô nhận xét!', 'info');
+  } else if (giftType === 'DEADLINE_24H') {
+    const noteText = '[ĐÃ DUYỆT GIA HẠN +24H] Áp dụng Thẻ Gia Hạn Deadline 20/10 (On-time).';
+    if (!feedbackInput.value.includes(noteText)) {
+      feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + noteText;
+    }
+    showToast('Đã thêm ghi chú duyệt gia hạn vào nhận xét!', 'info');
+  } else {
+    const noteText = '[XÁC NHẬN LỊCH DEBUG 1-1] Mentor sẽ liên hệ sắp xếp buổi hướng dẫn trực tiếp.';
+    if (!feedbackInput.value.includes(noteText)) {
+      feedbackInput.value = (feedbackInput.value ? feedbackInput.value + ' - ' : '') + noteText;
+    }
+    showToast('Đã thêm ghi chú duyệt Debug 1-1 vào nhận xét!', 'info');
+  }
+}
+
+/**
  * Đóng Drawer thẩm định bài nộp
  */
 export function closeReviewDrawer() {
@@ -340,9 +399,10 @@ export function closeReviewDrawer() {
 
 /**
  * Gửi đánh giá từ Review Drawer
- * @param {string} status 'Approved' | 'Rejected'
+ * @param {string} status 'approved' | 'rejected'
+ * @param {HTMLElement|null} clickedBtn Nút vừa bấm
  */
-export async function handleDrawerReviewSubmit(status) {
+export async function handleDrawerReviewSubmit(status, clickedBtn = null) {
   const idInput = document.getElementById('drawer-sub-id');
   const feedbackInput = document.getElementById('drawer-feedback-input');
   if (!idInput || !idInput.value) return;
@@ -352,39 +412,45 @@ export async function handleDrawerReviewSubmit(status) {
 
   const approveBtn = document.getElementById('drawer-btn-approve');
   const rejectBtn = document.getElementById('drawer-btn-reject');
-  const activeBtn = (status === 'DAT') ? approveBtn : rejectBtn;
+  
+  const normalized = String(status || '').trim().toLowerCase();
+  const isApprove = normalized === 'approved' || normalized === 'dat';
+  const activeBtn = clickedBtn || (isApprove ? approveBtn : rejectBtn);
+  const otherBtn = (activeBtn === approveBtn) ? rejectBtn : approveBtn;
+
   if (activeBtn) setButtonLoading(activeBtn, true);
-  if (approveBtn && activeBtn !== approveBtn) approveBtn.disabled = true;
-  if (rejectBtn && activeBtn !== rejectBtn) rejectBtn.disabled = true;
+  if (otherBtn) otherBtn.disabled = true;
+
+  const targetStatus = isApprove ? 'approved' : 'rejected';
 
   try {
     const res = await callApi('reviewSubmission', {
-      subId: subId,
-      trangThaiDuyet: status,
+      id: subId,
+      status: targetStatus,
       feedback: feedback
     });
 
-    if (activeBtn) setButtonLoading(activeBtn, false);
-    if (approveBtn) approveBtn.disabled = false;
-    if (rejectBtn) rejectBtn.disabled = false;
-
     if (res && res.success) {
       showToast(res.message || 'Đã lưu đánh giá bài nộp!', 'success');
-      const target = (appState.submissions || []).find(s => (s.SubID || s.SubmissionID) === subId);
+      const target = (appState.submissions || []).find(s => isIdEqual(s.id, subId));
       if (target) {
-        target.TrangThaiDuyet = status;
-        target.Feedback = feedback;
+        target.status = targetStatus;
+        target.feedback = feedback;
+        if (res && res.data) {
+          Object.assign(target, res.data);
+        }
       }
       closeReviewDrawer();
       renderAdminSubmissionsTable();
+      refreshDetailSubmissionsIfOpen();
       updateAdminStats();
     } else {
       showToast((res && res.message) ? res.message : 'Không thể lưu đánh giá!', 'error');
     }
   } catch (err) {
-    if (activeBtn) setButtonLoading(activeBtn, false);
-    if (approveBtn) approveBtn.disabled = false;
-    if (rejectBtn) rejectBtn.disabled = false;
     showToast('Lỗi: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (activeBtn) setButtonLoading(activeBtn, false);
+    if (otherBtn) otherBtn.disabled = false;
   }
 }

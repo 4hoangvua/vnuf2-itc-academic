@@ -9,7 +9,7 @@
 
 const INITIAL_STATE = {
   // Thông tin người dùng & xác thực
-  user: null,                       // { mssv, hoTen, email, role, trangThai, ngayThamGia }
+  user: null,                       // { mssv, full_name, email, class_name, department, role, is_active, gender, joined_at, member_gifts }
   token: (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') ? (localStorage.getItem('bht_token') || '') : '',
   authMode: 'LOGIN_MSSV',           // 'LOGIN_MSSV' | 'VERIFY_OTP' | 'FIRST_TIME_BIND'
   pendingMssv: '',
@@ -21,14 +21,15 @@ const INITIAL_STATE = {
   attendance: [],
   docs: [],
   members: [],
+  arenaRooms: [],
 
   // Trạng thái điều hướng & bộ lọc
   memberActiveTab: 'sessions',      // 'sessions' | 'docs'
   adminActiveTab: 'submissions',    // 'submissions' | 'attendance' | 'members'
   memberSubTab: 'info',             // 'info' | 'checkin' | 'task' | 'quiz'
   adminSubTab: 'info',              // 'info' | 'pin' | 'task' | 'quiz'
-  activeDetailSessionId: null,      // SessionID đang mở Master-Detail
-  submissionFilter: 'ALL',          // 'ALL' | 'Pending' | 'Approved' | 'Rejected'
+  activeDetailSessionId: null,      // session_id đang mở Master-Detail
+  submissionFilter: 'ALL',          // 'ALL' | 'pending' | 'approved' | 'rejected'
   memberSearchKeyword: '',
   submissionSearchKeyword: '',
 
@@ -44,8 +45,42 @@ const INITIAL_STATE = {
 
   // Trạng thái nạp dữ liệu toàn cục
   isGlobalLoading: false,
-  loadingMessage: 'Đang tải dữ liệu...'
+  loadingMessage: 'Đang tải dữ liệu...',
+  lastSyncAt: 0
 };
+
+/**
+ * So sánh sâu dữ liệu mảng/object trong Store để tránh re-render dư thừa khi dữ liệu không đổi
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+export function isDataEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== typeof b) return false;
+  if (typeof a !== 'object') return false;
+  if (a instanceof Set || b instanceof Set || a instanceof Map || b instanceof Map) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!isDataEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!isDataEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+
+const DIFF_CHECK_KEYS = new Set(['tasks', 'submissions', 'attendance', 'docs', 'documents', 'members', 'absences', 'activeCampaign']);
 
 class ReactiveStore {
   constructor(initialState) {
@@ -59,6 +94,7 @@ class ReactiveStore {
       set(target, prop, value) {
         const oldValue = target[prop];
         if (oldValue === value) return true;
+        if (DIFF_CHECK_KEYS.has(prop) && isDataEqual(oldValue, value)) return true;
 
         target[prop] = value;
         self._notify(prop, value, oldValue);
@@ -94,7 +130,7 @@ class ReactiveStore {
       const oldValue = this._state[key];
       const newValue = partialState[key];
 
-      if (oldValue !== newValue) {
+      if (oldValue !== newValue && !(DIFF_CHECK_KEYS.has(key) && isDataEqual(oldValue, newValue))) {
         this._state[key] = newValue;
         changedKeys.push({ key, newValue, oldValue });
       }
@@ -113,7 +149,7 @@ class ReactiveStore {
           } else if (key === 'user') {
             if (newValue) {
               localStorage.setItem('bht_mssv', newValue.mssv || '');
-              localStorage.setItem('bht_role', newValue.role || 'MEMBER');
+              localStorage.setItem('bht_role', String(newValue.role || 'member').trim().toLowerCase());
             } else {
               localStorage.removeItem('bht_mssv');
               localStorage.removeItem('bht_role');

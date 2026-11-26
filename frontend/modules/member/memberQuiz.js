@@ -9,7 +9,8 @@
  * 4. Chấm điểm & ghi danh Leaderboard thời gian thực
  */
 
-import { callApi } from '../../services/api.js';
+import { callApi, getSupabaseClient } from '../../services/api.js';
+import { escapeHTML, isIdEqual } from '../../utils/dom.js';
 import { 
   showToast, 
   showGlobalLoading, 
@@ -20,19 +21,41 @@ import {
   renderMemberQuizView, 
   renderQuizQuestionGridContent, 
   renderZenQuestionCard, 
-  renderZenFooterDock 
+  renderZenFooterDock,
+  renderRealtimeArenaLobbyCard,
+  ARENA_MASCOTS,
+  getMemberArenaAvatar,
+  getMemberArenaAvatarIcon,
+  getMemberArenaAvatarLabel
 } from '../templates/quizTemplates.js';
-import { 
-  getCurrentMemberUser, 
-  switchMemberSessionSubTab, 
-  getCurrentMemberDetailSessionId, 
-  setCurrentMemberDetailSessionId 
+import {
+  renderClassroom2D,
+  renderMascotSvg,
+  normalizeMascotId
+} from '../templates/arenaClassroomTemplates.js';
+import {
+  syncArenaCameraDom,
+  resetArenaCamera,
+  clearArenaQuestionPeek,
+  getArenaCameraState,
+  setArenaLeaderboardOpen
+} from '../arenaCamera.js';
+import {
+  getCurrentMemberUser,
+  switchMemberSessionSubTab,
+  getCurrentMemberDetailSessionId,
+  setCurrentMemberDetailSessionId,
+  openMemberSessionDetail
 } from '../member.js';
+import { appState } from '../store.js';
 import { getClaimedGift } from '../gift2010.js';
+import { playTing, playBuzz, playTick, playFanfare, playSoftClick, isSoundEnabled, toggleSound } from '../../utils/sound.js';
+import { realtimeArenaState, renderRealtimeArenaUI, setArenaActiveQuizRef } from './memberArenaClient.js';
 
 // State Quản lý Trắc nghiệm Ôn tập cho Member (Single-Question Focus & Gamification)
 export let currentMemberQuiz = null;
 export let currentMemberQuizResult = null;
+export let lastPracticeResult = null;
 export let currentQuizLeaderboard = [];
 export let isTakingMemberQuiz = false;
 export let currentQuizPool = [];
@@ -44,7 +67,7 @@ export let quizAutoNext = typeof localStorage !== 'undefined' && typeof localSto
   : true;
 export let memberQuizAnswers = {};
 export let memberQuizAnswerResults = {}; // { [qId]: { isCorrect, correctIndex, explanation } }
-export let memberQuizProfile = { StreakDays: 0, WrongQuestionIds: [], BookmarkedQuestionIds: [] };
+export let memberQuizProfile = { streak_days: 0, coins_balance: 0, total_answered: 0, total_correct: 0, badges: [], wrong_q_ids: [], bookmarked_q_ids: [] };
 export let memberQuizRemainingSeconds = null;
 export let memberQuizTimerInterval = null;
 export let memberQuizStartTime = null;
@@ -60,7 +83,7 @@ export let isQuizKeydownBound = false;
  */
 export function getPracticeDraftKey(sessionId, quizId, poolType = 'session') {
   const user = getCurrentMemberUser();
-  const mssv = (user && (user.mssv || user.MSSV)) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || 'GUEST';
+  const mssv = (user && user.mssv) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || 'GUEST';
   const targetId = poolType === 'session' ? (quizId || sessionId || 'session') : poolType;
   return `bht_quiz_practice_draft_${mssv}_${targetId}`;
 }
@@ -119,7 +142,14 @@ export function renderActiveZenQuizView() {
   const answeredCount = Object.keys(memberQuizAnswers).length;
   const progressPercent = totalCount ? Math.round(((safeIndex + 1) / totalCount) * 100) : 0;
   const isPractice = (quizMode === 'practice');
-  const isBookmarked = (memberQuizProfile.BookmarkedQuestionIds || []).includes(currentQ.id);
+  const qidStr = String(currentQ.id).trim();
+  const activeQuizId = currentMemberQuiz ? String(currentMemberQuiz.id || '').trim() : String(currentQ.quiz_id || '').trim();
+  const isBookmarked = (memberQuizProfile.bookmarked_q_ids || []).some(id => {
+    const s = String(id).trim();
+    if (s === qidStr) return true;
+    if (activeQuizId) return s === `${activeQuizId}_${qidStr}` || s === `${activeQuizId}:${qidStr}`;
+    return s.endsWith('_' + qidStr) || s.endsWith(':' + qidStr);
+  });
 
   // 1. Header Badges & Title
   const modeBadge = document.getElementById('zen-quiz-mode-badge');
@@ -150,17 +180,18 @@ export function renderActiveZenQuizView() {
 
   const headerTitle = document.getElementById('zen-quiz-header-title');
   if (headerTitle) {
-    headerTitle.textContent = currentMemberQuiz ? (currentMemberQuiz.TieuDe || 'Đề trắc nghiệm') : 'Ôn luyện câu hỏi';
+    headerTitle.textContent = currentMemberQuiz ? (currentMemberQuiz.title || 'Đề trắc nghiệm') : 'Ôn luyện câu hỏi';
   }
 
-  // 2. Timer Container
+  // 2. Timer Container (hiển thị cho cả Nhánh 1 Thi chính thức & Nhánh 2 Ôn luyện tự do khi có cài thời gian)
   const timerContainer = document.getElementById('zen-quiz-timer-container');
   if (timerContainer) {
-    if (!isPractice && memberQuizRemainingSeconds !== null) {
+    if (memberQuizRemainingSeconds !== null) {
       timerContainer.classList.remove('hidden');
       timerContainer.classList.add('flex');
-      const m = Math.floor(memberQuizRemainingSeconds / 60);
-      const s = memberQuizRemainingSeconds % 60;
+      const safeSecs = Math.max(0, Number(memberQuizRemainingSeconds) || 0);
+      const m = Math.floor(safeSecs / 60);
+      const s = safeSecs % 60;
       const timerEl = document.getElementById('zen-quiz-countdown-timer');
       if (timerEl) timerEl.textContent = `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
     } else {
@@ -213,7 +244,7 @@ export function renderActiveZenQuizView() {
       answeredCount,
       isPractice,
       getCurrentMemberDetailSessionId(),
-      currentMemberQuiz ? currentMemberQuiz.QuizID : ''
+      currentMemberQuiz ? currentMemberQuiz.id : ''
     );
   }
 }
@@ -278,6 +309,10 @@ export function bindQuizKeyboardShortcuts() {
   });
 }
 
+let activeQuizLoadPromise = null;
+let lastQuizLoadedSid = '';
+let lastQuizLoadedAt = 0;
+
 /**
  * Tải và hiển thị Dashboard Quản lý Trắc nghiệm của buổi học cho Thành viên
  * @param {string} sessionId
@@ -286,6 +321,17 @@ export async function loadMemberQuiz(sessionId) {
   const container = document.getElementById('member-subtab-quiz-content');
   if (!container || !sessionId) return;
 
+  const sidKey = String(sessionId);
+  if (activeQuizLoadPromise && lastQuizLoadedSid === sidKey) {
+    return activeQuizLoadPromise;
+  }
+  if (lastQuizLoadedSid === sidKey && (Date.now() - lastQuizLoadedAt) < 800) {
+    return;
+  }
+  lastQuizLoadedSid = sidKey;
+  lastQuizLoadedAt = Date.now();
+
+  const runLoad = async () => {
   const currentUser = getCurrentMemberUser();
   const currentMssv = currentUser.mssv || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '';
 
@@ -293,30 +339,49 @@ export async function loadMemberQuiz(sessionId) {
 
   try {
     const res = await callApi('getQuizBySession', {
-      sessionId,
+      session_id: sessionId,
       mssv: currentMssv,
-      isAdmin: false
+      is_admin: false
     }, { skipCache: true });
 
     try {
       const profRes = await callApi('getMemberQuizProfile', { mssv: currentMssv });
       if (profRes.success && profRes.data) {
-        memberQuizProfile = profRes.data;
+        const serverWrongIds = Array.isArray(profRes.data.wrong_q_ids) ? profRes.data.wrong_q_ids : [];
+        const serverBookmarkedIds = Array.isArray(profRes.data.bookmarked_q_ids) ? profRes.data.bookmarked_q_ids : [];
+        memberQuizProfile = {
+          ...profRes.data,
+          streak_days: Number(profRes.data.streak_days) || 0,
+          coins_balance: Number(profRes.data.coins_balance) || 0,
+          total_answered: Number(profRes.data.total_answered) || 0,
+          total_correct: Number(profRes.data.total_correct) || 0,
+          badges: Array.isArray(profRes.data.badges) ? profRes.data.badges : [],
+          wrong_q_ids: serverWrongIds,
+          bookmarked_q_ids: serverBookmarkedIds
+        };
+
+        // Lưu đồng bộ vào localStorage để cache local luôn khớp với Supabase SSOT
+        try {
+          if (typeof localStorage !== 'undefined' && currentMssv) {
+            localStorage.setItem(`bht_quiz_wrong_ids_${currentMssv}`, JSON.stringify(serverWrongIds));
+          }
+        } catch (syncErr) {}
       }
     } catch (e) {
       console.warn('Không thể tải profile trắc nghiệm:', e);
     }
 
     if (res.success && res.data) {
-      currentMemberQuiz = res.data.quiz;
-      currentMemberQuizResult = res.data.userResult;
+      currentMemberQuiz = res.data.quiz || (res.data.id ? res.data : null);
+      setArenaActiveQuizRef(currentMemberQuiz);
+      currentMemberQuizResult = res.data.userResult || null;
       currentQuizLeaderboard = res.data.leaderboard || [];
       if (!isTakingMemberQuiz) {
         memberQuizAnswers = {};
         memberQuizAnswerResults = {};
         quizCurrentIndex = 0;
         quizPoolType = 'session';
-        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
 
         if (memberQuizTimerInterval) {
           clearInterval(memberQuizTimerInterval);
@@ -328,6 +393,7 @@ export async function loadMemberQuiz(sessionId) {
         if (zenModal) zenModal.classList.add('hidden');
       }
 
+      const activeArenaRoom = res.data.activeArenaRoom || null;
       const claimedGift = getClaimedGift(currentUser);
       container.innerHTML = renderMemberQuizView(currentMemberQuiz, currentMemberQuizResult, {
         sessionId,
@@ -335,8 +401,14 @@ export async function loadMemberQuiz(sessionId) {
         leaderboard: currentQuizLeaderboard,
         claimedGift: claimedGift,
         currentUser: currentUser,
-        currentMssv: currentMssv
+        currentMssv: currentMssv,
+        practiceResult: lastPracticeResult,
+        activeArenaRoom
       });
+
+      if (realtimeArenaState.isConnected) {
+        renderRealtimeArenaUI();
+      }
     } else {
       const claimedGift = getClaimedGift(currentUser);
       container.innerHTML = renderMemberQuizView(null, null, { sessionId, memberProfile: memberQuizProfile, claimedGift, currentUser, currentMssv });
@@ -350,6 +422,11 @@ export async function loadMemberQuiz(sessionId) {
       </div>
     `;
   }
+  };
+  activeQuizLoadPromise = runLoad().finally(() => {
+    activeQuizLoadPromise = null;
+  });
+  return activeQuizLoadPromise;
 }
 
 /**
@@ -362,13 +439,13 @@ export async function handleStartOfficialQuiz(sessionId, quizId) {
   if (!currentMemberQuiz) return;
 
   // Nếu sinh viên đã có kết quả thi chính thức rồi -> Không cho thi lại để ghi đè điểm
-  if (currentMemberQuizResult && currentMemberQuizResult.IsOfficial !== false) {
+  if (currentMemberQuizResult && currentMemberQuizResult.is_official !== false) {
     showToast('Bạn đã hoàn thành bài thi chính thức! Đang mở phòng ôn luyện...', 'info');
     handleStartPracticeQuiz(sessionId, quizId);
     return;
   }
 
-  if (currentMemberQuiz.TrangThai !== 'Open') {
+  if (String(currentMemberQuiz.status || '').toLowerCase() !== 'open') {
     showToast('Đề thi tính giờ hiện đang đóng, không thể làm bài thi chính thức!', 'warning');
     return;
   }
@@ -376,27 +453,46 @@ export async function handleStartOfficialQuiz(sessionId, quizId) {
   quizMode = 'exam';
   quizPoolType = 'session';
   isTakingMemberQuiz = true;
-  const examLimit = Number(currentMemberQuiz.SoCauThi) || (currentMemberQuiz.DanhSachCauHoi || []).length;
-  currentQuizPool = (currentMemberQuiz.DanhSachCauHoi || []).slice(0, examLimit);
+
+  const examLimit = Number(currentMemberQuiz.exam_question_limit) || (currentMemberQuiz.questions_json || []).length;
+  currentQuizPool = (currentMemberQuiz.questions_json || []).slice(0, examLimit);
   quizCurrentIndex = 0;
   memberQuizAnswers = {};
   memberQuizAnswerResults = {};
   memberQuizStartTime = Date.now();
 
+  const durationMinutes = Number(currentMemberQuiz.duration_minutes) || 10;
+  startMemberQuizCountdown(sessionId, quizId, durationMinutes);
+
+  renderActiveZenQuizView();
+}
+
+/**
+ * Khởi chạy đồng hồ đếm ngược dùng chung cho cả phòng Thi chính thức & phòng Ôn luyện tự do
+ * @param {string} sessionId
+ * @param {string} quizId
+ * @param {number} durationMinutes
+ */
+function startMemberQuizCountdown(sessionId, quizId, durationMinutes) {
   if (memberQuizTimerInterval) {
     clearInterval(memberQuizTimerInterval);
     memberQuizTimerInterval = null;
   }
 
-  const durationMinutes = Number(currentMemberQuiz.ThoiGianPhut) || 10;
-  memberQuizRemainingSeconds = durationMinutes * 60;
+  const mins = Number(durationMinutes) || 0;
+  if (mins <= 0) {
+    memberQuizRemainingSeconds = null;
+    return;
+  }
 
+  memberQuizRemainingSeconds = Math.round(mins * 60);
   memberQuizTimerInterval = setInterval(() => {
     memberQuizRemainingSeconds--;
     const timerEl = document.getElementById('zen-quiz-countdown-timer');
     if (timerEl) {
-      const m = Math.floor(memberQuizRemainingSeconds / 60);
-      const s = memberQuizRemainingSeconds % 60;
+      const safeSecs = Math.max(0, Number(memberQuizRemainingSeconds) || 0);
+      const m = Math.floor(safeSecs / 60);
+      const s = safeSecs % 60;
       timerEl.textContent = `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
@@ -407,8 +503,6 @@ export async function handleStartOfficialQuiz(sessionId, quizId) {
       handleSubmitMemberQuiz(sessionId, quizId);
     }
   }, 1000);
-
-  renderActiveZenQuizView();
 }
 
 /**
@@ -418,9 +512,32 @@ export async function handleStartOfficialQuiz(sessionId, quizId) {
  * @param {string} [customPool] 'session' | 'wrong' | 'bookmark'
  */
 export async function handleStartPracticeQuiz(sessionId, quizId, customPool) {
-  if (sessionId) setCurrentMemberDetailSessionId(sessionId);
+  const targetSid = sessionId || getCurrentMemberDetailSessionId();
+  if (targetSid) setCurrentMemberDetailSessionId(targetSid);
+  const pool = customPool || 'session';
+
+  // Nếu currentMemberQuiz chưa có trong bộ nhớ, tự động nạp ngay trước khi kiểm tra
+  if ((!currentMemberQuiz || (targetSid && String(currentMemberQuiz.session_id) !== String(targetSid))) && targetSid) {
+    try {
+      await loadMemberQuiz(targetSid);
+    } catch (e) {
+      console.warn('Lỗi tự động nạp đề trắc nghiệm trước khi ôn tập:', e);
+    }
+  }
+
+  const hasOfficialResult = Boolean(currentMemberQuizResult && currentMemberQuizResult.is_official !== false);
+  const quizStatus = String((currentMemberQuiz && currentMemberQuiz.status) || '').toLowerCase();
+  const isOpen = Boolean(currentMemberQuiz && quizStatus === 'open');
+  const hasLeaderboard = Boolean(currentQuizLeaderboard && currentQuizLeaderboard.length > 0);
+  const isClosed = Boolean(currentMemberQuiz && quizStatus === 'closed');
+
+  if (pool === 'session' && !hasOfficialResult && !isOpen && !hasLeaderboard && !isClosed) {
+    showToast('Đề thi đang ở trạng thái chuẩn bị (bản nháp)! Vui lòng chờ Admin mở đề.', 'warning');
+    return;
+  }
+
   quizMode = 'practice';
-  quizPoolType = customPool || 'session';
+  quizPoolType = pool;
   isTakingMemberQuiz = true;
 
   if (memberQuizTimerInterval) {
@@ -430,34 +547,34 @@ export async function handleStartPracticeQuiz(sessionId, quizId, customPool) {
 
   if (quizPoolType === 'wrong') {
     try {
-      const res = await callApi('getPersonalQuizPool', { poolType: 'wrong' });
+      const res = await callApi('getPersonalQuizPool', { pool_type: 'wrong' });
       if (res.success && res.data && res.data.questions && res.data.questions.length) {
         currentQuizPool = res.data.questions;
       } else {
         showToast('Bạn hiện không có câu hỏi nào trong danh sách sai!', 'info');
         quizPoolType = 'session';
-        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
       }
     } catch (e) {
       console.warn('Lỗi tải pool câu sai:', e);
-      currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+      currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
     }
   } else if (quizPoolType === 'bookmark') {
     try {
-      const res = await callApi('getPersonalQuizPool', { poolType: 'bookmark' });
+      const res = await callApi('getPersonalQuizPool', { pool_type: 'bookmark' });
       if (res.success && res.data && res.data.questions && res.data.questions.length) {
         currentQuizPool = res.data.questions;
       } else {
         showToast('Bạn chưa đánh dấu sao câu hỏi nào!', 'info');
         quizPoolType = 'session';
-        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+        currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
       }
     } catch (e) {
       console.warn('Lỗi tải pool bookmark:', e);
-      currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+      currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
     }
   } else {
-    currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.DanhSachCauHoi || []) : [];
+    currentQuizPool = currentMemberQuiz ? (currentMemberQuiz.questions_json || []) : [];
   }
 
   if (!currentQuizPool.length) {
@@ -469,11 +586,13 @@ export async function handleStartPracticeQuiz(sessionId, quizId, customPool) {
   memberQuizAnswers = {};
   memberQuizAnswerResults = {};
   memberQuizStartTime = Date.now();
-  memberQuizRemainingSeconds = null;
+
+  const practiceMinutes = currentMemberQuiz ? (Number(currentMemberQuiz.duration_minutes) || 0) : 0;
+  startMemberQuizCountdown(sessionId, quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''), practiceMinutes);
 
   // Khôi phục tiến trình ôn luyện đã lưu nếu có
   try {
-    const draftKey = getPracticeDraftKey(sessionId, quizId || (currentMemberQuiz ? currentMemberQuiz.QuizID : ''), quizPoolType);
+    const draftKey = getPracticeDraftKey(sessionId, quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''), quizPoolType);
     const savedDraftRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(draftKey) : null;
     if (savedDraftRaw) {
       const savedDraft = JSON.parse(savedDraftRaw);
@@ -530,26 +649,40 @@ export async function handleSelectQuizOption(questionId, optionIndex) {
     };
 
     // 2. Cập nhật hồ sơ học tập & kho câu sai cục bộ
-    memberQuizProfile.TotalQuestionsAnswered = (memberQuizProfile.TotalQuestionsAnswered || 0) + 1;
-    const qGlobalKey = currentMemberQuiz ? `${currentMemberQuiz.QuizID}_${questionId}` : String(questionId);
+    memberQuizProfile.total_answered = (memberQuizProfile.total_answered || 0) + 1;
+    const strQid = String(questionId).trim();
+    const qQuizId = String((currentQ && currentQ.quiz_id) || (currentMemberQuiz && currentMemberQuiz.id) || '').trim();
+    const qGlobalKey = qQuizId ? `${qQuizId}_${strQid}` : strQid;
 
     if (isCorrect) {
-      memberQuizProfile.TotalCorrect = (memberQuizProfile.TotalCorrect || 0) + 1;
-      memberQuizProfile.WrongQuestionIds = (memberQuizProfile.WrongQuestionIds || []).filter(
-        id => id !== questionId && id !== qGlobalKey
-      );
+      memberQuizProfile.total_correct = (memberQuizProfile.total_correct || 0) + 1;
+      memberQuizProfile.wrong_q_ids = (memberQuizProfile.wrong_q_ids || []).filter(id => {
+        const s = String(id).trim();
+        if (s === strQid) return false;
+        if (qQuizId && (s === `${qQuizId}:${strQid}` || s === `${qQuizId}_${strQid}`)) return false;
+        if (s.endsWith(':' + strQid) || s.endsWith('_' + strQid)) return false;
+        return true;
+      });
     } else {
-      if (!memberQuizProfile.WrongQuestionIds) memberQuizProfile.WrongQuestionIds = [];
-      if (!memberQuizProfile.WrongQuestionIds.includes(questionId) && !memberQuizProfile.WrongQuestionIds.includes(qGlobalKey)) {
-        memberQuizProfile.WrongQuestionIds.push(questionId);
+      if (!Array.isArray(memberQuizProfile.wrong_q_ids)) memberQuizProfile.wrong_q_ids = [];
+      const alreadyHas = memberQuizProfile.wrong_q_ids.some(id => {
+        const s = String(id).trim();
+        return s === strQid || s === qGlobalKey || (qQuizId && s === `${qQuizId}:${strQid}`) || s.endsWith(':' + strQid) || s.endsWith('_' + strQid);
+      });
+      if (!alreadyHas) {
+        memberQuizProfile.wrong_q_ids.push(qQuizId ? `${qQuizId}:${strQid}` : strQid);
       }
     }
 
-    // 3. Tự động lưu kho câu sai vào localStorage
+    // 3. Tự động lưu kho câu sai vào localStorage & đồng bộ
     try {
       if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-        const mssv = (getCurrentMemberUser() && getCurrentMemberUser().mssv) || 'GUEST';
-        localStorage.setItem(`bht_quiz_wrong_ids_${mssv}`, JSON.stringify(memberQuizProfile.WrongQuestionIds));
+        const currentUser = getCurrentMemberUser();
+        const mssv = (currentUser && currentUser.mssv) || 'GUEST';
+        localStorage.setItem(`bht_quiz_wrong_ids_${mssv}`, JSON.stringify(memberQuizProfile.wrong_q_ids));
+        if (mssv && mssv !== 'GUEST') {
+          callApi('updateWrongQuestions', { mssv, wrong_q_ids: memberQuizProfile.wrong_q_ids }).catch(() => {});
+        }
       }
     } catch (storageErr) {}
 
@@ -557,8 +690,8 @@ export async function handleSelectQuizOption(questionId, optionIndex) {
 
     // 4. Tự động lưu nháp tiến trình ôn luyện Nhánh 2
     savePracticeDraft(
-      getCurrentMemberDetailSessionId(), 
-      currentMemberQuiz ? currentMemberQuiz.QuizID : '', 
+      getCurrentMemberDetailSessionId(),
+      currentMemberQuiz ? currentMemberQuiz.id : '',
       quizPoolType
     );
 
@@ -585,7 +718,7 @@ export function handleNextQuizQuestion() {
   if (quizCurrentIndex < currentQuizPool.length - 1) {
     quizCurrentIndex++;
     if (quizMode === 'practice') {
-      savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.QuizID : '', quizPoolType);
+      savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.id : '', quizPoolType);
     }
     renderActiveZenQuizView();
   }
@@ -599,7 +732,7 @@ export function handlePrevQuizQuestion() {
   if (quizCurrentIndex > 0) {
     quizCurrentIndex--;
     if (quizMode === 'practice') {
-      savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.QuizID : '', quizPoolType);
+      savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.id : '', quizPoolType);
     }
     renderActiveZenQuizView();
   }
@@ -614,7 +747,7 @@ export function handleJumpQuizQuestion(index) {
   if (!currentQuizPool.length || isNaN(idx)) return;
   quizCurrentIndex = Math.max(0, Math.min(idx, currentQuizPool.length - 1));
   if (quizMode === 'practice') {
-    savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.QuizID : '', quizPoolType);
+    savePracticeDraft(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.id : '', quizPoolType);
   }
   handleCloseQuizGridModal();
   renderActiveZenQuizView();
@@ -635,23 +768,42 @@ export function handleToggleQuizAutoNext(e) {
 
 /**
  * Đánh dấu sao câu hỏi để ôn tập lại sau
- * @param {number|string} questionId
+ * @param {number|string} [questionId]
  */
 export async function handleToggleQuizBookmark(questionId) {
-  if (!questionId) return;
+  const currentQ = currentQuizPool && currentQuizPool[quizCurrentIndex];
+  const targetQid = questionId || (currentQ ? currentQ.id : null);
+  if (!targetQid) return;
+  const currentQzId = currentMemberQuiz ? (currentMemberQuiz.id || '') : (currentQ ? (currentQ.quiz_id || '') : '');
+
   try {
-    const res = await callApi('toggleQuestionBookmark', { questionId });
+    const res = await callApi('toggleQuestionBookmark', {
+      question_id: targetQid,
+      quiz_id: currentQzId
+    });
     if (res && res.success) {
-      const isBookmarked = res.data && res.data.bookmarked;
-      if (isBookmarked) {
-        if (!memberQuizProfile.BookmarkedQuestionIds.includes(questionId)) {
-          memberQuizProfile.BookmarkedQuestionIds.push(questionId);
-        }
-        showToast('Đã đánh dấu sao câu hỏi này!', 'success');
+      const isBookmarked = (res.data && res.data.bookmarked !== undefined)
+        ? res.data.bookmarked
+        : (res.bookmarked !== undefined ? res.bookmarked : Boolean(res.is_bookmarked));
+
+      const strId = String(targetQid);
+      const fullKey = currentQzId ? `${currentQzId}_${strId}` : strId;
+
+      if (res.data && Array.isArray(res.data.bookmarked_q_ids)) {
+        memberQuizProfile.bookmarked_q_ids = res.data.bookmarked_q_ids;
       } else {
-        memberQuizProfile.BookmarkedQuestionIds = memberQuizProfile.BookmarkedQuestionIds.filter(id => id !== questionId);
-        showToast('Đã bỏ đánh dấu sao câu hỏi!', 'info');
+        if (!Array.isArray(memberQuizProfile.bookmarked_q_ids)) memberQuizProfile.bookmarked_q_ids = [];
+        if (isBookmarked) {
+          if (!memberQuizProfile.bookmarked_q_ids.includes(strId) && !memberQuizProfile.bookmarked_q_ids.includes(fullKey)) {
+            memberQuizProfile.bookmarked_q_ids.push(fullKey);
+          }
+        } else {
+          memberQuizProfile.bookmarked_q_ids = memberQuizProfile.bookmarked_q_ids.filter(
+            id => id !== strId && id !== fullKey && !String(id).endsWith('_' + strId)
+          );
+        }
       }
+      showToast(isBookmarked ? 'Đã đánh dấu sao câu hỏi này!' : 'Đã bỏ đánh dấu sao câu hỏi!', isBookmarked ? 'success' : 'info');
 
       if (isTakingMemberQuiz) {
         renderActiveZenQuizView();
@@ -675,7 +827,7 @@ export async function handleSwitchQuizPool(pool) {
   } else if (pool === 'bookmark') {
     showToast('Đang mở phòng ôn luyện các câu đã đánh dấu sao...', 'info');
   }
-  await handleStartPracticeQuiz(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.QuizID : '', pool);
+  await handleStartPracticeQuiz(getCurrentMemberDetailSessionId(), currentMemberQuiz ? currentMemberQuiz.id : '', pool);
 }
 
 /**
@@ -691,7 +843,7 @@ export function handleOpenQuizGridModal() {
     memberQuizAnswers,
     memberQuizAnswerResults,
     quizCurrentIndex,
-    memberQuizProfile.BookmarkedQuestionIds || []
+    memberQuizProfile.bookmarked_q_ids || []
   );
 
   modal.classList.remove('hidden');
@@ -716,7 +868,7 @@ export async function handleExitTakingQuiz() {
     const exitBtn = document.querySelector('[data-action="exit-taking-quiz"]');
     if (exitBtn) setButtonLoading(exitBtn, true);
     try {
-      await handleSubmitMemberQuiz(currentSid, currentMemberQuiz ? currentMemberQuiz.QuizID : '', exitBtn);
+      await handleSubmitMemberQuiz(currentSid, currentMemberQuiz ? currentMemberQuiz.id : '', exitBtn);
     } finally {
       if (exitBtn) setButtonLoading(exitBtn, false);
     }
@@ -724,7 +876,7 @@ export async function handleExitTakingQuiz() {
   }
 
   // Chế độ ôn luyện -> Lưu lại tiến trình nháp trước khi thoát
-  savePracticeDraft(currentSid, currentMemberQuiz ? currentMemberQuiz.QuizID : '', quizPoolType);
+  savePracticeDraft(currentSid, currentMemberQuiz ? currentMemberQuiz.id : '', quizPoolType);
 
   if (memberQuizTimerInterval) {
     clearInterval(memberQuizTimerInterval);
@@ -761,7 +913,7 @@ export function handleOpenQuizReviewDrawer() {
 export async function handleSubmitMemberQuiz(sessionId, quizId, triggerBtn = null) {
   const currentUser = getCurrentMemberUser();
   const mssv = currentUser.mssv || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '';
-  const hoTen = currentUser.hoTen || '';
+  const fullName = currentUser.full_name || '';
   const currentSid = sessionId || getCurrentMemberDetailSessionId();
 
   if (memberQuizTimerInterval) {
@@ -776,21 +928,112 @@ export async function handleSubmitMemberQuiz(sessionId, quizId, triggerBtn = nul
   const submitBtn = triggerBtn || document.querySelector('[data-action="submit-member-quiz"]');
   if (submitBtn) setButtonLoading(submitBtn, true);
 
-  showGlobalLoading(isPractice ? 'Đang tổng kết bài ôn luyện...' : 'Đang chấm điểm bài thi chính thức...');
+  // Nhánh 2: Ôn luyện tự do (Hoàn toàn Local-First: 0ms, không gửi API lên Supabase, không thay đổi BXH)
+  if (isPractice) {
+    let correctCount = 0;
+    const questions = currentQuizPool || [];
+    const totalCount = questions.length || 1;
+
+    questions.forEach(q => {
+      const ans = memberQuizAnswers[q.id];
+      const isAnsCorrect = ans !== undefined && Number(ans) === Number(q.dapAnDung);
+      if (isAnsCorrect) {
+        correctCount++;
+        const strQid = String(q.id).trim();
+        const qQuizId = String(q.quiz_id || (currentMemberQuiz && currentMemberQuiz.id) || '').trim();
+        memberQuizProfile.wrong_q_ids = (memberQuizProfile.wrong_q_ids || []).filter(id => {
+          const s = String(id).trim();
+          if (s === strQid) return false;
+          if (qQuizId && (s === `${qQuizId}:${strQid}` || s === `${qQuizId}_${strQid}`)) return false;
+          if (s.endsWith(':' + strQid) || s.endsWith('_' + strQid)) return false;
+          return true;
+        });
+      }
+    });
+
+    const mssvKey = mssv || 'GUEST';
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(`bht_quiz_wrong_ids_${mssvKey}`, JSON.stringify(memberQuizProfile.wrong_q_ids));
+        if (mssvKey !== 'GUEST') {
+          callApi('updateWrongQuestions', { mssv: mssvKey, wrong_q_ids: memberQuizProfile.wrong_q_ids }).catch(() => {});
+        }
+      }
+    } catch (e) {}
+    const score = Math.round((correctCount / totalCount) * 100);
+
+    // Lưu kết quả ôn luyện cục bộ để phục vụ phần Xem Lời Giải & Đối chiếu đáp án
+    lastPracticeResult = {
+      id: 'PRACTICE_' + Date.now(),
+      quiz_id: quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''),
+      session_id: currentSid,
+      mssv: mssv,
+      student_name: fullName || mssv,
+      score: score,
+      correct_count: correctCount,
+      total_count: totalCount,
+      answers_json: { ...memberQuizAnswers },
+      submitted_at: new Date().toLocaleString('vi-VN'),
+      time_spent_seconds: timeSpentSec,
+      is_official: false
+    };
+
+    // Xóa bản nháp tiến trình ôn luyện
+    clearPracticeDraft(currentSid, quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''), quizPoolType);
+
+    // Đóng Zen Arena và đưa người dùng về Sub-tab Trắc Nghiệm
+    const zenModal = document.getElementById('modal-quiz-zen-arena');
+    if (zenModal) zenModal.classList.add('hidden');
+    isTakingMemberQuiz = false;
+
+    switchMemberSessionSubTab('quiz');
+
+    // Cập nhật lại giao diện Dashboard để kích hoạt ngay phần Xem Lời Giải Chi Tiết
+    const container = document.getElementById('member-subtab-quiz-content');
+    if (container && currentMemberQuiz) {
+      const claimedGift = getClaimedGift(currentUser);
+      container.innerHTML = renderMemberQuizView(currentMemberQuiz, currentMemberQuizResult, {
+        sessionId: currentSid,
+        memberProfile: memberQuizProfile,
+        leaderboard: currentQuizLeaderboard,
+        claimedGift: claimedGift,
+        currentUser: currentUser,
+        currentMssv: mssv,
+        practiceResult: lastPracticeResult
+      });
+    }
+
+    showToast(`Hoàn thành ôn luyện! Bạn đạt ${score}/100 điểm (${correctCount}/${totalCount} câu đúng). Điểm thi và Bảng xếp hạng được bảo lưu nguyên vẹn.`, 'success');
+
+    // Tự động cuộn xuống phần Xem Lời Giải để thành viên xem chi tiết từng câu
+    setTimeout(() => {
+      const reviewSection = document.getElementById('member-quiz-review-section');
+      if (reviewSection) {
+        reviewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 250);
+
+    if (submitBtn) setButtonLoading(submitBtn, false);
+    return;
+  }
+
+  // Nhánh 1: Nộp bài thi chính thức (Gửi lên Supabase, tính điểm vào Bảng Xếp Hạng)
+  showGlobalLoading('Đang chấm điểm bài thi chính thức...');
   try {
     const res = await callApi('submitQuiz', {
-      quizId: quizId || (currentMemberQuiz ? currentMemberQuiz.QuizID : 'CUSTOM_POOL'),
-      sessionId: currentSid,
+      quiz_id: quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''),
+      session_id: currentSid,
       mssv,
-      hoTen,
-      chiTietTraLoi: memberQuizAnswers,
-      thoiGianLamGiay: timeSpentSec,
-      isPractice
+      student_name: fullName,
+      answers_json: memberQuizAnswers,
+      time_spent_seconds: timeSpentSec,
+      is_official: true,
+      is_practice: false
     });
 
     // Sau khi đã nộp bài ôn luyện thành công, xóa bản nháp để lần sau làm mới
     if (isPractice) {
-      clearPracticeDraft(currentSid, quizId || (currentMemberQuiz ? currentMemberQuiz.QuizID : ''), quizPoolType);
+      clearPracticeDraft(currentSid, quizId || (currentMemberQuiz ? currentMemberQuiz.id : ''), quizPoolType);
     }
 
     // Đóng Zen Arena và đưa người dùng về Sub-tab Trắc Nghiệm để xem kết quả & xếp hạng
@@ -803,16 +1046,65 @@ export async function handleSubmitMemberQuiz(sessionId, quizId, triggerBtn = nul
     if (quizSubtabBtn) quizSubtabBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     if (res.success && res.data) {
+      const score = (res.data.result && res.data.result.score !== undefined)
+        ? res.data.result.score
+        : (res.data.score !== undefined ? res.data.score : 0);
+
       if (!isPractice) {
-        currentMemberQuizResult = res.data.result;
+        currentMemberQuizResult = res.data.result || res.data;
+        try {
+          if (typeof localStorage !== 'undefined' && currentMemberQuizResult) {
+            localStorage.setItem('bht_quiz_user_result', JSON.stringify(currentMemberQuizResult));
+          }
+        } catch (e) {}
       }
       if (res.data.quiz) currentMemberQuiz = res.data.quiz;
 
       showToast(isPractice 
-        ? `Hoàn thành ôn luyện! Bạn đạt ${res.data.result.DiemSo}/100 điểm.` 
-        : `Nộp bài thi thành công! Bạn đạt ${res.data.result.DiemSo}/100 điểm và đã được ghi danh trên Bảng Xếp Hạng.`, 
+        ? `Hoàn thành ôn luyện! Bạn đạt ${score}/100 điểm.` 
+        : `Nộp bài thi thành công! Bạn đạt ${score}/100 điểm và đã được ghi danh trên Bảng Xếp Hạng.`, 
         'success'
       );
+
+      // Cập nhật kho câu sai theo kết quả bài thi chính thức vừa nộp
+      try {
+        const questions = (currentMemberQuiz && currentMemberQuiz.questions_json) || currentQuizPool || [];
+        const qQuizId = String(quizId || (currentMemberQuiz && currentMemberQuiz.id) || '').trim();
+        let wrongList = [...(memberQuizProfile.wrong_q_ids || [])];
+
+        questions.forEach(q => {
+          const ans = memberQuizAnswers[q.id];
+          if (ans === undefined) return;
+          const isAnsCorrect = Number(ans) === Number(q.dapAnDung);
+          const strQid = String(q.id).trim();
+
+          if (isAnsCorrect) {
+            wrongList = wrongList.filter(id => {
+              const s = String(id).trim();
+              if (s === strQid) return false;
+              if (qQuizId && (s === `${qQuizId}:${strQid}` || s === `${qQuizId}_${strQid}`)) return false;
+              if (s.endsWith(':' + strQid) || s.endsWith('_' + strQid)) return false;
+              return true;
+            });
+          } else {
+            const hasIt = wrongList.some(id => {
+              const s = String(id).trim();
+              return s === strQid || (qQuizId && s === `${qQuizId}:${strQid}`) || s.endsWith(':' + strQid) || s.endsWith('_' + strQid);
+            });
+            if (!hasIt) {
+              wrongList.push(qQuizId ? `${qQuizId}:${strQid}` : strQid);
+            }
+          }
+        });
+
+        memberQuizProfile.wrong_q_ids = wrongList;
+        if (typeof localStorage !== 'undefined' && mssv) {
+          localStorage.setItem(`bht_quiz_wrong_ids_${mssv}`, JSON.stringify(wrongList));
+        }
+        if (mssv && mssv !== 'GUEST') {
+          await callApi('updateWrongQuestions', { mssv, wrong_q_ids: wrongList }).catch(() => {});
+        }
+      } catch (syncWrongErr) {}
 
       // Tải lại Dashboard để cập nhật Leaderboard và Thẻ điểm
       await loadMemberQuiz(currentSid);
@@ -856,21 +1148,55 @@ export async function handleApplyQuizBonusVoucher(sessionId, giftCode) {
   const user = getCurrentMemberUser();
   if (!user || !user.mssv) return;
 
-  if (!confirm('Bạn có chắc chắn muốn áp dụng Voucher 20/10 (+10 điểm) vào kết quả bài thi trắc nghiệm này? Thao tác này sẽ cộng trực tiếp 10 điểm vào bảng xếp hạng của bạn.')) {
+  // 1. Kiểm tra trạng thái Voucher: Chỉ cho phép áp dụng khi trạng thái là 'active'
+  const gift = getClaimedGift(user);
+  const status = String((gift && gift.status) || 'active').toLowerCase();
+  const isUsed = status === 'used' || Boolean(gift && (gift.used_at || gift.applied_session_id));
+
+  if (isUsed) {
+    showToast('Voucher này đã được sử dụng trước đó, không thể áp dụng lại!', 'warning');
     return;
   }
 
-  showToast('Đang áp dụng voucher 20/10...', 'info');
+  if (status !== 'active') {
+    showToast(`Voucher không ở trạng thái sẵn sàng sử dụng (Trạng thái: ${status})!`, 'warning');
+    return;
+  }
+
+  const isOct20Voucher = gift && String(gift.campaign_id || '').toUpperCase() === 'OCT20';
+  const voucherLabel = isOct20Voucher
+    ? 'Voucher 20/10 (+10 điểm)'
+    : ((gift && gift.gift_name) || 'Thẻ Điểm Thưởng Học Thuật (+10 điểm)');
+
+  if (!confirm(`Bạn có chắc chắn muốn áp dụng ${voucherLabel} vào kết quả bài thi trắc nghiệm này? Thao tác này sẽ cộng trực tiếp 10 điểm vào bảng xếp hạng của bạn.`)) {
+    return;
+  }
+
+  showToast(`Đang áp dụng ${voucherLabel}...`, 'info');
 
   try {
+    const resolvedClaimCode = giftCode || (gift && gift.claim_code) || '';
     const res = await callApi('applyQuizBonusVoucher', {
+      session_id: sessionId,
       sessionId: sessionId,
       mssv: user.mssv,
-      giftCode: giftCode
+      claim_code: resolvedClaimCode,
+      giftCode: resolvedClaimCode
     });
 
     if (res && res.success) {
-      showToast(res.message || 'Đã áp dụng Voucher +10 điểm thành công!', 'success');
+      // Đánh dấu voucher đã sử dụng trong state cục bộ & localStorage
+      if (gift) {
+        gift.status = 'used';
+        gift.used_at = new Date().toISOString();
+        gift.applied_session_id = sessionId;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(`bht_claimed_gift_${String(user.mssv).trim().toUpperCase()}`, JSON.stringify(gift));
+          }
+        } catch (_) {}
+      }
+      showToast(res.message || 'Đã áp dụng Thẻ +10 điểm thành công!', 'success');
       // Tải lại giao diện quiz để cập nhật điểm mới và bảng xếp hạng
       await loadMemberQuiz(sessionId);
     } else {
@@ -882,3 +1208,32 @@ export async function handleApplyQuizBonusVoucher(sessionId, giftCode) {
   }
 }
 
+// Alias tương thích
+export const applyQuizBonusVoucher = handleApplyQuizBonusVoucher;
+
+
+/**
+ * Xóa sạch kho câu hỏi làm sai (cho phép người dùng xóa nhanh kho câu sai)
+ */
+export async function handleClearWrongHistory() {
+  const currentUser = getCurrentMemberUser();
+  const mssv = (currentUser && currentUser.mssv) || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || 'GUEST';
+  memberQuizProfile.wrong_q_ids = [];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`bht_quiz_wrong_ids_${mssv}`, JSON.stringify([]));
+    }
+    if (mssv && mssv !== 'GUEST') {
+      await callApi('clearWrongHistory', { mssv });
+    }
+  } catch (e) {}
+  showToast('Đã làm sạch kho câu làm sai!', 'success');
+  const currentSid = getCurrentMemberDetailSessionId();
+  if (currentSid) {
+    loadMemberQuiz(currentSid);
+  }
+}
+
+
+
+export * from './memberArenaClient.js';

@@ -31,10 +31,12 @@ export function renderAdminMembersTable() {
   const query = (appState.memberSearchQuery || '').toLowerCase().trim();
 
   const filtered = query ? members.filter(m => {
-    const mssv = String(m.MSSV || '').toLowerCase();
-    const name = String(m.HoTen || '').toLowerCase();
-    const email = String(m.Email || '').toLowerCase();
-    return mssv.includes(query) || name.includes(query) || email.includes(query);
+    const mssv = String(m.mssv || '').toLowerCase();
+    const name = String(m.full_name || '').toLowerCase();
+    const email = String(m.email || '').toLowerCase();
+    const className = String(m.class_name || '').toLowerCase();
+    const department = String(m.department || '').toLowerCase();
+    return mssv.includes(query) || name.includes(query) || email.includes(query) || className.includes(query) || department.includes(query);
   }) : members;
 
   if (filtered.length === 0) {
@@ -53,9 +55,9 @@ export function renderAdminMembersTable() {
     onPageChange: () => renderAdminMembersTable()
   });
 
-  diffRenderList(tbody, pagedItems, 'MSSV', m => {
-    const isStatusBusy = uiActionLocks.activeMemberToggleIds.has(m.MSSV);
-    const isResetBusy = uiActionLocks.activeResetEmailMssvs.has(m.MSSV);
+  diffRenderList(tbody, pagedItems, 'mssv', m => {
+    const isStatusBusy = uiActionLocks.activeMemberToggleIds.has(m.mssv);
+    const isResetBusy = uiActionLocks.activeResetEmailMssvs.has(m.mssv);
     return renderMemberRow(m, { isStatusBusy, isResetBusy });
   });
 
@@ -71,17 +73,18 @@ export function renderAdminMembersTable() {
 
   if (activeCamp && statCard) {
     statCard.classList.remove('hidden');
-    const isFemaleOnly = activeCamp.targetAudience === 'female';
-    const targetPool = isFemaleOnly ? members.filter(m => String(m.Sex || '').toLowerCase() === 'female') : members;
-    const claimedCount = targetPool.filter(m => {
-      const raw = m.gift2010 || m.Gift2010;
-      return !!raw;
-    }).length;
+    const targetAudience = (activeCamp.config && activeCamp.config.target_audience) || activeCamp.target_audience || 'all';
+    const isFemaleOnly = targetAudience === 'female';
+    const campIcon = (activeCamp.config && activeCamp.config.icon) || activeCamp.icon || '🎁';
+    const targetPool = isFemaleOnly
+      ? members.filter(m => String(m.gender || '').toLowerCase() === 'female')
+      : members;
+    const claimedCount = targetPool.filter(m => Array.isArray(m.member_gifts) && m.member_gifts.length > 0).length;
 
     if (statBadge) {
       statBadge.innerHTML = `
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-accent-soft text-accent border border-hairline">
-          <span>${activeCamp.icon}</span>
+          <span>${campIcon}</span>
           <span>${claimedCount}/${targetPool.length} ${isFemaleOnly ? 'Bạn nữ có quà' : 'Đã nhận quà'}</span>
         </span>
         <button 
@@ -128,10 +131,16 @@ export async function handleAddMember(e) {
   const cancelBtn = document.getElementById('btn-cancel-add-member');
 
   const mssvInput = document.getElementById('member-input-mssv');
-  const hoTenInput = document.getElementById('member-input-hoten');
+  const fullNameInput = document.getElementById('member-input-hoten');
   const mssv = mssvInput ? mssvInput.value.trim() : '';
-  const hoTen = hoTenInput ? hoTenInput.value.trim() : '';
-  const role = document.getElementById('member-input-role')?.value || 'MEMBER';
+  const fullName = fullNameInput ? fullNameInput.value.trim() : '';
+  const email = document.getElementById('member-input-email')?.value.trim() || '';
+  const className = document.getElementById('member-input-class')?.value.trim() || '';
+  const department = document.getElementById('member-input-department')?.value.trim() || 'Ban học thuật';
+  const rawRole = document.getElementById('member-input-role')?.value || 'member';
+  const role = String(rawRole).trim().toLowerCase() === 'admin' ? 'admin' : 'member';
+  const rawGender = document.getElementById('member-input-gender')?.value || 'male';
+  const gender = String(rawGender).trim().toLowerCase() === 'female' ? 'female' : 'male';
 
   clearFormError(form);
 
@@ -145,12 +154,12 @@ export async function handleAddMember(e) {
     return;
   }
 
-  if (!hoTen) {
-    showFormError(form, 'Vui lòng nhập Họ và Tên thành viên!', hoTenInput);
+  if (!fullName) {
+    showFormError(form, 'Vui lòng nhập Họ và Tên thành viên!', fullNameInput);
     return;
   }
 
-  const isDuplicate = (appState.members || []).some(m => String(m.MSSV).trim() === mssv);
+  const isDuplicate = (appState.members || []).some(m => String(m.mssv || '').trim().toUpperCase() === mssv.toUpperCase());
   if (isDuplicate) {
     showFormError(form, `MSSV ${mssv} đã tồn tại trong danh sách thành viên!`, mssvInput);
     return;
@@ -161,20 +170,35 @@ export async function handleAddMember(e) {
   if (btn) setButtonLoading(btn, true);
 
   try {
-    const res = await callApi('addMember', { mssv, hoTen, role });
+    const payload = {
+      mssv,
+      full_name: fullName,
+      email,
+      class_name: className,
+      department,
+      role,
+      gender,
+      is_active: true
+    };
+    const res = await callApi('addMember', payload);
 
     if (res && res.success) {
       showToast(res.message, 'success');
       closeAddMemberModal();
 
-      // CẬP NHẬT TRỰC TIẾP STATE NHÂN SỰ
-      const newMem = {
-        MSSV: mssv,
-        HoTen: hoTen,
-        Email: '',
-        Role: role,
-        TrangThai: 'Active',
-        NgayThamGia: new Date().toLocaleDateString('vi-VN')
+      // CẬP NHẬT TRỰC TIẾP STATE NHÂN SỰ (Supabase v2.2 snake_case)
+      const newMem = (res.data && res.data.mssv) ? res.data : {
+        mssv,
+        full_name: fullName,
+        email,
+        class_name: className,
+        department,
+        role,
+        gender,
+        is_active: true,
+        coins_balance: 0,
+        member_gifts: [],
+        joined_at: new Date().toISOString()
       };
       appState.members.unshift(newMem);
 
@@ -207,8 +231,9 @@ export async function handleResetMemberEmail(mssv) {
     if (res && res.success) {
       showToast(res.message, 'success');
       // CẬP NHẬT STATE CỤC BỘ
-      const m = (appState.members || []).find(x => x.MSSV === mssv);
-      if (m) m.Email = '';
+      const cleanMssv = String(mssv || '').trim().toUpperCase();
+      const m = (appState.members || []).find(x => String(x.mssv || '').trim().toUpperCase() === cleanMssv);
+      if (m) m.email = '';
       renderAdminMembersTable();
     } else {
       showToast((res && res.message) ? res.message : 'Không thể đặt lại email!', 'error');
@@ -222,24 +247,31 @@ export async function handleResetMemberEmail(mssv) {
 }
 
 /**
- * Đổi trạng thái thành viên (Active <-> Inactive) với Partial In-Place Update
+ * Đổi trạng thái thành viên (is_active: true <-> false) với Partial In-Place Update
  */
 export async function handleToggleMemberStatus(mssv, status) {
   if (uiActionLocks.activeMemberToggleIds.has(mssv)) return;
+
+  const isTargetActive = typeof status === 'boolean'
+    ? status
+    : (String(status).trim().toLowerCase() === 'true' || String(status).trim().toLowerCase() === 'active');
 
   // Khóa nút tại chỗ hiển thị spinner
   uiActionLocks.activeMemberToggleIds.add(mssv);
   renderAdminMembersTable();
 
   try {
-    const res = await callApi('toggleMemberStatus', { mssv, status });
+    const res = await callApi('toggleMemberStatus', { mssv, is_active: isTargetActive });
     uiActionLocks.activeMemberToggleIds.delete(mssv);
 
     if (res && res.success) {
       showToast(res.message, 'success');
       // CẬP NHẬT TRỰC TIẾP TRONG BỘ NHỚ LOCAL
-      const m = (appState.members || []).find(x => x.MSSV === mssv);
-      if (m) m.TrangThai = status;
+      const cleanMssv = String(mssv || '').trim().toUpperCase();
+      const m = (appState.members || []).find(x => String(x.mssv || '').trim().toUpperCase() === cleanMssv);
+      if (m) {
+        m.is_active = (res.data && res.data.is_active !== undefined) ? Boolean(res.data.is_active) : isTargetActive;
+      }
 
       // CHỈ RENDER LẠI BẢNG NHÂN SỰ (KHÔNG LOAD LẠI TOÀN TRANG!)
       renderAdminMembersTable();

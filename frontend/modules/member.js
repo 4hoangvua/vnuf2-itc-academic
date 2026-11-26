@@ -3,7 +3,10 @@
 // ====================================================================
 
 import { callApi, hydrateAppFromBootstrap } from '../services/api.js';
-import { appState, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError } from './ui.js';
+import { markDataSynced } from '../services/realtimeSync.js';
+import { getReadNotificationIds, saveReadNotificationIds, renderMemberNotificationsUI, setNotificationUserResolver } from './member/memberNotifications.js';
+import { setArenaMemberBridge } from './member/memberArenaClient.js';
+import { appState, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, isIdEqual, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError } from './ui.js';
 import {
   renderMemberDrlWidget,
   renderMemberSpotlightCard,
@@ -20,11 +23,12 @@ import {
   setCurrentMemberDetailSessionId,
   openMemberSessionDetail,
   applySessionsFilter,
-  renderMemberSessions
+  renderMemberSessions,
+  isMemberAttendedSession
 } from './member/memberSessions.js';
-import { handleSearchDocs, renderMemberDocs } from './member/memberDocs.js';
+import { handleSearchDocs, renderMemberDocs, applyDocsFilter } from './member/memberDocs.js';
 import { handleFileSelected } from './member/memberSubmissions.js';
-import { isTakingMemberQuiz } from './member/memberQuiz.js';
+import { isTakingMemberQuiz, loadMemberQuiz, checkAutoReconnectArena, realtimeArenaState, joinRealtimeQuizArena } from './member/memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from './pagination.js';
 import {
   renderGift2010Banner,
@@ -42,9 +46,9 @@ import {
   triggerClickBlossom,
   startGiftCardShuffleAnimation,
   stopGiftCardShuffleAnimation,
-  getDeterministicGiftForUser
+  getDeterministicGiftForUser,
+  openPrivilegeShopModal
 } from './gift2010.js';
-import { INITIAL_MOCK_DATA } from '../services/mockData.js';
 
 
 /**
@@ -104,16 +108,21 @@ export function getCurrentMemberUser() {
     } catch (e) { }
   }
   if (!user) {
-    const rawSessionUser = (typeof sessionStorage !== 'undefined') ? sessionStorage.getItem('bht_user') : null;
-    user = appState.user || JSON.parse(rawSessionUser || 'null') || {
-      hoTen: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_hoten') : '') || 'Thành Viên',
+    let sessionUser = null;
+    try {
+      const rawSessionUser = (typeof sessionStorage !== 'undefined') ? sessionStorage.getItem('bht_user') : null;
+      if (rawSessionUser) sessionUser = JSON.parse(rawSessionUser);
+    } catch (_) {
+      try { sessionStorage.removeItem('bht_user'); } catch (__) {}
+    }
+    user = appState.user || sessionUser || {
+      full_name: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_hoten') : '') || 'Thành Viên',
       mssv: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_mssv') : '') || '',
-      Sex: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_sex') : '') || '',
-      sex: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_sex') : '') || ''
+      gender: (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_sex') : '') || ''
     };
   }
 
-  // Đảm bảo user luôn có trường HoTen / hoTen và Sex chính xác từ danh sách members (kể cả khi session cũ chưa kịp lưu hoặc lưu sai)
+  // Đảm bảo user luôn có đầy đủ thông tin chuẩn Supabase v2.2 từ danh sách members
   if (user && user.mssv) {
     let mockStoreMembers = [];
     try {
@@ -130,63 +139,41 @@ export function getCurrentMemberUser() {
 
     const memList = (appState.members && appState.members.length > 0)
       ? appState.members
-      : (mockStoreMembers.length > 0 ? mockStoreMembers : (INITIAL_MOCK_DATA ? INITIAL_MOCK_DATA.members : []));
+      : mockStoreMembers;
     const cleanUserMssv = String(user.mssv).trim().toUpperCase();
-    const mem = memList.find(m => String(m.MSSV).trim().toUpperCase() === cleanUserMssv);
+    const mem = memList.find(m => String(m.mssv || '').trim().toUpperCase() === cleanUserMssv) || null;
 
     if (mem) {
-      if (mem.HoTen && (!user.hoTen || user.hoTen === 'Thành Viên' || user.hoTen === user.mssv)) {
-        user.hoTen = mem.HoTen;
-        user.HoTen = mem.HoTen;
-        if (typeof localStorage !== 'undefined') localStorage.setItem('bht_hoten', mem.HoTen);
+      if (mem.full_name && (!user.full_name || user.full_name === 'Thành Viên' || user.full_name === user.mssv)) {
+        user.full_name = mem.full_name;
+        if (typeof localStorage !== 'undefined') localStorage.setItem('bht_hoten', mem.full_name);
       }
-      if (mem.Sex) {
-        user.Sex = mem.Sex;
-        user.sex = mem.Sex;
+      if (mem.gender) {
+        user.gender = String(mem.gender).trim().toLowerCase();
       }
-      const rawMemGift = mem.gift2010 || mem.Gift2010;
-      if (rawMemGift) {
-        let pGift = rawMemGift;
-        if (typeof rawMemGift === 'string' && rawMemGift.trim()) {
-          try { pGift = JSON.parse(rawMemGift); } catch (e) {}
-        }
-        if (!user.gift2010) user.gift2010 = pGift;
-        if (!user.Gift2010) user.Gift2010 = pGift;
-      }
-    } else {
-      const initM = INITIAL_MOCK_DATA.members.find(x => String(x.MSSV).trim().toUpperCase() === cleanUserMssv);
-      if (initM) {
-        if (initM.HoTen && (!user.hoTen || user.hoTen === 'Thành Viên' || user.hoTen === user.mssv)) {
-          user.hoTen = initM.HoTen;
-          user.HoTen = initM.HoTen;
-          if (typeof localStorage !== 'undefined') localStorage.setItem('bht_hoten', initM.HoTen);
-        }
-        if (initM.Sex) {
-          user.Sex = initM.Sex;
-          user.sex = initM.Sex;
-        }
-        const rawInitGift = initM.gift2010 || initM.Gift2010;
-        if (rawInitGift) {
-          let pGift = rawInitGift;
-          if (typeof rawInitGift === 'string' && rawInitGift.trim()) {
-            try { pGift = JSON.parse(rawInitGift); } catch (e) {}
-          }
-          if (!user.gift2010) user.gift2010 = pGift;
-          if (!user.Gift2010) user.Gift2010 = pGift;
-        }
+      if (!user.email && mem.email) user.email = mem.email;
+      if (!user.class_name && mem.class_name) user.class_name = mem.class_name;
+      if (!user.department && mem.department) user.department = mem.department;
+      if (!user.role && mem.role) user.role = String(mem.role).trim().toLowerCase();
+      if (user.is_active === undefined && mem.is_active !== undefined) user.is_active = Boolean(mem.is_active);
+      if (!user.joined_at && mem.joined_at) user.joined_at = mem.joined_at;
+      if (user.coins_balance === undefined && mem.coins_balance !== undefined) user.coins_balance = Number(mem.coins_balance) || 0;
+      if ((!Array.isArray(user.member_gifts) || user.member_gifts.length === 0) && Array.isArray(mem.member_gifts) && mem.member_gifts.length > 0) {
+        user.member_gifts = mem.member_gifts;
       }
     }
   }
 
-  // Luôn đồng bộ cả hai trường hoTen và HoTen, cùng Sex và sex
+  // Luôn chuẩn hóa full_name, gender và role sang chuẩn snake_case Supabase v2.2
   if (user) {
-    const validName = user.hoTen || user.HoTen || localStorage.getItem('bht_hoten') || '';
-    user.hoTen = validName;
-    user.HoTen = validName;
-    const resolvedSex = String(user.Sex || user.sex || localStorage.getItem('bht_sex') || '').trim().toLowerCase();
-    if (resolvedSex) {
-      user.Sex = resolvedSex;
-      user.sex = resolvedSex;
+    const validName = user.full_name || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_hoten') : '') || '';
+    user.full_name = validName;
+    const resolvedGender = String(user.gender || (typeof localStorage !== 'undefined' ? localStorage.getItem('bht_sex') : '') || '').trim().toLowerCase();
+    if (resolvedGender) {
+      user.gender = resolvedGender;
+    }
+    if (user.role) {
+      user.role = String(user.role).trim().toLowerCase();
     }
   }
 
@@ -216,8 +203,8 @@ export function initMemberView(silent = true, fetchApi = true) {
     if (mobBtn) mobBtn.classList.remove('hidden');
 
     if (bannerTitle && bannerDesc) {
-      if (viewingAs !== 'true' && user && user.hoTen) {
-        bannerTitle.textContent = `Xem trước: Sinh viên ${user.hoTen} (${user.mssv})`;
+      if (viewingAs !== 'true' && user && user.full_name) {
+        bannerTitle.textContent = `Xem trước: Sinh viên ${user.full_name} (${user.mssv})`;
         bannerDesc.textContent = `Bạn đang xem toàn bộ kết quả chuyên đề, điểm danh và bài tập của sinh viên này.`;
       } else {
         bannerTitle.textContent = 'Chế độ xem trước: Giao diện Thành viên';
@@ -234,12 +221,12 @@ export function initMemberView(silent = true, fetchApi = true) {
   const mssvEl = document.getElementById('member-display-mssv');
   const welcomeEl = document.getElementById('member-welcome-name');
 
-  if (nameEl) nameEl.textContent = user.hoTen;
+  if (nameEl) nameEl.textContent = user.full_name;
   if (mssvEl) mssvEl.textContent = user.mssv;
   if (welcomeEl) {
     const hour = new Date().getHours();
     const timeGreeting = hour < 12 ? 'Chào buổi sáng' : (hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
-    welcomeEl.textContent = `${user.hoTen} (${timeGreeting})`;
+    welcomeEl.textContent = `${user.full_name} (${timeGreeting})`;
   }
 
   // Cập nhật MSSV Badge trên Hero Dashboard Bento
@@ -284,17 +271,20 @@ export function initMemberView(silent = true, fetchApi = true) {
 
     let syncThrottleTimer = null;
     const triggerSync = (src) => {
-      // Bảo vệ phiên làm bài: Không làm gián đoạn khi người dùng đang làm trắc nghiệm trong Zen Arena
-      if (isTakingMemberQuiz) {
-        console.log(`[Sync] Bỏ qua reload (${src}) vì người dùng đang trong phiên thi/ôn luyện Zen Arena.`);
+      // Bảo vệ phiên làm bài: Không làm gián đoạn khi người dùng đang thi/ôn luyện Zen Arena hoặc đang trong Đấu trường trực tiếp
+      if (isTakingMemberQuiz || (realtimeArenaState && realtimeArenaState.isConnected)) {
+        console.log(`[Sync] Bỏ qua reload (${src}) vì người dùng đang trong phiên thi / Đấu trường trực tiếp.`);
         return;
       }
       const isViewingAs = sessionStorage.getItem('bht_viewing_as_member');
-      if (isViewingAs || (appState.user && appState.user.role === 'MEMBER')) {
+      if (isViewingAs || (appState.user && String(appState.user.role || '').toLowerCase() === 'member')) {
         if (syncThrottleTimer) return;
         syncThrottleTimer = setTimeout(() => { syncThrottleTimer = null; }, 10000);
         console.log(`[Sync] Nhận tín hiệu cập nhật (${src}), tự động đồng bộ dữ liệu chuyên đề mới...`);
         loadMemberData(true, true); // Silent reload, bỏ qua cache
+        if (currentMemberDetailSessionId) {
+          loadMemberQuiz(currentMemberDetailSessionId);
+        }
       }
     };
 
@@ -317,20 +307,53 @@ export function initMemberView(silent = true, fetchApi = true) {
  * @param {boolean} silent Nếu true thì không bật overlay loading
  * @param {boolean} skipCache Nếu true thì yêu cầu máy chủ lấy dữ liệu mới nhất, bỏ qua cache
  */
+let memberDocsLoaded = false;
+
+/**
+ * Tải lười (Lazy Load) Kho Học Liệu chỉ khi thành viên mở tab Tài liệu hoặc đang đứng ở tab Tài liệu
+ * @param {boolean} [force=false]
+ */
+export async function ensureMemberDocsLoaded(force = false) {
+  if (memberDocsLoaded && !force && Array.isArray(appState.docs) && appState.docs.length > 0) {
+    applyDocsFilter();
+    return;
+  }
+  const container = document.getElementById('member-doc-list') || document.getElementById('member-docs-grid');
+  if (container && (!Array.isArray(appState.docs) || appState.docs.length === 0)) {
+    container.innerHTML = renderCardSkeleton(6);
+  }
+  try {
+    const docsRes = await callApi('getAllDocuments', {}, { skipCache: force });
+    if (docsRes && docsRes.success) {
+      appState.docs = docsRes.data || [];
+      memberDocsLoaded = true;
+      applyDocsFilter();
+    }
+  } catch (err) {
+    console.warn('[Lazy Docs Member] Lỗi tải tài liệu:', err);
+  }
+}
+
+/**
+ * Tải dữ liệu thành viên theo 2 nhịp:
+ * - Nhịp 1 (Critical Dashboard): 4 API cốt lõi để mở màn hình ngay.
+ * - Nhịp 2 (Nền không chặn): Chiến dịch, Quà tặng, Thông báo.
+ * - Tab Tài liệu: Lazy Load khi bấm sang tab Docs.
+ */
 export async function loadMemberData(silent = true, skipCache = false) {
   const user = getCurrentMemberUser();
   if (!user || !user.mssv) return;
 
+  if (skipCache) memberDocsLoaded = false;
   if (!silent) showGlobalLoading('Đang tải dữ liệu học thuật...');
 
   try {
-    const [tasksRes, subsRes, attRes, docsRes, absRes, campRes] = await Promise.all([
+    // Nhịp 1: Dữ liệu cốt lõi cho Dashboard & Điểm danh
+    const [tasksRes, subsRes, attRes, absRes] = await Promise.all([
       callApi('getAllTasks', {}, { skipCache }),
       callApi('getMemberSubmissions', { mssv: user.mssv }, { skipCache }),
       callApi('getAttendanceSessions', {}, { skipCache }),
-      callApi('getAllDocuments', {}, { skipCache }),
-      callApi('getMemberAbsenceRequests', { mssv: user.mssv }, { skipCache }),
-      callApi('getActiveCampaign', {}, { skipCache })
+      callApi('getMemberAbsenceRequests', { mssv: user.mssv }, { skipCache })
     ]);
 
     hideGlobalLoading();
@@ -338,41 +361,89 @@ export async function loadMemberData(silent = true, skipCache = false) {
     if (tasksRes && tasksRes.success) appState.tasks = tasksRes.data || [];
     if (subsRes && subsRes.success) appState.submissions = subsRes.data || [];
     if (attRes && attRes.success) appState.attendance = attRes.data || [];
-    if (docsRes && docsRes.success) appState.docs = docsRes.data || [];
     if (absRes && absRes.success) appState.absences = absRes.data || [];
-    if (campRes && campRes.success) {
-      appState.activeCampaign = campRes.data || null;
-      const campId = (campRes.data && campRes.data.id) ? campRes.data.id : (campRes.activeCampaignId || 'NONE');
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('bht_active_campaign', campId);
-      }
-    }
 
     renderMemberDashboard();
+    markDataSynced();
+
+    // Nếu người dùng đang ở tab Tài liệu (VD qua URL #docs), tải ngay tài liệu
+    const docsTabEl = document.getElementById('member-tab-docs');
+    if (docsTabEl && !docsTabEl.classList.contains('hidden')) {
+      ensureMemberDocsLoaded(skipCache);
+    }
+
+    // Nhịp 2: Dữ liệu phụ chạy nền (không chặn hiển thị Dashboard)
+    Promise.all([
+      callApi('getActiveCampaign', {}, { skipCache }).catch(() => null),
+      callApi('getPrivilegeBoxConfig', {}, { skipCache }).catch(() => null),
+      callApi('getMemberAnnouncements', {}, { skipCache }).catch(() => null),
+      callApi('getMemberNotificationReads', { mssv: user.mssv }, { skipCache }).catch(() => null),
+      callApi('getMemberArenaRooms', {}, { skipCache }).catch(() => null),
+      callApi('getCoinTransactions', { mssv: user.mssv }, { skipCache }).catch(() => null)
+    ]).then(([campRes, boxCfgRes, annRes, notifReadsRes, arenaRes, txRes]) => {
+      let needDashboardRefresh = false;
+      if (boxCfgRes && boxCfgRes.success && boxCfgRes.data) {
+        appState.privilegeBoxConfig = boxCfgRes.data;
+        if (typeof localStorage !== 'undefined') {
+          try { localStorage.setItem('bht_privilege_box_config', JSON.stringify(boxCfgRes.data)); } catch {}
+        }
+      }
+      if (annRes && annRes.success && Array.isArray(annRes.data)) {
+        appState.memberAnnouncements = annRes.data;
+      }
+      if (arenaRes && arenaRes.success && Array.isArray(arenaRes.data)) {
+        appState.arenaRooms = arenaRes.data;
+      }
+      if (txRes && txRes.success && Array.isArray(txRes.data)) {
+        appState.coinTransactions = txRes.data;
+      }
+      if (notifReadsRes && notifReadsRes.success && Array.isArray(notifReadsRes.data)) {
+        const merged = getReadNotificationIds(user.mssv);
+        notifReadsRes.data.forEach(id => merged.add(id));
+        saveReadNotificationIds(user.mssv, merged, false);
+      }
+      if (campRes && campRes.success) {
+        appState.activeCampaign = campRes.data || null;
+        const campId = (campRes.data && (campRes.data.campaign_id || campRes.data.id))
+          ? (campRes.data.campaign_id || campRes.data.id)
+          : (campRes.active_campaign_id || campRes.activeCampaignId || 'NONE');
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('bht_active_campaign', campId);
+        }
+        needDashboardRefresh = true;
+      }
+      renderMemberNotificationsUI();
+      if (needDashboardRefresh) renderMemberDashboard();
+    }).catch(() => {});
 
     // Nếu đang mở xem chi tiết một buổi học và KHÔNG trong phòng thi trắc nghiệm, cập nhật lại chi tiết
     if (currentMemberDetailSessionId && !isTakingMemberQuiz) {
       const activeSession = (appState.attendance || []).find(s =>
-        String(s.SessionID || '').trim().toUpperCase() === String(currentMemberDetailSessionId).trim().toUpperCase()
+        isIdEqual(s.id, currentMemberDetailSessionId)
       );
       if (activeSession) {
-        openMemberSessionDetail(activeSession.SessionID, false);
+        openMemberSessionDetail(activeSession.id, false);
       }
     } else {
-      // Hỗ trợ truy cập trực tiếp bằng Deep Link URL (VD: #sessions/MEET_20261015_190000)
+      // Hỗ trợ truy cập trực tiếp bằng Deep Link URL (VD: #sessions/1, #sessions/1/task, #sessions/1/quiz)
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('sessions/') || hash.startsWith('session/')) {
-        const sid = hash.split('/')[1];
+        const parts = hash.split('/');
+        const sid = parts[1];
+        const subTab = ['info', 'task', 'quiz'].includes(parts[2]) ? parts[2] : null;
         if (sid) {
           const matchSession = (appState.attendance || []).find(s =>
-            String(s.SessionID || '').trim().toUpperCase() === String(sid).trim().toUpperCase()
+            isIdEqual(s.id, sid)
           );
           if (matchSession) {
-            openMemberSessionDetail(matchSession.SessionID, false);
+            openMemberSessionDetail(matchSession.id, false, subTab);
           }
         }
       }
     }
+
+    // Sau khi đã nạp danh sách buổi học & mở đúng chi tiết buổi học, kiểm tra tự động kết nối lại Đấu trường (nếu F5 trong phòng)
+    checkAutoReconnectArena();
   } catch (err) {
     hideGlobalLoading();
     console.error('Lỗi tải dữ liệu thành viên:', err);
@@ -386,7 +457,7 @@ export async function refreshMemberData() {
     const res = await callApi('getAppInitData', {}, { skipCache: true });
     if (res && res.success && res.data) {
       const user = getCurrentMemberUser();
-      hydrateAppFromBootstrap(res.data, 'MEMBER', user ? user.mssv : '');
+      hydrateAppFromBootstrap(res.data, 'member', user ? user.mssv : '');
       loadMemberData(false, false);
       showToast('Đã làm mới dữ liệu thành công!', 'success');
       return;
@@ -442,6 +513,10 @@ export function switchMemberTab(tab, updateHash = true) {
       ? 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors'
       : 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors';
   });
+
+  if (targetTab === 'docs') {
+    ensureMemberDocsLoaded(false);
+  }
 }
 
 let currentMemberAuditFilter = 'ALL';
@@ -458,11 +533,9 @@ export function filterMemberAuditTable(filter = 'ALL') {
   if (filterTabsContainer) {
     filterTabsContainer.querySelectorAll('button').forEach(btn => {
       const f = btn.getAttribute('data-filter');
-      if (f === filter) {
-        btn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all shadow-sm';
-      } else {
-        btn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition-all';
-      }
+      btn.className = f === filter
+        ? 'bht-audit-filter-btn bht-tab-btn active'
+        : 'bht-audit-filter-btn bht-tab-btn';
     });
   }
 
@@ -490,8 +563,8 @@ export function renderMemberAuditTable() {
 
   // Áp dụng filter tab nếu có
   const filtered = sessions.filter(s => {
-    if (currentMemberAuditFilter === 'OPEN') return String(s.TrangThai || '').toLowerCase() === 'open';
-    if (currentMemberAuditFilter === 'CLOSED') return String(s.TrangThai || '').toLowerCase() === 'closed';
+    if (currentMemberAuditFilter === 'OPEN') return Boolean(s.is_open);
+    if (currentMemberAuditFilter === 'CLOSED') return !s.is_open;
     return true;
   });
 
@@ -537,21 +610,20 @@ export function renderMemberDashboard() {
   const spotlightContainer = document.getElementById('member-spotlight-container');
   if (spotlightContainer) {
     // Ưu tiên buổi đang mở PIN, nếu không lấy buổi mới nhất ở vị trí đầu
-    const openSession = sessions.find(s => String(s.TrangThai || '').toLowerCase() === 'open');
+    const openSession = sessions.find(s => Boolean(s.is_open));
     const targetSession = openSession || sessions[0] || null;
 
     let userAttended = false;
     let userAbsence = null;
     if (targetSession) {
-      try {
-        const ds = JSON.parse(targetSession.DS_CoMat || '[]');
-        userAttended = Array.isArray(ds) && ds.includes(user.mssv);
-      } catch (_) {
-        userAttended = false;
-      }
+      userAttended = isMemberAttendedSession(targetSession, user.mssv);
       const allAbs = appState.absences || [];
       const cleanUserMssv = String(user.mssv || '').trim().toUpperCase();
-      userAbsence = allAbs.find(a => a.SessionID === targetSession.SessionID && String(a.MSSV || '').trim().toUpperCase() === cleanUserMssv && a.TrangThaiDuyet !== 'Cancelled') || null;
+      userAbsence = allAbs.find(a =>
+        isIdEqual(a.session_id, targetSession.id) &&
+        String(a.mssv || '').trim().toUpperCase() === cleanUserMssv &&
+        String(a.status || '').toLowerCase() !== 'cancelled'
+      ) || null;
     }
 
     spotlightContainer.innerHTML = renderMemberSpotlightCard(targetSession, userAttended, userAbsence);
@@ -572,6 +644,9 @@ export function renderMemberDashboard() {
   // 4. Render danh sách lộ trình chuyên đề & kho học liệu
   renderMemberSessions();
   renderMemberDocs();
+
+  // 5. Cập nhật trung tâm Thông báo thành viên
+  renderMemberNotificationsUI();
 }
 
 /**
@@ -649,20 +724,20 @@ function renderMemberStats() {
 
   // Đếm số bài tập của thành viên
   const myTasks = tasks.filter(t => {
-    const target = String(t.NguoiNhan || 'ALL').trim().toUpperCase();
+    const target = String(t.assignee_type || 'ALL').trim().toUpperCase();
     return target === 'ALL' || target === cleanMssv;
   });
   const pendingTasks = myTasks.filter(t => {
-    const sub = subs.find(s => s.TaskID === t.TaskID);
-    return !sub || sub.TrangThaiDuyet === 'Rejected';
+    const sub = subs.find(s => isIdEqual(s.task_id, t.id));
+    return !sub || String(sub.status || '').toLowerCase() === 'rejected';
   });
-  const approvedTasks = subs.filter(s => s.TrangThaiDuyet === 'Approved').length;
+  const approvedTasks = subs.filter(s => String(s.status || '').toLowerCase() === 'approved').length;
 
   if (tEl) tEl.textContent = pendingTasks.length;
   if (sEl) sEl.textContent = subs.length;
 
   // Lọc danh sách buổi sinh hoạt học thuật thực tế
-  const realSessions = atts.filter(s => s.SessionID !== 'SESSION_GENERAL');
+  const realSessions = atts.filter(s => !isIdEqual(s.id, 'SESSION_GENERAL'));
   const totalSessionsCount = realSessions.length > 0 ? realSessions.length : atts.length;
 
   let attendedCount = 0;
@@ -673,17 +748,13 @@ function renderMemberStats() {
   let hasAttendedOpenSession = false;
 
   realSessions.forEach(s => {
-    let ds = [];
-    try { ds = JSON.parse(s.DS_CoMat || '[]'); } catch (e) {
-      ds = s.DS_CoMat ? s.DS_CoMat.split(',').map(x => x.trim()) : [];
-    }
-    const isAttended = ds.includes(cleanMssv);
+    const isAttended = isMemberAttendedSession(s, cleanMssv);
     if (isAttended) attendedCount++;
 
-    const status = String(s.TrangThai || '').trim().toLowerCase();
-    const isClosed = status === 'closed';
+    const isOpen = Boolean(s.is_open);
+    const isClosed = !isOpen;
 
-    if (status === 'open' || status === 'dang_mo') {
+    if (isOpen) {
       if (!openSession) {
         openSession = s;
         hasAttendedOpenSession = isAttended;
@@ -692,14 +763,18 @@ function renderMemberStats() {
 
     // Đếm số buổi vắng có phép và không phép
     if (!isAttended) {
-      const userAbs = allAbs.find(a => a.SessionID === s.SessionID && String(a.MSSV || '').trim().toUpperCase() === cleanMssv && a.TrangThaiDuyet !== 'Cancelled');
+      const userAbs = allAbs.find(a =>
+        isIdEqual(a.session_id, s.id) &&
+        String(a.mssv || '').trim().toUpperCase() === cleanMssv &&
+        String(a.status || '').toLowerCase() !== 'cancelled'
+      );
       if (userAbs) {
-        const absStatus = String(userAbs.TrangThaiDuyet || userAbs.TrangThai || '').trim();
-        if (absStatus === 'Approved') {
+        const absStatus = String(userAbs.status || '').trim().toLowerCase();
+        if (absStatus === 'approved') {
           excusedCount++;
-        } else if (absStatus === 'Pending') {
+        } else if (absStatus === 'pending') {
           pendingAbsenceCount++;
-        } else if (absStatus === 'Rejected') {
+        } else if (absStatus === 'rejected') {
           unexcusedCount++;
         }
       } else if (isClosed) {
@@ -732,14 +807,14 @@ function renderMemberStats() {
       if (formQuickEl) formQuickEl.classList.add('hidden');
       if (bannerNextEl) bannerNextEl.classList.add('hidden');
       if (bannerAttendedEl) bannerAttendedEl.classList.remove('hidden');
-      if (btnBannerViewOpen) btnBannerViewOpen.setAttribute('data-id', openSession.SessionID);
+      if (btnBannerViewOpen) btnBannerViewOpen.setAttribute('data-id', openSession.id);
 
       if (chipEl) {
         chipEl.className = 'bht-badge bht-badge-ok text-[10px] font-bold';
         chipEl.innerHTML = '<i class="fa-solid fa-check mr-1 text-[9px]"></i>Đã có mặt';
       }
       if (bannerDescEl) {
-        bannerDescEl.textContent = `Bạn đã xác nhận có mặt trong buổi "${openSession.TenBuoiHop}". Hãy mở tài liệu hoặc xem bài tập để theo dõi.`;
+        bannerDescEl.textContent = `Bạn đã xác nhận có mặt trong buổi "${openSession.title}". Hãy mở tài liệu hoặc xem bài tập để theo dõi.`;
       }
     } else {
       // Đang mở và chưa điểm danh
@@ -752,7 +827,7 @@ function renderMemberStats() {
         chipEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-badge-dot mr-1"></span> Đang mở PIN';
       }
       if (bannerDescEl) {
-        bannerDescEl.textContent = `Buổi học "${openSession.TenBuoiHop}" đang diễn ra. Nhập mã PIN 6 số trên màn hình chiếu:`;
+        bannerDescEl.textContent = `Buổi học "${openSession.title}" đang diễn ra. Nhập mã PIN 6 số trên màn hình chiếu:`;
       }
     }
   } else {
@@ -766,13 +841,13 @@ function renderMemberStats() {
       chipEl.textContent = 'Lịch sắp tới';
     }
 
-    const nextSession = realSessions.find(s => String(s.TrangThai || '').toLowerCase() !== 'closed') || realSessions[0];
+    const nextSession = realSessions.find(s => Boolean(s.is_open)) || realSessions[0];
     if (nextBriefEl && nextSession) {
-      nextBriefEl.textContent = `${nextSession.NgayDienRa || 'Thứ Năm 19:30'} · ${nextSession.TenBuoiHop.slice(0, 30)}...`;
+      nextBriefEl.textContent = `${nextSession.session_date || 'Thứ Năm 19:30'} · ${(nextSession.title || '').slice(0, 30)}...`;
     }
     if (bannerDescEl) {
       bannerDescEl.textContent = nextSession
-        ? `Buổi học tiếp theo: ${nextSession.TenBuoiHop} (${nextSession.NgayDienRa || 'Chưa xếp lịch'}).`
+        ? `Buổi học tiếp theo: ${nextSession.title} (${nextSession.session_date || 'Chưa xếp lịch'}).`
         : 'Hiện chưa có buổi sinh hoạt nào mở điểm danh.';
     }
   }
@@ -805,221 +880,30 @@ export * from './member/memberSessions.js';
 // ====================================================================
 export * from './member/memberQuiz.js';
 
-// ====================================================================
-// PHÂN HỆ QUÀ TẶNG & EASTER EGG 20/10 (GIFT 20/10 HANDLERS)
-// ====================================================================
+setNotificationUserResolver(() => getCurrentMemberUser());
+setArenaMemberBridge({
+  getUser: () => getCurrentMemberUser(),
+  switchSubTab: (tab) => switchMemberSessionSubTab(tab),
+  getDetailSessionId: () => getCurrentMemberDetailSessionId()
+});
 
-/**
- * Hiển thị chiếc vé quà tặng hoàn chỉnh sau khi xáo thẻ xong
- */
-function revealFinalGiftTicket(modal, body, giftData, user) {
-  if (!modal || !body || !giftData) return;
-  body.innerHTML = renderGift2010ModalContent(giftData, user);
 
-  // Hiệu ứng 1: Pháo hoa bung nở 360 độ từ tâm Modal
-  const modalInnerCard = modal.querySelector('.bht-card') || modal;
-  triggerCelebrationBurst(modalInnerCard);
+// Phân hệ Đấu Trường Trắc Nghiệm Trực Tiếp (Supabase Realtime Arena)
+export {
+  joinRealtimeQuizArena,
+  leaveRealtimeQuizArena,
+  submitRealtimeArenaAnswer,
+  hostBroadcastNextQuestion,
+  hostBroadcastReveal,
+  hostBroadcastFinish,
+  ARENA_MASCOTS,
+  getMemberArenaAvatar,
+  getMemberArenaAvatarIcon,
+  setMemberArenaAvatar,
+  memberToggleArenaSound,
+  memberCloseLeaderboardOverlay,
+  checkAutoReconnectArena
+} from './member/memberQuiz.js';
 
-  // Hiệu ứng 2: Kích hoạt nghiêng 3D Holographic cho vé
-  const voucherCard = modal.querySelector('.bht-voucher-holo');
-  if (voucherCard) {
-    initVoucher3DTilt(voucherCard);
-  }
 
-  // Hiệu ứng 4: Kích hoạt hiệu ứng gõ chữ Typewriter cho lời chúc
-  const wishEl = document.getElementById('gift-2010-wish-text');
-  if (wishEl) {
-    const text = wishEl.textContent.trim().replace(/^"|"$/g, '');
-    startTypewriter(wishEl, text, 20);
-  }
-}
-
-/**
- * Mở modal hộp quà 20/10 cho nữ sinh viên (kèm hoạt cảnh xáo thẻ 3D chuyển động qua lại chậm rãi)
- */
-export async function handleOpenGiftModal() {
-  const user = getCurrentMemberUser();
-  if (!user) return;
-
-  // Tự động mở quà & đồng bộ nếu chưa nhận
-  const giftData = await claimGiftForUser(user);
-  if (!giftData) {
-    showToast('Không thể mở quà tặng lúc này!', 'error');
-    return;
-  }
-
-  const modal = document.getElementById('modal-gift-2010');
-  const body = document.getElementById('gift-2010-modal-body');
-  if (!modal || !body) return;
-
-  modal.classList.remove('hidden');
-
-  // Khởi chạy hoạt cảnh xáo thẻ 3D qua lại chậm rãi, sau đó mới lộ diện vé chính thức
-  startGiftCardShuffleAnimation(body, giftData, user, () => {
-    revealFinalGiftTicket(modal, body, giftData, user);
-  });
-
-  // Cập nhật lại banner trên dashboard
-  const oct20Container = document.getElementById('member-oct20-banner-container');
-  if (oct20Container) {
-    oct20Container.innerHTML = renderGift2010Banner(user);
-  }
-}
-
-/**
- * Xáo thẻ lại để thưởng thức hoạt cảnh 3D
- */
-export function handleReplayGiftUnboxing() {
-  const user = getCurrentMemberUser();
-  if (!user) return;
-  const giftData = getClaimedGift(user) || getDeterministicGiftForUser(user);
-  const modal = document.getElementById('modal-gift-2010');
-  const body = document.getElementById('gift-2010-modal-body');
-  if (!modal || !body) return;
-
-  modal.classList.remove('hidden');
-  startGiftCardShuffleAnimation(body, giftData, user, () => {
-    revealFinalGiftTicket(modal, body, giftData, user);
-  });
-}
-
-/**
- * Bỏ qua hoạt cảnh xáo thẻ và hiển thị ngay vé quà tặng
- */
-export function handleSkipGiftShuffle() {
-  stopGiftCardShuffleAnimation();
-  const user = getCurrentMemberUser();
-  if (!user) return;
-  const giftData = getClaimedGift(user) || getDeterministicGiftForUser(user);
-  const modal = document.getElementById('modal-gift-2010');
-  const body = document.getElementById('gift-2010-modal-body');
-  if (!modal || !body) return;
-
-  revealFinalGiftTicket(modal, body, giftData, user);
-}
-
-/**
- * Đóng modal hộp quà 20/10
- */
-export function handleCloseGiftModal() {
-  stopGiftCardShuffleAnimation();
-  const modal = document.getElementById('modal-gift-2010');
-  if (modal) modal.classList.add('hidden');
-}
-
-/**
- * Sao chép mã nhận quà 20/10 vào Clipboard (hỗ trợ sao chép toàn bộ thông điệp kèm mã)
- * @param {string} code Mã voucher
- * @param {string} [fullShare] Toàn bộ chuỗi thông điệp chia sẻ
- */
-export function handleCopyGiftCode(code, fullShare) {
-  const textToCopy = fullShare || code || (document.getElementById('gift-2010-code-text') ? document.getElementById('gift-2010-code-text').textContent.trim() : '');
-  if (!textToCopy) return;
-
-  const successMsg = fullShare
-    ? 'Đã sao chép trọn vẹn thông điệp nhận quà & mã xác nhận!'
-    : `Đã sao chép mã quà 20/10: ${textToCopy}`;
-
-  if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      showToast(successMsg, 'success');
-    }).catch(() => {
-      fallbackCopyText(textToCopy, successMsg);
-    });
-  } else {
-    fallbackCopyText(textToCopy, successMsg);
-  }
-}
-
-/**
- * Tạo câu chúc 20/10 ấm áp cho thành viên Nam và sao chép vào Clipboard
- */
-export function handleRandomMaleWish() {
-  const wish = MALE_IT_WISHES_2010[Math.floor(Math.random() * MALE_IT_WISHES_2010.length)];
-  const msg = 'Đã sao chép lời chúc 20/10! Hãy dán gửi vào nhóm chat CLB nhé 💐';
-  if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(wish).then(() => {
-      showToast(msg, 'success');
-    }).catch(() => {
-      fallbackCopyText(wish, msg);
-    });
-  } else {
-    fallbackCopyText(wish, msg);
-  }
-}
-
-/**
- * Đổi câu chúc trên Modal quà 20/10 kèm hiệu ứng Typewriter
- */
-export function handleShuffle2010Wish() {
-  const wishEl = document.getElementById('gift-2010-wish-text');
-  if (!wishEl) return;
-  const currentWish = wishEl.textContent.trim().replace(/^"|"$/g, '');
-  const available = FEMALE_IT_WISHES_2010.filter(w => w !== currentWish);
-  const nextWish = available[Math.floor(Math.random() * available.length)] || FEMALE_IT_WISHES_2010[0];
-
-  startTypewriter(wishEl, nextWish, 20);
-}
-
-function fallbackCopyText(text, successMsg) {
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    showToast(successMsg || `Đã sao chép: ${text}`, 'success');
-  } catch (e) {
-    showToast(`Nội dung của bạn: ${text}`, 'info');
-  }
-}
-
-export * from './gift2010.js';
-
-/**
- * Xử lý reset quà 20/10 để kiểm thử lại từ đầu
- */
-export async function handleResetGift() {
-  const user = getCurrentMemberUser();
-  if (!user) return;
-
-  await resetGiftForUser(user);
-  handleCloseGiftModal();
-
-  // Cập nhật lại banner trên dashboard thành nút mở quà màu đỏ
-  const oct20Container = document.getElementById('member-oct20-banner-container');
-  if (oct20Container) {
-    oct20Container.innerHTML = renderGift2010Banner(user);
-  }
-
-  showToast('Đã reset quà! Bạn có thể bấm "🎁 Mở Hộp Quà 20/10" để thử lại hiệu ứng mở quà.', 'success');
-}
-
-/**
- * Xử lý chuyển đổi loại quà để kiểm thử cả 3 trường hợp
- * @param {string} giftId DEADLINE_24H | BONUS_10PT | VIP_DEBUG
- */
-export async function handlePreviewGift(giftId) {
-  const user = getCurrentMemberUser();
-  if (!user || !giftId) return;
-
-  const newGift = await switchGiftTypeForUser(user, giftId);
-  if (!newGift) return;
-
-  // Cập nhật ngay modal
-  const body = document.getElementById('gift-2010-modal-body');
-  if (body) {
-    body.innerHTML = renderGift2010ModalContent(newGift, user);
-  }
-
-  // Cập nhật lại banner
-  const oct20Container = document.getElementById('member-oct20-banner-container');
-  if (oct20Container) {
-    oct20Container.innerHTML = renderGift2010Banner(user);
-  }
-
-  showToast(`Đã chuyển sang quà: ${newGift.shortTitle || newGift.giftTitle}`, 'info');
-}
+export * from './member/memberNotifications.js';

@@ -1,5 +1,5 @@
 <!-- GIAO DIỆN THÀNH VIÊN (VIEW MEMBER - EDITORIAL APP SHELL) -->
-<div id="view-member" class="hidden min-h-screen bg-canvas flex flex-col md:flex-row pb-20 md:pb-0">
+<div id="view-member" class="hidden min-h-screen bg-canvas bht-dot-grid flex flex-col md:flex-row pb-20 md:pb-0">
   
   <!-- ==================== SIDEBAR TRÁI (DESKTOP / TABLET >= 768px) ==================== -->
   <aside class="bht-sidebar hidden md:flex flex-col h-screen max-h-screen sticky top-0 bg-surface border-r border-hairline flex-shrink-0 z-30 select-none overflow-hidden">
@@ -145,6 +145,10 @@
         <i class="fa-solid fa-arrow-left text-[10px]"></i>
         <span>Quản trị</span>
       </button>
+      <button data-action="toggle-member-notifications" class="relative bht-btn bht-btn-ghost bht-btn-icon text-xs" title="Thông báo">
+        <i class="fa-solid fa-bell"></i>
+        <span class="js-member-notif-badge hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
       <button data-action="toggle-theme" class="bht-btn bht-btn-ghost bht-btn-icon text-xs" title="Đổi giao diện">
         <i class="fa-solid fa-moon js-theme-icon"></i>
       </button>
@@ -189,7 +193,80 @@
   </nav>
 
   <!-- ==================== VÙNG NỘI DUNG CHÍNH (EDITORIAL CANVAS) ==================== -->
-  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24 md:pb-8">
+  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24 md:pb-8 relative">
+
+    <!-- Nút Chuông Thông Báo (Desktop) & Popover Thông Báo Chung -->
+    <div class="hidden md:flex justify-end mb-3">
+      <button
+        type="button"
+        id="desktop-member-notif-btn"
+        data-action="toggle-member-notifications"
+        class="relative bht-btn bht-btn-secondary bht-btn-sm text-xs font-semibold gap-2 shadow-xs"
+        title="Xem thông báo học vụ & phản hồi đơn xin nghỉ"
+      >
+        <i class="fa-solid fa-bell text-accent"></i>
+        <span>Thông báo</span>
+        <span class="js-member-notif-badge hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">0</span>
+      </button>
+    </div>
+
+    <div id="member-notifications-popover" class="hidden fixed md:absolute right-4 top-16 md:top-16 z-50 w-[calc(100vw-2rem)] sm:w-96 rounded-2xl bg-surface border border-hairline shadow-2xl overflow-hidden animate-fade-in">
+      <div class="px-4 py-3 bg-subtle/70 border-b border-hairline flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-bell text-accent text-sm"></i>
+          <h4 class="font-bold text-xs sm:text-sm text-ink">Thông báo của bạn</h4>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-action="mark-all-notifications-read"
+            class="bht-btn bht-btn-ghost bht-btn-xs text-[11px] text-accent font-semibold"
+          >
+            Đánh dấu đã đọc
+          </button>
+          <button
+            type="button"
+            data-action="toggle-member-notifications"
+            class="bht-btn bht-btn-ghost bht-btn-icon text-xs text-ink-muted"
+            title="Đóng"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div class="px-4 py-2 bg-subtle/40 border-b border-hairline">
+        <div class="bht-tab-group">
+          <button
+            type="button"
+            data-action="set-member-notif-filter"
+            data-filter="all"
+            class="js-notif-filter-btn bht-tab-btn text-[11px] active"
+          >
+            Tất cả
+          </button>
+          <button
+            type="button"
+            data-action="set-member-notif-filter"
+            data-filter="unread"
+            class="js-notif-filter-btn bht-tab-btn text-[11px]"
+          >
+            Chưa đọc
+          </button>
+        </div>
+      </div>
+      <div id="member-notifications-list" class="max-h-80 overflow-y-auto divide-y divide-hairline/60">
+        <div class="p-6 text-center text-xs text-ink-muted">Chưa có thông báo mới.</div>
+      </div>
+      <div id="member-notifications-footer" class="hidden px-4 py-2 bg-subtle/40 border-t border-hairline text-center">
+        <button
+          type="button"
+          data-action="load-more-member-notifications"
+          class="text-[11px] font-semibold text-accent hover:underline"
+        >
+          Xem thêm thông báo cũ hơn
+        </button>
+      </div>
+    </div>
     
     <!-- ==================== BANNER CHẾ ĐỘ XEM THỬ NGHIỆM CHO ADMIN ==================== -->
     <div id="admin-preview-mode-banner" class="hidden mb-6 p-3.5 sm:p-4 rounded-xl border border-accent/30 bg-accent-soft/60 backdrop-blur-md flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -280,7 +357,7 @@
         <!-- Cột phải (5/12) - Cụm 3 thẻ KPI trực quan (Bento Stats) -->
         <div id="member-drl-widget-container" class="lg:col-span-5 flex flex-col justify-between gap-3">
           <div class="flex flex-col justify-between gap-3 h-full animate-pulse">
-            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface/80 flex items-center justify-between gap-3">
+            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface flex items-center justify-between gap-3">
               <div class="space-y-2 flex-1 min-w-0">
                 <div class="h-3 w-32 rounded bht-skeleton"></div>
                 <div class="h-5 w-44 rounded-lg bht-skeleton"></div>
@@ -288,7 +365,7 @@
               </div>
               <div class="w-12 h-12 rounded-full bht-skeleton shrink-0"></div>
             </div>
-            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface/80 space-y-2.5">
+            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface space-y-2.5">
               <div class="flex items-center justify-between">
                 <div class="space-y-1">
                   <div class="h-3 w-28 rounded bht-skeleton"></div>
@@ -302,7 +379,7 @@
                 <div class="h-3 w-16 rounded bht-skeleton"></div>
               </div>
             </div>
-            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface/80 flex items-center justify-between gap-3">
+            <div class="bht-card p-4 rounded-xl border border-hairline bg-surface flex items-center justify-between gap-3">
               <div class="space-y-2 flex-1 min-w-0">
                 <div class="h-3 w-36 rounded bht-skeleton"></div>
                 <div class="h-5 w-28 rounded-lg bht-skeleton"></div>
@@ -315,7 +392,7 @@
       </div>
 
       <!-- 3. Hàng 2 (12 cột) - Bảng Nhật Ký Tham Gia Học Vụ & Điểm Danh (High-Density Stream) -->
-      <div class="bht-card p-0 overflow-hidden border border-hairline bg-surface/90">
+      <div class="bht-card p-0 overflow-hidden border border-hairline bg-surface">
         <!-- Header bảng rút gọn & Filter Tabs nhỏ gọn bên phải -->
         <div class="p-4 sm:p-5 border-b border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
@@ -333,25 +410,25 @@
           </div>
 
           <!-- Filter Tabs nhỏ gọn: Tất cả, Đang mở, Đã kết thúc -->
-          <div class="flex items-center gap-1 p-1 rounded-lg bg-subtle/80 border border-hairline self-start sm:self-auto text-xs overflow-x-auto scrollbar-hide min-w-0 max-w-full" id="member-audit-filter-tabs">
+          <div class="bht-tab-group self-start sm:self-auto overflow-x-auto scrollbar-hide min-w-0 max-w-full" id="member-audit-filter-tabs">
             <button 
               data-action="filter-member-audit" 
               data-filter="ALL" 
-              class="bht-audit-filter-btn px-2.5 py-1 rounded-md font-semibold text-accent bg-surface border border-hairline shadow-xs transition-all active"
+              class="bht-audit-filter-btn bht-tab-btn active"
             >
               Tất cả
             </button>
             <button 
               data-action="filter-member-audit" 
               data-filter="OPEN" 
-              class="bht-audit-filter-btn px-2.5 py-1 rounded-md font-medium text-ink-muted hover:text-ink transition-all"
+              class="bht-audit-filter-btn bht-tab-btn"
             >
               Đang mở
             </button>
             <button 
               data-action="filter-member-audit" 
               data-filter="CLOSED" 
-              class="bht-audit-filter-btn px-2.5 py-1 rounded-md font-medium text-ink-muted hover:text-ink transition-all"
+              class="bht-audit-filter-btn bht-tab-btn"
             >
               Đã kết thúc
             </button>
@@ -394,6 +471,9 @@
 
     <!-- ==================== TAB 2: LỘ TRÌNH CHUYÊN ĐỀ & BÀI TẬP ==================== -->
     <section id="member-tab-sessions" class="hidden space-y-4">
+      <!-- Gamification Weekly Quest Hub & Xu CLB -->
+      <div id="member-weekly-quest-hub"></div>
+
       <!-- Header & Search Toolbar (Tối ưu responsive: full-width trên mobile, sm:w-72 trên tablet/desktop) -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
         <div>
@@ -404,17 +484,41 @@
           <p class="text-xs text-ink-muted">Toàn bộ chuyên đề chuẩn bị chứng chỉ MOS/IC3, kỹ năng viết luận văn Word, xử lý dữ liệu Excel và ứng dụng AI</p>
         </div>
 
-        <!-- Search Bar -->
-        <div class="relative w-full sm:w-72">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-faint">
-            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <!-- View Mode Toggle: Danh sách thẻ vs Bản đồ 2D -->
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-subtle border border-hairline shrink-0 text-xs">
+            <button 
+              data-action="set-session-view-mode" 
+              data-mode="feed" 
+              id="btn-session-mode-feed"
+              class="px-2.5 py-1 rounded-lg font-semibold text-accent bg-surface border border-hairline shadow-xs transition-all active"
+              title="Xem dạng Danh sách thẻ"
+            >
+              <i class="fa-solid fa-list mr-1"></i> Danh sách
+            </button>
+            <button 
+              data-action="set-session-view-mode" 
+              data-mode="map" 
+              id="btn-session-mode-map"
+              class="px-2.5 py-1 rounded-lg font-medium text-ink-muted hover:text-ink transition-all"
+              title="Xem dạng Bản đồ Hải trình 2D"
+            >
+              <i class="fa-solid fa-map-location-dot mr-1"></i> Bản đồ 2D
+            </button>
           </div>
-          <input 
-            type="text" 
-            id="input-search-sessions" 
-            placeholder="Tìm theo tên chuyên đề, phòng học..." 
-            class="bht-input pl-8 text-xs sm:text-sm"
-          >
+
+          <!-- Search Bar -->
+          <div class="relative flex-1 sm:w-64">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-faint">
+              <i class="fa-solid fa-magnifying-glass text-xs"></i>
+            </div>
+            <input 
+              type="text" 
+              id="input-search-sessions" 
+              placeholder="Tìm tên chuyên đề, phòng..." 
+              class="bht-input pl-8 text-xs sm:text-sm"
+            >
+          </div>
         </div>
       </div>
 
@@ -423,11 +527,16 @@
         <!-- Rendered dynamically via renderTopicFilterBarHtml -->
       </div>
 
-      <!-- Roadmap Timeline Container -->
+      <!-- Chế độ 1: Roadmap Timeline Container (Thẻ dọc) -->
       <div id="member-session-feed" class="bht-timeline space-y-2">
         <!-- Rendered dynamically via renderSessionCard() -->
       </div>
       <div id="member-sessions-pagination"></div>
+
+      <!-- Chế độ 2: Bản đồ Chuyên đề 2D (Interactive Canvas) -->
+      <div id="member-session-map-view" class="hidden">
+        <!-- Rendered dynamically via renderRoadmapMapHtml() -->
+      </div>
     </section>
 
     <!-- ==================== SUB-VIEW CHI TIẾT CHUYÊN ĐỀ CHO THÀNH VIÊN (RỘNG RÃI & TẬP TRUNG HỌC LIỆU) ==================== -->
@@ -446,15 +555,6 @@
           <div class="flex flex-wrap items-center gap-2 mb-1.5">
             <span id="member-detail-session-tag"></span>
             <span id="member-detail-attendance-badge" class="bht-badge text-xs"></span>
-            <button 
-              id="member-detail-pin-cta-btn" 
-              data-action="open-quick-pin-modal" 
-              class="bht-btn bht-btn-primary bht-btn-xs font-semibold hidden animate-pulse shadow-sm"
-              title="Nhập mã PIN để điểm danh có mặt ngay"
-            >
-              <i class="fa-solid fa-key text-[10px]"></i>
-              <span>Nhập PIN điểm danh ngay</span>
-            </button>
           </div>
           <h2 id="member-detail-session-title" class="bht-heading-serif text-xl sm:text-2xl font-bold text-ink">Tên chuyên đề</h2>
           <div class="text-xs text-ink-muted font-mono mt-1 flex flex-wrap items-center gap-y-1 gap-x-3">
@@ -467,16 +567,17 @@
               <span id="member-detail-session-room">Phòng Lab 02 - Nhà A3</span>
             </span>
           </div>
+          <div id="member-detail-absence-feedback-box" class="hidden mt-3 p-3 rounded-xl border text-xs space-y-1"></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button 
             id="member-detail-banner-pin-btn" 
             data-action="open-quick-pin-modal" 
-            class="bht-btn bht-btn-primary bht-btn-sm font-semibold hidden"
-            title="Bấm để điểm danh có mặt"
+            class="bht-btn bht-btn-primary bht-btn-sm font-semibold hidden shadow-sm"
+            title="Nhập mã PIN để điểm danh có mặt"
           >
-            <i class="fa-solid fa-qrcode text-xs"></i>
-            <span>Điểm danh</span>
+            <i class="fa-solid fa-key text-xs"></i>
+            <span>Nhập PIN điểm danh</span>
           </button>
           <a id="member-detail-slide-link" href="#" target="_blank" class="bht-btn bht-btn-secondary bht-btn-sm">
             <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
@@ -603,8 +704,8 @@
 
 <!-- ==================== MODAL NỘP BÀI TẬP ==================== -->
 <div id="modal-submit-task" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
-  <div class="bht-card bg-elevated max-w-lg w-full p-6 shadow-[var(--shadow-float)] border border-hairline relative animate-fade-in">
-    <div class="flex items-start justify-between pb-4 border-b border-hairline">
+  <div class="bht-card bg-elevated max-w-lg w-full p-0 overflow-hidden shadow-[var(--shadow-float)] border border-hairline relative animate-fade-in">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-start justify-between">
       <div>
         <span class="bht-badge-mono text-[10px] text-accent">NỘP SẢN PHẨM HỌC THUẬT</span>
         <h3 class="bht-heading-serif text-lg font-semibold text-ink mt-1" id="modal-submit-task-title">Nộp bài tập</h3>
@@ -615,7 +716,7 @@
       </button>
     </div>
 
-    <form id="form-submit-file" data-action="submit-assignment" novalidate class="mt-4 space-y-4">
+    <form id="form-submit-file" data-action="submit-assignment" novalidate class="p-6 space-y-4">
       <input type="hidden" id="submit-task-id">
 
       <!-- Dedicated Form Error Alert -->
@@ -634,21 +735,25 @@
         <div 
           id="dropzone"
           data-action="trigger-file-select"
-          class="border-2 border-dashed border-hairline hover:border-accent rounded-xl p-6 text-center cursor-pointer transition-colors bg-subtle/40 hover:bg-accent-soft/20"
+          class="bht-dropzone p-5 text-center"
         >
-          <div class="w-10 h-10 rounded-lg bg-accent-soft text-accent mx-auto flex items-center justify-center text-lg mb-2">
+          <div class="w-10 h-10 rounded-lg bg-accent-soft text-accent mx-auto flex items-center justify-center text-lg mb-2 shadow-xs">
             <i class="fa-solid fa-cloud-arrow-up"></i>
           </div>
-          <p class="text-xs font-semibold text-ink" id="file-chosen-name">Bấm hoặc kéo thả file vào đây</p>
-          <p class="text-[11px] text-ink-muted mt-1">Hỗ trợ file Word (.docx), PDF, Excel (.xlsx), ZIP, CPP, PY (Tối đa 20MB)</p>
+          <p class="text-xs font-semibold text-ink" id="file-chosen-name">Bấm hoặc kéo thả các tệp vào đây</p>
+          <p class="text-[11px] text-ink-muted mt-1">Hỗ trợ chọn nhiều file (Word, PDF, Excel, ZIP, CPP, PY... Tối đa 10 tệp, tổng &lt; 30MB)</p>
         </div>
         <input 
           type="file" 
           id="file-upload-input" 
           class="hidden" 
+          multiple
           accept=".docx,.doc,.pdf,.xlsx,.xls,.zip,.rar,.7z,.cpp,.py,.java,.sql,.txt,.c,.cs,.ipynb,.pptx,.ppt"
           required
         >
+
+        <!-- Danh sách các tệp đã chọn -->
+        <div id="selected-files-list" class="hidden mt-3 space-y-2 max-h-48 overflow-y-auto pr-1"></div>
       </div>
 
       <!-- Checkbox quà 20/10 (chỉ hiển thị nếu user có quà) -->
@@ -694,8 +799,8 @@
 
 <!-- Modal Popup Nhập PIN Điểm Danh Nhanh Cho Thành Viên -->
 <div id="modal-member-quick-pin" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
-  <div class="bht-card bg-elevated max-w-sm w-full p-6 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] text-center space-y-4">
-    <div class="flex items-center justify-between pb-2 border-b border-hairline text-left">
+  <div class="bht-card bg-elevated max-w-sm w-full p-0 overflow-hidden animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] text-center">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between text-left">
       <div>
         <h3 class="bht-heading-serif text-base font-bold text-ink">Điểm Danh Buổi Sinh Hoạt</h3>
       </div>
@@ -704,51 +809,53 @@
       </button>
     </div>
 
-    <div class="w-12 h-12 rounded-2xl bg-accent-soft text-accent mx-auto flex items-center justify-center text-xl shadow-sm">
-      <i class="fa-solid fa-qrcode"></i>
-    </div>
-
-    <div>
-      <h4 id="quick-pin-session-title" class="text-sm font-semibold text-ink leading-snug">Tên buổi sinh hoạt</h4>
-      <p class="text-xs text-ink-muted mt-1 leading-relaxed">
-        Nhập mã PIN 6 chữ số đang hiển thị trên màn hình chiếu hội trường:
-      </p>
-    </div>
-
-    <form id="form-quick-pin-modal" data-action="submit-quick-pin-modal" novalidate class="space-y-3.5 max-w-xs mx-auto">
-      <!-- Dedicated Form Error Alert -->
-      <div id="quick-pin-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error text-left">
-        <div class="flex items-start gap-2">
-          <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
-          <span id="quick-pin-error-msg" class="leading-relaxed js-error-msg"></span>
-        </div>
+    <div class="p-6 space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-accent-soft text-accent mx-auto flex items-center justify-center text-xl shadow-sm">
+        <i class="fa-solid fa-qrcode"></i>
       </div>
-      <input 
-        type="text" 
-        id="quick-pin-input-code" 
-        maxlength="6" 
-        minlength="6"
-        inputmode="numeric"
-        pattern="[0-9]{6}"
-        placeholder="------" 
-        required
-        autocomplete="one-time-code"
-        class="bht-input font-mono text-center font-black tracking-[0.3em] text-2xl h-12 text-accent"
-      >
-      <button type="submit" id="btn-submit-quick-pin-modal" class="bht-btn bht-btn-primary bht-btn-md w-full justify-center shadow-sm">
-        <span>Xác nhận điểm danh</span>
-        <i class="fa-solid fa-check text-xs ml-1"></i>
-      </button>
-    </form>
+
+      <div>
+        <h4 id="quick-pin-session-title" class="text-sm font-semibold text-ink leading-snug">Tên buổi sinh hoạt</h4>
+        <p class="text-xs text-ink-muted mt-1 leading-relaxed">
+          Nhập mã PIN 6 chữ số đang hiển thị trên màn hình chiếu hội trường:
+        </p>
+      </div>
+
+      <form id="form-quick-pin-modal" data-action="submit-quick-pin-modal" novalidate class="space-y-3.5 max-w-xs mx-auto">
+        <!-- Dedicated Form Error Alert -->
+        <div id="quick-pin-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error text-left">
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+            <span id="quick-pin-error-msg" class="leading-relaxed js-error-msg"></span>
+          </div>
+        </div>
+        <input 
+          type="text" 
+          id="quick-pin-input-code" 
+          maxlength="6" 
+          minlength="6"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          placeholder="------" 
+          required
+          autocomplete="one-time-code"
+          class="bht-input bht-input-mono text-center font-black tracking-[0.3em] text-2xl h-12 text-accent"
+        >
+        <button type="submit" id="btn-submit-quick-pin-modal" class="bht-btn bht-btn-primary bht-btn-md w-full justify-center shadow-sm">
+          <span>Xác nhận điểm danh</span>
+          <i class="fa-solid fa-check text-xs ml-1"></i>
+        </button>
+      </form>
+    </div>
   </div>
 </div>
 
 <!-- Modal Popup Gửi Thư Xin Vắng Mặt Buổi Sinh Hoạt Cho Thành Viên -->
 <div id="modal-member-quick-absence" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
-  <div class="bht-card bg-elevated max-w-md w-full p-6 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] space-y-4">
-    <div class="flex items-center justify-between pb-3 border-b border-hairline">
+  <div class="bht-card bg-elevated max-w-md w-full p-0 overflow-hidden animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-accent-soft text-accent flex items-center justify-center text-sm">
+        <div class="w-8 h-8 rounded-lg bg-accent-soft text-accent flex items-center justify-center text-sm border border-hairline">
           <i class="fa-regular fa-paper-plane"></i>
         </div>
         <div>
@@ -761,79 +868,81 @@
       </button>
     </div>
 
-    <!-- Thông tin buổi sinh hoạt đang chọn -->
-    <div class="p-3.5 rounded-xl bg-subtle/60 border border-hairline space-y-1">
-      <span class="text-[10px] font-mono uppercase tracking-wider text-accent font-bold">Buổi sinh hoạt:</span>
-      <h4 id="quick-absence-session-title" class="text-xs sm:text-sm font-semibold text-ink leading-snug">Chuyên đề học thuật</h4>
-      <div class="flex items-center gap-3 text-[11px] text-ink-muted font-mono pt-1">
-        <span id="quick-absence-session-date"><i class="fa-regular fa-calendar-check mr-1 text-accent"></i>--/--/----</span>
-        <span id="quick-absence-session-room"><i class="fa-solid fa-location-dot mr-1 text-rose-500"></i>Lab CNTT</span>
-      </div>
-    </div>
-
-    <form id="form-quick-absence-modal" data-action="submit-quick-absence-modal" novalidate class="space-y-3.5">
-      <!-- Dedicated Form Error Alert -->
-      <div id="quick-absence-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error text-left">
-        <div class="flex items-start gap-2">
-          <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
-          <span id="quick-absence-error-msg" class="leading-relaxed js-error-msg"></span>
+    <div class="p-6 space-y-4">
+      <!-- Thông tin buổi sinh hoạt đang chọn -->
+      <div class="p-3.5 rounded-xl bg-subtle/60 border border-hairline space-y-1">
+        <span class="text-[10px] font-mono uppercase tracking-wider text-accent font-bold">Buổi sinh hoạt:</span>
+        <h4 id="quick-absence-session-title" class="text-xs sm:text-sm font-semibold text-ink leading-snug">Chuyên đề học thuật</h4>
+        <div class="flex items-center gap-3 text-[11px] text-ink-muted font-mono pt-1">
+          <span id="quick-absence-session-date"><i class="fa-regular fa-calendar-check mr-1 text-accent"></i>--/--/----</span>
+          <span id="quick-absence-session-room"><i class="fa-solid fa-location-dot mr-1 text-rose-500"></i>Lab CNTT</span>
         </div>
       </div>
 
-      <!-- Lý do xin vắng -->
-      <div>
-        <label for="quick-absence-reason-select" class="block text-xs font-semibold text-ink mb-1.5">
-          Lý do xin vắng <span class="text-err">*</span>
-        </label>
-        <select id="quick-absence-reason-select" class="bht-select w-full text-xs" required>
-          <option value="TRUNG_LICH_HOC">Trùng lịch học chính khóa / Lịch thi trên lớp</option>
-          <option value="LY_DO_SUC_KHOE">Lý do sức khỏe / Bị ốm, sốt</option>
-          <option value="VIEC_GIA_DINH">Gia đình có việc đột xuất / Về quê</option>
-          <option value="THI_CU_DU_AN">Tham gia kỳ thi học thuật / Dự án trường</option>
-          <option value="LY_DO_KHAC">Lý do cá nhân khác</option>
-        </select>
-      </div>
+      <form id="form-quick-absence-modal" data-action="submit-quick-absence-modal" novalidate class="space-y-3.5">
+        <!-- Dedicated Form Error Alert -->
+        <div id="quick-absence-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error text-left">
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+            <span id="quick-absence-error-msg" class="leading-relaxed js-error-msg"></span>
+          </div>
+        </div>
 
-      <!-- Giải trình chi tiết -->
-      <div>
-        <label for="quick-absence-detail-input" class="block text-xs font-semibold text-ink mb-1.5">
-          Giải trình chi tiết <span class="text-err">*</span>
-        </label>
-        <textarea 
-          id="quick-absence-detail-input" 
-          rows="3" 
-          required 
-          maxlength="500" 
-          placeholder="Nêu rõ lý do vắng mặt, môn thi/môn học bị trùng hoặc hoàn cảnh cụ thể..." 
-          class="bht-textarea w-full text-xs leading-relaxed"
-        ></textarea>
-        <span class="text-[10px] text-ink-faint block text-right mt-1 font-mono">Tối đa 500 ký tự</span>
-      </div>
+        <!-- Lý do xin vắng -->
+        <div>
+          <label for="quick-absence-reason-select" class="bht-label">
+            Lý do xin vắng <span class="text-err">*</span>
+          </label>
+          <select id="quick-absence-reason-select" class="bht-select w-full text-xs" required>
+            <option value="TRUNG_LICH_HOC">Trùng lịch học chính khóa / Lịch thi trên lớp</option>
+            <option value="LY_DO_SUC_KHOE">Lý do sức khỏe / Bị ốm, sốt</option>
+            <option value="VIEC_GIA_DINH">Gia đình có việc đột xuất / Về quê</option>
+            <option value="THI_CU_DU_AN">Tham gia kỳ thi học thuật / Dự án trường</option>
+            <option value="LY_DO_KHAC">Lý do cá nhân khác</option>
+          </select>
+        </div>
 
-      <!-- Link minh chứng (Tùy chọn) -->
-      <div>
-        <label for="quick-absence-proof-input" class="block text-xs font-semibold text-ink mb-1.5">
-          Link minh chứng <span class="text-[10px] text-ink-muted font-normal">(Ảnh lịch thi, minh chứng nếu có)</span>
-        </label>
-        <input 
-          type="url" 
-          id="quick-absence-proof-input" 
-          placeholder="https://drive.google.com/file/d/..." 
-          class="bht-input w-full text-xs font-mono"
-        >
-      </div>
+        <!-- Giải trình chi tiết -->
+        <div>
+          <label for="quick-absence-detail-input" class="bht-label">
+            Giải trình chi tiết <span class="text-err">*</span>
+          </label>
+          <textarea 
+            id="quick-absence-detail-input" 
+            rows="3" 
+            required 
+            maxlength="500" 
+            placeholder="Nêu rõ lý do vắng mặt, môn thi/môn học bị trùng hoặc hoàn cảnh cụ thể..." 
+            class="bht-textarea w-full text-xs leading-relaxed"
+          ></textarea>
+          <span class="text-[10px] text-ink-faint block text-right mt-1 font-mono">Tối đa 500 ký tự</span>
+        </div>
 
-      <!-- Action buttons -->
-      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-hairline">
-        <button type="button" data-action="close-quick-absence-modal" class="bht-btn bht-btn-secondary bht-btn-sm">
-          Hủy bỏ
-        </button>
-        <button type="submit" id="btn-submit-quick-absence-modal" class="bht-btn bht-btn-primary bht-btn-sm">
-          <i class="fa-regular fa-paper-plane text-xs mr-1"></i>
-          <span>Gửi thư xin vắng</span>
-        </button>
-      </div>
-    </form>
+        <!-- Link minh chứng (Tùy chọn) -->
+        <div>
+          <label for="quick-absence-proof-input" class="bht-label">
+            Link minh chứng <span class="text-[10px] text-ink-muted font-normal normal-case tracking-normal">(Ảnh lịch thi, minh chứng nếu có)</span>
+          </label>
+          <input 
+            type="url" 
+            id="quick-absence-proof-input" 
+            placeholder="https://drive.google.com/file/d/..." 
+            class="bht-input bht-input-mono w-full text-xs"
+          >
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-hairline">
+          <button type="button" data-action="close-quick-absence-modal" class="bht-btn bht-btn-secondary bht-btn-sm">
+            Hủy bỏ
+          </button>
+          <button type="submit" id="btn-submit-quick-absence-modal" class="bht-btn bht-btn-primary bht-btn-sm">
+            <i class="fa-regular fa-paper-plane text-xs mr-1"></i>
+            <span>Gửi thư xin vắng</span>
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -865,25 +974,25 @@
 </div>
 
 <!-- Modal Zen Focus Arena (Phòng Thi Tính Giờ & Ôn Luyện Toàn Màn Hình) -->
-<div id="modal-quiz-zen-arena" class="fixed inset-0 z-50 bg-canvas text-ink flex flex-col justify-between hidden animate-fade-in overflow-y-auto">
+<div id="modal-quiz-zen-arena" class="fixed inset-0 z-50 bg-canvas text-ink flex flex-col justify-between hidden animate-fade-in overflow-y-auto overflow-x-hidden max-w-[100vw]">
   <!-- TOP STICKY HEADER -->
-  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-hairline px-3 sm:px-8 py-2 sm:py-3 flex flex-col gap-2 shadow-sm">
-    <div class="flex items-center justify-between gap-2 sm:gap-3">
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-hairline px-3 sm:px-8 py-2 sm:py-3 flex flex-col gap-2 shadow-sm w-full">
+    <div class="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
       <!-- Left: Exit button & Mode tag -->
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
         <button 
           type="button" 
           data-action="exit-taking-quiz" 
-          class="bht-btn bht-btn-ghost bht-btn-xs sm:bht-btn-sm text-ink-muted hover:text-ink flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3"
+          class="bht-btn bht-btn-ghost bht-btn-xs sm:bht-btn-sm text-ink-muted hover:text-ink flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 shrink-0"
           title="Quay lại bảng điều khiển"
         >
           <i class="fa-solid fa-arrow-left text-xs"></i>
           <span class="hidden xs:inline sm:inline">Thoát</span>
         </button>
-        <span id="zen-quiz-mode-badge" class="bht-badge bg-accent-soft text-accent text-[11px] sm:text-xs font-semibold px-2 py-0.5">
+        <span id="zen-quiz-mode-badge" class="bht-badge bg-accent-soft text-accent text-[11px] sm:text-xs font-semibold px-2 py-0.5 truncate max-w-[175px] sm:max-w-none">
           Luyện tập
         </span>
-        <span id="zen-quiz-pool-badge" class="bht-badge bg-subtle text-ink-muted text-[10px] hidden font-mono">
+        <span id="zen-quiz-pool-badge" class="bht-badge bg-subtle text-ink-muted text-[10px] hidden font-mono shrink-0">
           Pool
         </span>
       </div>
@@ -929,7 +1038,7 @@
   </header>
 
   <!-- CENTER QUESTION ARENA (MAX WIDTH 800PX) -->
-  <main class="grow w-full max-w-3xl mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col justify-start">
+  <main class="grow w-full min-w-0 max-w-3xl mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col justify-start">
     <div id="zen-quiz-question-container" class="space-y-4 sm:space-y-6 w-full">
       <!-- Nội dung Single-Question Focus Card được render động qua templates.js -->
     </div>

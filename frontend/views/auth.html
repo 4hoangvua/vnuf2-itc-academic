@@ -1,15 +1,11 @@
 <!-- MÀN HÌNH ĐĂNG NHẬP XÁC THỰC OTP GMAIL (EDITORIAL ZERO-PASSWORD AUTH) -->
-<div id="view-bind-account" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-canvas relative overflow-hidden">
-  
-  <!-- Subtle Background Radial Glow -->
-  <div class="absolute -top-40 -left-40 w-96 h-96 bg-accent-soft rounded-full filter blur-3xl opacity-60 pointer-events-none"></div>
-  <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-accent/10 rounded-full filter blur-3xl opacity-50 pointer-events-none"></div>
+<div id="view-bind-account" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-canvas bht-dot-grid relative overflow-hidden">
 
   <!-- Top Utility Bar: Theme Toggle -->
-  <div class="w-full max-w-md flex items-center justify-between mb-4 px-2 relative z-10">
+  <div class="w-full max-w-md flex items-center justify-between mb-4 px-1 relative z-10">
     <div class="flex items-center gap-2">
-      <div class="w-7 h-7 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-        <img src="./assets/images/logo-clb.png" alt="CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <div class="w-7 h-7 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center overflow-hidden shrink-0">
+        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <i class="fa-solid fa-code text-accent text-xs hidden"></i>
       </div>
       <span class="text-xs font-bold tracking-wider uppercase text-ink">CLB Tin Học VNUF2</span>
@@ -21,11 +17,11 @@
   </div>
 
   <!-- Main Auth Card -->
-  <div class="max-w-md w-full bht-card p-6 sm:p-8 relative border border-hairline bg-surface/95 backdrop-blur-sm shadow-[var(--shadow-float)] z-10 animate-fade-slide-up">
+  <div class="max-w-md w-full bht-card p-6 sm:p-8 relative border border-hairline bg-surface z-10 animate-fade-slide-up">
     <!-- Brand Title -->
     <div class="text-center pb-5 mb-5 border-b border-hairline">
-      <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-surface p-1 mb-3 border-2 border-hairline shadow-md hover:scale-105 transition-transform">
-        <img src="./assets/images/logo-clb.png" alt="Logo CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-surface p-1 mb-3 border border-hairline">
+        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="Logo CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <i class="fa-solid fa-code text-accent text-2xl hidden"></i>
       </div>
       <div>
@@ -55,7 +51,7 @@
             minlength="8"
             maxlength="20"
             placeholder="Ví dụ: 2351120015"
-            class="bht-input pl-10 font-mono tracking-wider text-sm font-semibold h-11"
+            class="bht-input bht-input-mono pl-10 tracking-wider text-sm font-semibold h-11"
           >
         </div>
       </div>
@@ -70,7 +66,7 @@
             type="email" 
             id="input-bind-email" 
             placeholder="sinhvien@gmail.com"
-            class="bht-input text-sm"
+            class="bht-input text-sm h-11"
           >
           <p class="text-[11px] text-accent leading-tight">
             * Gmail sẽ được liên kết với hồ sơ thành viên của bạn để nhận mã OTP xác thực.
@@ -118,7 +114,7 @@
           pattern="[0-9]{6}"
           placeholder="••••••" 
           autocomplete="one-time-code"
-          class="bht-input h-14 text-center font-mono text-2xl font-bold tracking-[0.4em] bg-subtle/50"
+          class="bht-input bht-input-mono h-14 text-center text-2xl font-bold tracking-[0.4em]"
         >
         <div class="flex items-center justify-between text-xs text-ink-muted mt-2 px-1">
           <span>Thời hạn mã:</span>
