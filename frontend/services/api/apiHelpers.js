@@ -290,7 +290,7 @@ async function loadLocalEnvOverridesOnce() {
     if (typeof window === 'undefined' || !window.location) return null;
     const host = String(window.location.hostname || '').toLowerCase();
     const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '';
-    if (!isLocalHost) return null;
+    if (!isLocalHost && !isDevMode()) return null;
     try {
       const params = new URLSearchParams(window.location.search || '');
       const envMode = String(params.get('env') || '').trim().toLowerCase();
@@ -564,7 +564,83 @@ export function toggleMockMode(force = null) {
   return next;
 }
 
-export const APP_VERSION = '20261127_v86';
+/**
+ * Kiểm tra xem hệ thống có đang chạy ở chế độ Dev Mode (trực tiếp Supabase, bỏ qua GAS) hay không.
+ * Hỗ trợ ?dev=1 / ?dev=true (lưu vào sessionStorage 'bht_dev_mode') và ?dev=0 / ?dev=false (tắt).
+ */
+export function isDevMode() {
+  try {
+    if (typeof window !== 'undefined' && window.location && typeof window.location.search === 'string') {
+      const params = new URLSearchParams(window.location.search);
+      const devParam = params.get('dev');
+      if (devParam !== null) {
+        const normalized = String(devParam).trim().toLowerCase();
+        if (normalized === '1' || normalized === 'true') {
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.setItem('bht_dev_mode', 'true');
+            }
+          } catch (_) {}
+          return true;
+        }
+        if (normalized === '0' || normalized === 'false') {
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.removeItem('bht_dev_mode');
+            }
+            if (typeof localStorage !== 'undefined') {
+              localStorage.removeItem('bht_dev_mode');
+            }
+          } catch (_) {}
+          return false;
+        }
+      }
+    }
+  } catch (_) {}
+
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bht_dev_mode') === 'true') {
+      return true;
+    }
+  } catch (_) {}
+
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('bht_dev_mode') === 'true') {
+      return true;
+    }
+  } catch (_) {}
+
+  return false;
+}
+
+/**
+ * Bật / Tắt chế độ Dev Mode thủ công (trực tiếp Supabase, bỏ qua GAS)
+ */
+export function toggleDevMode(force = null) {
+  const current = isDevMode();
+  const next = force !== null ? Boolean(force) : !current;
+  try {
+    if (next) {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('bht_dev_mode', 'true');
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('bht_dev_mode', 'true');
+      }
+    } else {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('bht_dev_mode');
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('bht_dev_mode');
+      }
+    }
+  } catch (_) {}
+  console.log(`[API] Chế độ Dev Mode (Direct Supabase) đã được chuyển sang: ${next ? 'BẬT (DEV)' : 'TẮT'}`);
+  return next;
+}
+
+export const APP_VERSION = '20261128_v91';
 export const CACHE_SCHEMA_VERSION = 'v2.2_20261126';
 
 /**

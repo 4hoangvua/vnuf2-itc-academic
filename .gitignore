@@ -5,6 +5,8 @@ node_modules/
 .clasprc.json
 .clasp.json
 gas-backend/
+CSDL/
+supabase/seed/
 
 # Logs & temp
 *.log

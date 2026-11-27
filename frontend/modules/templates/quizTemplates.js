@@ -1107,17 +1107,20 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
   const passRate = totalSubs ? Math.round((passSubs / totalSubs) * 100) : 0;
 
   // Bảng phân tích tỷ lệ làm đúng từng câu
-  const questionAnalyticsHtml = (stats && stats.questionStats ? stats.questionStats : questions.map(q => {
+  const questionStatsList = (stats && stats.questionStats) ? stats.questionStats : questions.map((q, i) => {
     const correctCount = results.filter(r => r.answers_json && Number(r.answers_json[q.id]) === Number(q.dapAnDung)).length;
     return {
       id: q.id,
+      questionNumber: i + 1,
       cauHoi: q.cauHoi,
       correctCount,
       totalCount: totalSubs,
       accuracyRate: totalSubs ? Math.round((correctCount / totalSubs) * 100) : 0
     };
-  })).map((qs, idx) => {
-    const qNum = idx + 1;
+  });
+
+  const questionAnalyticsHtml = questionStatsList.map((qs, idx) => {
+    const qNum = qs.questionNumber || (idx + 1);
     const rate = qs.accuracyRate;
     let rateColor = 'bg-accent text-white';
     if (rate < 50) rateColor = 'bg-rose-500 text-white';
@@ -1301,7 +1304,11 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
               <i class="fa-solid fa-chart-simple text-accent"></i>
               <span>Phân tích mức độ hiểu bài theo câu</span>
             </h4>
-            <span class="text-[11px] text-ink-muted font-mono">${questions.length} câu</span>
+            <span class="text-[11px] text-ink-muted font-mono">
+              ${questionStatsList.length < questions.length
+                ? `${questionStatsList.length}/${questions.length} câu (Đấu trường)`
+                : `${questionStatsList.length} câu`}
+            </span>
           </div>
           <div class="space-y-2 max-h-[360px] overflow-y-auto pr-1">
             ${questionAnalyticsHtml || '<p class="text-xs text-ink-muted text-center py-4">Chưa có dữ liệu bài nộp</p>'}

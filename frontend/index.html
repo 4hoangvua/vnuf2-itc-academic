@@ -3,15 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
   <title>Cổng Quản Lý Ban Học Thuật - CLB Tin Học VNUF2</title>
 
   <!-- Favicon & Brand Icons -->
-  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261127_v86">
-  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261127_v86">
-  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261127_v86">
+  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261128_v91">
+  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261128_v91">
+  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261128_v91">
 
   <!-- Anti-FOUC Theme Script (Chống chớp trắng giao diện khi tải trang) -->
   <script>
@@ -49,70 +46,37 @@
   <!-- CDN Preconnect & DNS-Prefetch (Tối ưu tốc độ tải trang & chống nghẽn CDN) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+  <link rel="preconnect" href="https://esm.sh" crossorigin>
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-  <link rel="dns-prefetch" href="https://cdn.tailwindcss.com">
 
-  <!-- Google Fonts: Newsreader, Plus Jakarta Sans, JetBrains Mono (Chỉ giữ weight thiết yếu để giảm số lượng file .woff2) -->
+  <!-- Modulepreload cho cụm JS cốt lõi (Phá vỡ thác nước HTTP Waterfall) -->
+  <link rel="modulepreload" href="app.js?v=20261128_v91">
+  <link rel="modulepreload" href="modules/auth.js">
+  <link rel="modulepreload" href="modules/ui.js">
+  <link rel="modulepreload" href="modules/store.js">
+  <link rel="modulepreload" href="services/api.js">
+  <link rel="modulepreload" href="services/api/apiHelpers.js">
+  <link rel="modulepreload" href="services/api/apiConfig.js">
+  <link rel="modulepreload" href="services/viewLoader.js">
+  <link rel="modulepreload" href="modules/actions/index.js">
+
+  <!-- Google Fonts: Newsreader, Plus Jakarta Sans, JetBrains Mono (swap tránh chặn hiển thị chữ) -->
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Newsreader:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <!-- Font Awesome 6 với CDN Fallback (cdnjs -> jsdelivr) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
         onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css';">
 
-  <!-- Tailwind CSS CDN v3 Configuration -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-            serif: ['"Newsreader"', 'Georgia', 'Cambria', 'serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            canvas: 'var(--bg-canvas)',
-            surface: 'var(--bg-surface)',
-            subtle: 'var(--bg-subtle)',
-            elevated: 'var(--bg-elevated)',
-            ink: {
-              DEFAULT: 'var(--text-primary)',
-              muted: 'var(--text-secondary)',
-              faint: 'var(--text-faint)',
-            },
-            hairline: 'var(--border-subtle)',
-            'border-strong': 'var(--border-strong)',
-            accent: {
-              DEFAULT: 'var(--accent-base)',
-              hover: 'var(--accent-hover)',
-              fg: 'var(--accent-fg)',
-              soft: 'var(--accent-soft)',
-            },
-            ok: {
-              DEFAULT: 'var(--status-ok-text)',
-              soft: 'var(--status-ok-bg)',
-            },
-            warn: {
-              DEFAULT: 'var(--status-warn-text)',
-              soft: 'var(--status-warn-bg)',
-            },
-            err: {
-              DEFAULT: 'var(--status-err-text)',
-              soft: 'var(--status-err-bg)',
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Tailwind CSS Static Build (Thay thế bản biên dịch runtime để không chặn render) -->
+  <link rel="stylesheet" href="css/tailwind.css?v=20261128_v91">
 
   <!-- Self-Healing Cache Recovery: Tự động ép nạp lại sub-module JS nếu máy cũ còn disk cache lệch phiên bản -->
   <script>
     (function() {
       var RECOVERY_KEY = 'bht_auto_recover_ts';
-      var TARGET_VER = '20261127_v86';
+      var TARGET_VER = '20261128_v91';
       var CORE_MODULES = [
         'app.js?v=' + TARGET_VER,
         'services/api.js',
@@ -191,8 +155,8 @@
   </script>
 
   <!-- Custom Design Tokens & Base Components Stylesheets -->
-  <link rel="stylesheet" href="css/tokens.css?v=20261127_v86">
-  <link rel="stylesheet" href="css/styles.css?v=20261127_v86">
+  <link rel="stylesheet" href="css/tokens.css?v=20261128_v91">
+  <link rel="stylesheet" href="css/styles.css?v=20261128_v91">
 </head>
 <body class="bg-canvas text-ink min-h-screen selection:bg-accent selection:text-white">
 
@@ -244,6 +208,53 @@
     </div>
   </div>
 
+  <!-- 3b. MODAL ĐỔI MẬT KHẨU DÙNG CHUNG (MEMBER & ADMIN) -->
+  <div id="modal-change-password" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bht-card max-w-md w-full p-6 bg-surface border border-hairline shadow-xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-hairline">
+        <h3 class="bht-heading-serif text-lg font-bold text-ink flex items-center gap-2">
+          <i class="fa-solid fa-key text-accent text-sm"></i>
+          <span>Đổi mật khẩu đăng nhập</span>
+        </h3>
+        <button type="button" data-action="close-change-password-modal" class="bht-btn bht-btn-ghost bht-btn-icon text-xs" title="Đóng">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="form-change-password" data-action="change-password" novalidate class="space-y-3.5">
+        <div>
+          <label for="input-change-new-password" class="bht-label">Mật khẩu mới <span class="text-err">*</span></label>
+          <div class="relative">
+            <input type="password" id="input-change-new-password" required minlength="6" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự" class="bht-input pr-10 text-sm h-10">
+            <button type="button" data-action="toggle-password-visibility" data-target="input-change-new-password" class="absolute inset-y-0 right-0 px-3 flex items-center text-ink-faint hover:text-ink" title="Ẩn / hiện mật khẩu">
+              <i class="fa-regular fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label for="input-change-confirm-password" class="bht-label">Xác nhận mật khẩu mới <span class="text-err">*</span></label>
+          <div class="relative">
+            <input type="password" id="input-change-confirm-password" required minlength="6" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" class="bht-input pr-10 text-sm h-10">
+            <button type="button" data-action="toggle-password-visibility" data-target="input-change-confirm-password" class="absolute inset-y-0 right-0 px-3 flex items-center text-ink-faint hover:text-ink" title="Ẩn / hiện mật khẩu">
+              <i class="fa-regular fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+        <div class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error">
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+            <span class="leading-relaxed js-error-msg"></span>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-action="close-change-password-modal" class="bht-btn bht-btn-ghost bht-btn-sm">Hủy</button>
+          <button type="submit" id="btn-change-password" class="bht-btn bht-btn-primary bht-btn-sm">
+            <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu mật khẩu
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 4. APP ROOT: NƠI CÁC VIEW (AUTH, MEMBER, ADMIN) ĐƯỢC TẢI ĐỘNG VÀO ĐÂY -->
   <main id="app-root"></main>
 
@@ -253,12 +264,12 @@
       var bootApp = function() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'app.js?v=20261127_v86';
+        s.src = 'app.js?v=20261128_v91';
         document.body.appendChild(s);
       };
       try {
         var prevVer = localStorage.getItem('bht_app_version');
-        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261127_v86') && typeof window.__bhtPurgeModuleCache === 'function') {
+        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261128_v91') && typeof window.__bhtPurgeModuleCache === 'function') {
           window.__bhtPurgeModuleCache().then(bootApp, bootApp);
           return;
         }

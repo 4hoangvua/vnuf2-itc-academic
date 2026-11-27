@@ -451,7 +451,7 @@ viewFiles.forEach(file => {
     assert(`Form #${formId} in ${file} has novalidate attribute (no native tooltips)`, tag.includes('novalidate'));
   });
 });
-assert('All project forms were found and validated for novalidate', totalFormsFound === 14);
+assert('All project forms were found and validated for novalidate', totalFormsFound === 16);
 
 // Test mock element behavior for showFormError and clearFormError
 function createMockClassList() {
@@ -3137,7 +3137,7 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
   const { CACHE_SCHEMA_VERSION, APP_VERSION: curAppVer } = await import('./frontend/services/api/apiHelpers.js');
   const { getLocalCache: readCacheShield, setLocalCache: writeCacheShield, ramApiCache } = await import('./frontend/services/api/apiCache.js');
 
-  assert('APP_VERSION is synced to 20261127_v86', curAppVer === '20261127_v86');
+  assert('APP_VERSION is synced to 20261128_v91', curAppVer === '20261128_v91');
 
   writeCacheShield('bht_cache_test_valid', { success: true, data: [{ id: 1 }] });
   const validEntry = readCacheShield('bht_cache_test_valid');
@@ -3177,11 +3177,18 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
     headersCfg.includes('/css/*.css') && headersCfg.includes('/assets/*'));
   assert('scripts/stamp-version.mjs exists for automated cache-busting', fs.existsSync('./scripts/stamp-version.mjs'));
 
-  assert('CSS is split into 4 modular layers (tokens, styles, campaigns, arena)',
+  assert('CSS is split into modular layers (tailwind, tokens, styles, campaigns, arena)',
+    fs.existsSync('./frontend/css/tailwind.css') &&
     fs.existsSync('./frontend/css/tokens.css') &&
     fs.existsSync('./frontend/css/styles.css') &&
     fs.existsSync('./frontend/css/campaigns.css') &&
     fs.existsSync('./frontend/css/arena.css'));
+
+  const indexHtmlSrc = fs.readFileSync('./frontend/index.html', 'utf8');
+  assert('index.html uses static tailwind.css and preloads core modules without cdn.tailwindcss.com',
+    !indexHtmlSrc.includes('cdn.tailwindcss.com') &&
+    indexHtmlSrc.includes('css/tailwind.css') &&
+    indexHtmlSrc.includes('rel="modulepreload"'));
 
   const viewLoaderMod = await import('./frontend/services/viewLoader.js');
   assert('viewLoader.js exports ensureStylesheetLoaded for lazy CSS', typeof viewLoaderMod.ensureStylesheetLoaded === 'function');
@@ -3190,7 +3197,10 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
   assert('Modular Action Registry exports CENTRAL_ACTION_MAP, CENTRAL_CHANGE_MAP, CENTRAL_FORM_MAP',
     actionRegMod.CENTRAL_ACTION_MAP && typeof actionRegMod.CENTRAL_ACTION_MAP['toggle-theme'] === 'function' &&
     actionRegMod.CENTRAL_CHANGE_MAP && typeof actionRegMod.CENTRAL_CHANGE_MAP['change-page-size'] === 'function' &&
-    actionRegMod.CENTRAL_FORM_MAP && typeof actionRegMod.CENTRAL_FORM_MAP['request-otp'] === 'function');
+    actionRegMod.CENTRAL_FORM_MAP && typeof actionRegMod.CENTRAL_FORM_MAP['request-otp'] === 'function' &&
+    typeof actionRegMod.CENTRAL_FORM_MAP['login-password'] === 'function' &&
+    typeof actionRegMod.CENTRAL_FORM_MAP['set-new-password'] === 'function' &&
+    typeof actionRegMod.CENTRAL_FORM_MAP['change-password'] === 'function');
 
   const arenaClientMod = await import('./frontend/modules/member/memberArenaClient.js');
   const notifMod = await import('./frontend/modules/member/memberNotifications.js');

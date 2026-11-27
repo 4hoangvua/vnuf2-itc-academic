@@ -560,8 +560,9 @@ export function renderArenaPodiumStage(leaderboard = [], currentMssv = '') {
   `;
 }
 
-function renderBlackboardContent(config) {
+function renderBlackboardContent(config, { isZoomOverlay = false } = {}) {
   const {
+    role = 'member',
     status = 'LOBBY',
     roomTitle = 'Đấu Trường Lớp Học 2D',
     questionIndex = 0,
@@ -575,6 +576,7 @@ function renderBlackboardContent(config) {
     leaderboard = [],
     currentMssv = ''
   } = config;
+  const safeRole = role === 'admin' ? 'admin' : 'member';
 
   const pct = durationSec > 0 ? Math.max(0, Math.min(100, Math.round((timeRemainingSec / durationSec) * 100))) : 0;
   const isUrgent = status === 'QUESTION' && timeRemainingSec <= 5 && !isPaused;
@@ -701,8 +703,43 @@ function renderBlackboardContent(config) {
     `;
   }
 
+  if (isZoomOverlay) {
+    return `
+      <div class="bht-classroom-blackboard bht-projector-screen rounded-xl text-left flex flex-col justify-between gap-2.5 relative">
+        <div class="p-3.5 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-300/90 pb-2.5">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-teal-900 text-white text-[11px] font-mono font-bold tracking-wide">
+              <i class="fa-solid fa-chalkboard-user"></i>
+              ${escapeHTML(phaseBadge)}
+            </span>
+            <div class="flex items-center gap-2">
+              ${timerHtml}
+              <button
+                type="button"
+                data-action="arena-toggle-question-peek"
+                data-arena-role="${safeRole}"
+                class="bht-btn bht-btn-ghost bht-btn-xs text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-200 px-2.5 py-1"
+                title="Thu gọn để xem lớp học"
+              >
+                <i class="fa-regular fa-eye mr-1"></i> Thu gọn
+              </button>
+            </div>
+          </div>
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+  }
+
   return `
-    <div class="bht-classroom-blackboard bht-projector-screen rounded-xl text-left flex flex-col justify-between gap-2.5 relative">
+    <div
+      class="bht-classroom-blackboard bht-projector-screen rounded-xl text-left flex flex-col justify-between gap-2.5 relative cursor-pointer group transition-transform hover:scale-[1.01]"
+      data-action="arena-projector-zoom"
+      data-arena-role="${safeRole}"
+      role="button"
+      tabindex="0"
+      title="Bấm để phóng to khung bục chiếu"
+    >
       <div class="bht-projector-roller" aria-hidden="true"></div>
       <div class="p-3.5 sm:p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-300/90 pb-2">
@@ -710,7 +747,13 @@ function renderBlackboardContent(config) {
             <i class="fa-solid fa-chalkboard-user"></i>
             ${escapeHTML(phaseBadge)}
           </span>
-          ${timerHtml}
+          <div class="flex items-center gap-2">
+            ${timerHtml}
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/85 group-hover:bg-teal-700 group-hover:text-white text-slate-700 text-[10px] font-mono font-bold transition-colors">
+              <i class="fa-solid fa-expand"></i>
+              <span class="hidden sm:inline">Phóng to</span>
+            </span>
+          </div>
         </div>
         ${bodyHtml}
         ${status === 'QUESTION' ? `
@@ -925,16 +968,27 @@ function renderQuestionFocusOverlay(config, safeRole, lockedCount, totalParticip
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         ${options.map((opt, idx) => {
           const theme = FOCUS_OPTION_THEMES[idx % FOCUS_OPTION_THEMES.length];
+          const isCorrectChoice = isRevealPhase && config.correctIndex !== null && config.correctIndex !== undefined && Number(config.correctIndex) === idx;
+          const revealChoiceCls = isRevealPhase
+            ? (isCorrectChoice ? 'ring-2 ring-emerald-300 bg-emerald-600 border-emerald-300 scale-[1.01]' : 'opacity-45 grayscale-[30%]')
+            : '';
           return `
-            <div class="p-3.5 sm:p-4 rounded-2xl border ${theme.bg} shadow-lg flex items-start gap-3 min-h-[68px]">
+            <div class="p-3.5 sm:p-4 rounded-2xl border ${theme.bg} ${revealChoiceCls} shadow-lg flex items-start gap-3 min-h-[68px] transition-all">
               <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl ${theme.badge} font-mono font-extrabold text-xs shrink-0 mt-0.5">
                 ${theme.shape} ${theme.label}
               </span>
-              <span class="font-semibold text-sm sm:text-base leading-snug">${escapeHTML(opt)}</span>
+              <span class="font-semibold text-sm sm:text-base leading-snug grow">${escapeHTML(opt)}</span>
+              ${isCorrectChoice ? '<i class="fa-solid fa-circle-check text-white text-lg shrink-0 mt-0.5"></i>' : ''}
             </div>
           `;
         }).join('')}
       </div>
+      ${(isRevealPhase && question && (question.explanation || question.giaiThich)) ? `
+        <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-100 text-xs sm:text-sm leading-relaxed">
+          <i class="fa-solid fa-lightbulb text-amber-400 mr-1.5"></i>
+          <strong>Giải thích:</strong> ${escapeHTML(question.explanation || question.giaiThich)}
+        </div>
+      ` : ''}
     `;
 
   return `
@@ -957,8 +1011,8 @@ function renderQuestionFocusOverlay(config, safeRole, lockedCount, totalParticip
           <div class="flex items-center gap-2">
             ${isRevealPhase ? `
               <div class="px-3 py-1 rounded-xl font-mono font-extrabold text-xs sm:text-sm bg-emerald-500/20 text-emerald-400 border border-emerald-400/35 flex items-center gap-1.5">
-                <i class="fa-solid fa-hourglass-half text-xs"></i>
-                <span>Đóng sau 5s...</span>
+                <i class="fa-solid ${safeRole === 'admin' ? 'fa-circle-check' : 'fa-hourglass-half'} text-xs"></i>
+                <span>${safeRole === 'admin' ? 'ĐÃ CÔNG BỐ' : 'Đóng sau 5s...'}</span>
               </div>
             ` : `
               <div
@@ -1442,9 +1496,18 @@ export function renderClassroom2D(config = {}) {
 
   const hasControlsPanel = Boolean(mcGreetingHudHtml || bottomSlotHtml);
 
+  const isZoomOverlayActive = Boolean(config.isProjectorZoomed) || (status === 'REVEAL' && Boolean(config.showQuestionFocusInReveal));
   const questionFocusHtml = (status === 'QUESTION' || (status === 'REVEAL' && Boolean(config.showQuestionFocusInReveal)))
     ? renderQuestionFocusOverlay(config, safeRole, lockedCount, participants.length)
-    : '';
+    : (Boolean(config.isProjectorZoomed)
+      ? `
+        <div class="bht-arena-question-focus-wrap">
+          <section class="bht-arena-question-focus ${config.skipFocusAnimation ? 'is-no-anim' : ''} bht-arena-hud-glass" data-arena-no-pan="true" aria-label="Khung bục chiếu phóng to">
+            ${renderBlackboardContent(config, { isZoomOverlay: true })}
+          </section>
+        </div>
+      `
+      : '');
 
   const mcActionBannerHtml = (mcActionBanner && (mcActionBanner.title || mcActionBanner.text))
     ? `
@@ -1471,7 +1534,8 @@ export function renderClassroom2D(config = {}) {
     is25D ? 'is-25d' : 'is-2d-flat',
     effectiveLeaderboardOpen ? 'is-leaderboard-open' : '',
     isControlsOpen ? 'is-controls-open' : '',
-    isQuestionPeek ? 'is-question-peek' : ''
+    isQuestionPeek ? 'is-question-peek' : '',
+    isZoomOverlayActive ? 'is-projector-zoomed' : ''
   ].filter(Boolean).join(' ');
 
   const gridFoliageSvg = `

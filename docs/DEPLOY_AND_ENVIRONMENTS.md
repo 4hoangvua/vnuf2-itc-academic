@@ -19,6 +19,8 @@
 | **Mock Offline** | `http://localhost:3000/frontend/?mock=1` | `mockData.js` (`localStorage`) | Test UI nhanh không cần mạng, không chạm DB thật. |
 | **Production** | Truy cập link **GitHub Pages** *(hoặc `?env=prod` trên localhost)* | Project Supabase chính (`bsvjxeftapedmkfctqtc`) | Bản chạy thật cho sinh viên & Admin. |
 
+- **Dev Mode qua DDNS/LAN (`?dev=1`):** Khi truy cập server local từ xa qua DDNS/LAN (ví dụ `https://<domain>:3000/frontend/?dev=1`), app tự nạp `env.local.js` và đăng nhập trực tiếp Supabase (OTP test `123456`, bỏ qua GAS).
+
 ---
 
 ## 3. Quy Trình Chuẩn Khi Đẩy Lên Production (GitHub Pages)

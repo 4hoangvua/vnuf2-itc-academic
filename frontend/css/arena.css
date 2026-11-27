@@ -108,11 +108,13 @@ html.dark .bht-arena-shell {
   transition: opacity 0.28s ease;
 }
 
-.bht-arena-shell.is-phase-question:not(.is-question-peek) .bht-arena-dim-scrim {
+.bht-arena-shell.is-phase-question:not(.is-question-peek) .bht-arena-dim-scrim,
+.bht-arena-shell.is-projector-zoomed .bht-arena-dim-scrim {
   opacity: 1;
 }
 
-.bht-arena-shell.is-phase-question:not(.is-question-peek) .bht-hall-floor {
+.bht-arena-shell.is-phase-question:not(.is-question-peek) .bht-hall-floor,
+.bht-arena-shell.is-projector-zoomed .bht-hall-floor {
   filter: saturate(0.75) brightness(0.72);
 }
 

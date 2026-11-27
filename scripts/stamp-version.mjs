@@ -53,7 +53,7 @@ indexSrc = indexSrc
   .replace(/(var TARGET_VER = ')[^']+(';)/, `$1${nextVersion}$2`)
   .replace(/(\|\|\s*')[0-9]{8}_[a-zA-Z0-9_-]+(')/, `$1${nextVersion}$2`)
   .replace(/(app\.js\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
-  .replace(/(css\/(?:tokens|styles|campaigns|arena)\.css\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
+  .replace(/(css\/(?:tailwind|tokens|styles|campaigns|arena)\.css\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
   .replace(/(assets\/images\/[^'"]+\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`);
 fs.writeFileSync(indexPath, indexSrc, 'utf-8');
 

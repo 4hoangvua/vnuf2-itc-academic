@@ -267,25 +267,116 @@ export async function handleQuizzesSupabase(action, payload, client) {
     if (resultsErr) throw resultsErr;
 
     const quiz = normalizeQuizRow(rawQuiz);
-    const results = (resultsData || []).map(r => flattenQuizResultRow(r, quiz));
+    let results = (resultsData || []).map(r => flattenQuizResultRow(r, quiz));
 
     const questions = Array.isArray(quiz.questions_json) ? quiz.questions_json : [];
     const totalSubs = results.length;
     const avgScore = totalSubs ? Math.round(results.reduce((s, r) => s + Number(r.score || 0), 0) / totalSubs) : 0;
 
+    // Bổ sung đáp án từng câu từ realtime_quiz_answers cho các bài nộp Đấu trường (nếu answers_json chưa lưu chi tiết từng câu)
+    const arenaPlayedIndices = new Set();
+    try {
+      const { data: roomsData } = await client
+        .from('realtime_quiz_rooms')
+        .select('id')
+        .eq('quiz_id', rawQuiz.id);
+
+      const roomIds = new Set((roomsData || []).map(rm => Number(rm.id)).filter(Boolean));
+      results.forEach((r) => {
+        const rid = r.answers_json && Number(r.answers_json.room_id);
+        if (rid) roomIds.add(rid);
+      });
+
+      if (roomIds.size > 0) {
+        const { data: arenaAnswers } = await client
+          .from('realtime_quiz_answers')
+          .select('room_id, question_index, mssv, choice_index')
+          .in('room_id', Array.from(roomIds));
+
+        if (Array.isArray(arenaAnswers) && arenaAnswers.length > 0) {
+          const byRoomMssv = new Map();
+          const byMssv = new Map();
+
+          arenaAnswers.forEach((ans) => {
+            const qIdx = Number(ans.question_index);
+            if (!Number.isInteger(qIdx) || qIdx < 0) return;
+            arenaPlayedIndices.add(qIdx);
+
+            const qObj = questions[qIdx];
+            const qKey = qObj && qObj.id !== undefined && qObj.id !== null ? String(qObj.id) : String(qIdx + 1);
+            const cleanMssv = String(ans.mssv || '').trim().toUpperCase();
+            if (!cleanMssv) return;
+
+            const rmKey = `${ans.room_id}_${cleanMssv}`;
+            if (!byRoomMssv.has(rmKey)) byRoomMssv.set(rmKey, {});
+            byRoomMssv.get(rmKey)[qKey] = Number(ans.choice_index);
+
+            if (!byMssv.has(cleanMssv)) byMssv.set(cleanMssv, {});
+            byMssv.get(cleanMssv)[qKey] = Number(ans.choice_index);
+          });
+
+          results = results.map((r) => {
+            const cleanMssv = String(r.mssv || '').trim().toUpperCase();
+            const rid = r.answers_json && r.answers_json.room_id;
+            const fallbackMap = (rid && byRoomMssv.get(`${rid}_${cleanMssv}`)) || byMssv.get(cleanMssv);
+            if (!fallbackMap) return r;
+            return {
+              ...r,
+              answers_json: {
+                ...fallbackMap,
+                ...(r.answers_json || {})
+              }
+            };
+          });
+        }
+      }
+    } catch (arenaErr) {
+      console.warn('[getQuizStats Arena Answers Sync]:', arenaErr);
+    }
+
+    // Chỉ phân tích các câu thực sự đã được thi trong Đấu trường hoặc có trong bài làm (thay vì toàn bộ ngân hàng luyện tập tự do)
+    const answeredQIds = new Set();
+    results.forEach((r) => {
+      if (!r.answers_json || typeof r.answers_json !== 'object') return;
+      Object.keys(r.answers_json).forEach((k) => {
+        if (k === 'arena_points' || k === 'rank' || k === 'room_id') return;
+        const v = r.answers_json[k];
+        if (v !== undefined && v !== null && v !== '') {
+          answeredQIds.add(String(k));
+        }
+      });
+    });
+
+    const filteredQuestionsWithIndex = questions
+      .map((q, idx) => ({ q, originalIndex: idx }))
+      .filter(({ q, originalIndex }) => {
+        const qKey = q && q.id !== undefined && q.id !== null ? String(q.id) : String(originalIndex + 1);
+        return arenaPlayedIndices.has(originalIndex) || answeredQIds.has(qKey);
+      });
+
+    const targetQuestions = filteredQuestionsWithIndex.length > 0
+      ? filteredQuestionsWithIndex
+      : questions.map((q, idx) => ({ q, originalIndex: idx }));
+
+    const isArenaFiltered = filteredQuestionsWithIndex.length > 0 && filteredQuestionsWithIndex.length < questions.length;
+
     const stats = {
       totalSubmissions: totalSubs,
       avgScore,
-      questionStats: questions.map(q => {
+      totalBankQuestions: questions.length,
+      isArenaFiltered,
+      questionStats: targetQuestions.map(({ q, originalIndex }) => {
+        const qKey = q && q.id !== undefined && q.id !== null ? q.id : (originalIndex + 1);
         const correct = results.filter(r =>
           r.answers_json &&
-          r.answers_json[q.id] !== undefined &&
-          r.answers_json[q.id] !== null &&
-          r.answers_json[q.id] !== '' &&
-          Number(r.answers_json[q.id]) === Number(q.dapAnDung)
+          r.answers_json[qKey] !== undefined &&
+          r.answers_json[qKey] !== null &&
+          r.answers_json[qKey] !== '' &&
+          Number(r.answers_json[qKey]) === Number(q.dapAnDung)
         ).length;
         return {
           id: q.id,
+          questionNumber: originalIndex + 1,
           cauHoi: q.cauHoi,
           correctCount: correct,
           totalCount: totalSubs,

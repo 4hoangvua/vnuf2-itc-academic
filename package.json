@@ -12,6 +12,7 @@
     "audit": "node test_audit_v22.mjs",
     "verify": "node test_core.mjs && node test_audit_v22.mjs",
     "verify:live": "node test_data_integrity.mjs",
+    "build:css": "tailwindcss -i ./frontend/css/tailwind.input.css -o ./frontend/css/tailwind.css --minify",
     "stamp:version": "node scripts/stamp-version.mjs",
     "build:cf": "npm run verify",
     "push": "clasp push --force",
@@ -22,6 +23,7 @@
     "status": "clasp status"
   },
   "devDependencies": {
-    "@google/clasp": "^3.4.1"
+    "@google/clasp": "^3.4.1",
+    "tailwindcss": "^3.4.19"
   }
 }

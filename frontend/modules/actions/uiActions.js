@@ -4,7 +4,22 @@
 
 import { isMockMode, toggleMockMode, clearToken } from '../../services/api.js';
 import { store, showToast, hideToast, showView, toggleTheme, toggleSidebar } from '../ui.js';
-import { handleRequestOtp, handleVerifyOtp, handleResendOtp, backToMssvStep, handleLogout } from '../auth.js';
+import {
+  handlePasswordLogin,
+  handleRequestOtp,
+  handleVerifyOtp,
+  handleResendOtp,
+  handleSetNewPassword,
+  handleSkipSetPassword,
+  handleChangePassword,
+  showResetPasswordFlow,
+  backToPasswordLogin,
+  backToMssvStep,
+  togglePasswordVisibility,
+  openChangePasswordModal,
+  closeChangePasswordModal,
+  handleLogout
+} from '../auth.js';
 import { handleCopyZaloLink, handleDismissZaloBanner } from '../zaloHelper.js';
 import { getPagination } from './loaders.js';
 
@@ -26,9 +41,15 @@ export const UI_ACTIONS = {
   'copy-zalo-link': () => handleCopyZaloLink(),
   'dismiss-zalo-banner': () => handleDismissZaloBanner(),
 
-  // --- XÁC THỰC OTP ---
+  // --- XÁC THỰC TÀI KHOẢN & OTP ---
+  'show-reset-password-flow': () => showResetPasswordFlow(),
+  'back-to-password-login': () => backToPasswordLogin(),
   'back-to-mssv-step': () => backToMssvStep(),
   'resend-otp': () => handleResendOtp(),
+  'skip-set-password': () => handleSkipSetPassword(),
+  'toggle-password-visibility': (el) => togglePasswordVisibility(el),
+  'open-change-password-modal': () => openChangePasswordModal(),
+  'close-change-password-modal': () => closeChangePasswordModal(),
 
   // --- DEV HELPER ACTIONS ---
   'toggle-dev-mock': () => {
@@ -112,6 +133,9 @@ export const UI_CHANGE_ACTIONS = {
 };
 
 export const UI_FORM_ACTIONS = {
+  'login-password': (form, ev) => handlePasswordLogin(ev),
   'request-otp': (form, ev) => handleRequestOtp(ev),
-  'verify-otp': (form, ev) => handleVerifyOtp(ev)
+  'verify-otp': (form, ev) => handleVerifyOtp(ev),
+  'set-new-password': (form, ev) => handleSetNewPassword(ev),
+  'change-password': (form, ev) => handleChangePassword(ev)
 };

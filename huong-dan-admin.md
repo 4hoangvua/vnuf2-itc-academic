@@ -1,7 +1,7 @@
 # HƯỚNG DẪN VẬN HÀNH NHANH CHO ADMIN (BAN HỌC THUẬT VNUF2)
 
 ## 1. Đăng Nhập & Tiện Ích Chung
-- **Đăng nhập:** Nhập **MSSV** → nhận **OTP 6 số** qua Email (hiệu lực 5 phút) → xác thực. Phiên tự duy trì 30 ngày.
+- **Đăng nhập & Đổi mật khẩu:** Nhập **MSSV + Mật khẩu**; lần đầu hoặc quên mật khẩu bấm **Quên / Tạo mật khẩu?** để nhận **OTP 6 số** qua Email (5 phút) và đặt mật khẩu mới. Sau khi vào cổng, bấm **Đổi mật khẩu** ở menu để cập nhật bất kỳ lúc nào. Phiên tự duy trì qua `refresh_token`.
 - **Xem vai trò Thành viên:** Bấm `[👁️ Xem vai trò Thành viên]` để kiểm tra giao diện SV mà không cần đăng xuất; bấm `[Quay lại Cổng Quản Trị]` để trở về.
 - **Giao diện & Làm mới:** Đổi Sáng/Tối ở góc dưới menu; bấm icon **Làm mới** để đồng bộ dữ liệu mà không cần F5.
 
@@ -21,7 +21,7 @@
 - **Điều khiển Giảng đường 2.5D:**
   - Dùng **Toàn màn hình** khi chiếu máy chiếu; kéo chuột (Pan), cuộn hoặc bấm `+`, `-`, `Fit` để chỉnh khung nhìn; chuyển **`2.5D / 2D`** ở góc dưới.
   - Khi đang thi: bấm **`🔔 Nhắc lớp`**, **`Hô giờ`**, **`Tạm dừng`**, hoặc **`Khóa & Mở Đáp Án`**.
-  - Khi công bố đáp án (`REVEAL`): màn chiếu hiển thị rõ câu hỏi/đáp án đúng, bấm **`Giải thích`** để Thầy Gấu chiếu lời giải; **Sidebar BXH bên phải** tự mở **12 giây** rồi tự thu gọn.
+  - Khi công bố đáp án (`REVEAL`): bấm trực tiếp vào **khung bục chiếu** để phóng to câu hỏi/đáp án đúng, bấm **`Giải thích`** để Thầy Gấu chiếu lời giải; **Sidebar BXH bên phải** tự mở **12 giây** rồi tự thu gọn.
   - Nếu SV rớt mạng giữa trận, thẻ bàn hiện **`Offline`** (không làm kẹt đếm ngược); SV F5/vào lại sẽ tự nhảy về đúng câu đang thi.
 - **Vinh danh & Chốt thưởng:** Kết thúc câu cuối → hiện **Bục Podium 3 bậc** → bấm **Lưu & Trao Thưởng** để gọi RPC `finalize_arena_room` ghi `quiz_results` và cộng Xu `ARENA_REWARD` (`100/70/50/40/20`) đúng 1 lần.
 
