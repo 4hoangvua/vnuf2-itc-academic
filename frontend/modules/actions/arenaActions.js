@@ -16,7 +16,16 @@ export const ARENA_ACTIONS = {
   'arena-toggle-leaderboard': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaLeaderboard(ds.arenaRole)),
   'arena-toggle-controls': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaControls(ds.arenaRole)),
   'arena-toggle-perspective': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaPerspective(ds.arenaRole)),
-  'arena-toggle-question-peek': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaQuestionPeek(ds.arenaRole)),
+  'arena-toggle-question-peek': (el, ev, ds) => (
+    ds.arenaRole === 'admin'
+      ? getArenaHost().then(h => h.adminHandleToggleQuestionPeek())
+      : getMember().then(m => m.memberHandleToggleQuestionPeek())
+  ),
+  'arena-projector-zoom': (el, ev, ds) => (
+    ds.arenaRole === 'admin'
+      ? getArenaHost().then(h => h.adminToggleProjectorZoom(true))
+      : getMember().then(m => m.memberOpenProjectorZoom())
+  ),
   'arena-camera-zoom-in': (el, ev, ds) => getArenaCam().then(c => c.zoomArenaCamera(ds.arenaRole, 0.15)),
   'arena-camera-zoom-out': (el, ev, ds) => getArenaCam().then(c => c.zoomArenaCamera(ds.arenaRole, -0.15)),
   'arena-camera-fit': (el, ev, ds) => getArenaCam().then(c => c.fitArenaCamera(ds.arenaRole)),

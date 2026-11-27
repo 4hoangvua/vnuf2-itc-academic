@@ -142,7 +142,16 @@
         </button>
       </div>
 
-      <!-- Nút Đăng Xuất To Rõ Ràng -->
+      <!-- Nút Đổi Mật Khẩu & Đăng Xuất -->
+      <button
+        data-action="open-change-password-modal"
+        title="Đổi mật khẩu đăng nhập"
+        class="bht-btn bht-btn-ghost bht-btn-xs w-full mt-2 text-xs justify-center border border-hairline/70"
+      >
+        <i class="fa-solid fa-key text-xs text-accent"></i>
+        <span class="sidebar-text">Đổi mật khẩu</span>
+      </button>
+
       <button 
         data-action="logout"
         title="Đăng xuất khỏi tài khoản"
@@ -177,6 +186,9 @@
       </button>
       <button data-action="refresh-admin-data" class="bht-btn bht-btn-ghost bht-btn-icon text-xs" title="Làm mới">
         <i class="fa-solid fa-rotate"></i>
+      </button>
+      <button data-action="open-change-password-modal" class="bht-btn bht-btn-ghost bht-btn-icon text-xs" title="Đổi mật khẩu">
+        <i class="fa-solid fa-key"></i>
       </button>
       <button data-action="logout" class="bht-btn bht-btn-ghost bht-btn-icon text-xs hover:text-err" title="Đăng xuất">
         <i class="fa-solid fa-arrow-right-from-bracket"></i>

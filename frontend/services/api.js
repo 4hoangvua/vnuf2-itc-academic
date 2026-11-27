@@ -59,7 +59,9 @@ export {
   getApiUrl,
   setApiUrl,
   isMockMode,
-  toggleMockMode
+  toggleMockMode,
+  isDevMode,
+  toggleDevMode
 } from './api/apiHelpers.js';
 import {
   safeStorage,
@@ -72,7 +74,8 @@ import {
   setToken,
   clearSupabaseJwt,
   getApiUrl,
-  isMockMode
+  isMockMode,
+  isDevMode
 } from './api/apiHelpers.js';
 
 // Re-export Cache & Realtime Sync
@@ -309,6 +312,30 @@ export async function callApi(action, payload = {}, options = {}) {
 
   // 1c. CÁC ACTION TIỆN ÍCH GOOGLE (OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
   // đi thẳng qua GAS Utility Gateway ở bước bên dưới (không chặn/giả lập OTP ở Frontend).
+
+  // 1d. CHẾ ĐỘ DEV MODE (TRỰC TIẾP SUPABASE - BỎ QUA GAS AUTH)
+  if (isDevMode() && !isMockMode()) {
+    if (action === 'logoutUser') {
+      return { success: true, devMode: true, message: 'Đã đăng xuất (Dev Mode)' };
+    }
+    if (action === 'requestLoginOtp') {
+      return {
+        success: true,
+        devMode: true,
+        mssv: String((payload && (payload.mssv || payload.MSSV)) || '').trim().toUpperCase(),
+        emailMasked: 'Dev Mode (Supabase)',
+        message: 'Chế độ Dev (Supabase): Mã OTP test là 123456'
+      };
+    }
+    if (action === 'verifyLoginOtp' || action === 'getAuthStatus') {
+      return {
+        success: false,
+        devMode: true,
+        errorCode: 'DEV_MODE_BYPASS_GAS',
+        message: `Action "${action}" được xử lý trực tiếp qua Supabase trong Dev Mode (không gọi GAS).`
+      };
+    }
+  }
 
   // 2. KIỂM TRA CHẾ ĐỘ MOCK DEV (cho các mutation hoặc fallback)
   if (isMockMode()) {

@@ -22,6 +22,7 @@ import {
   syncArenaCameraDom,
   resetArenaCamera,
   clearArenaQuestionPeek,
+  toggleArenaQuestionPeek,
   getArenaCameraState,
   setArenaLeaderboardOpen
 } from '../arenaCamera.js';
@@ -99,6 +100,34 @@ export function memberToggleArenaSound() {
   const isEnabled = toggleSound();
   renderRealtimeArenaUI();
   showToast(`Âm thanh Đấu trường: ${isEnabled ? 'BẬT 🔔' : 'TẮT 🔇'}`, 'info');
+}
+
+/**
+ * Phóng to khung bục chiếu (khi Member bấm trực tiếp vào bục chiếu 2D)
+ */
+export function memberOpenProjectorZoom() {
+  if (!realtimeArenaState.isConnected) return;
+  if (realtimeArenaState.revealedResult) {
+    realtimeArenaState.revealHoldClosed = false;
+    renderRealtimeArenaUI();
+    return;
+  }
+  if (realtimeArenaState.currentQuestion) {
+    clearArenaQuestionPeek('member');
+  }
+}
+
+/**
+ * Xử lý nút Xem lớp / Thu gọn trên khung phóng to phía Member
+ */
+export function memberHandleToggleQuestionPeek() {
+  if (!realtimeArenaState.isConnected) return;
+  if (realtimeArenaState.revealedResult) {
+    realtimeArenaState.revealHoldClosed = true;
+    renderRealtimeArenaUI();
+    return;
+  }
+  toggleArenaQuestionPeek('member');
 }
 
 export let realtimeArenaChannel = null;

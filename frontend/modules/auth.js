@@ -2,10 +2,57 @@
 // MODULE XÁC THỰC & ĐĂNG NHẬP (ZERO-PASSWORD OTP AUTH MODULE)
 // ====================================================================
 
-import { callApi, isMockMode, setToken, clearToken, getToken, getSupabaseClient, getSupabaseJwt, getSupabaseRefreshToken, setSupabaseJwt, clearSupabaseJwt, ensureValidSupabaseSession, hydrateAppFromBootstrap } from '../services/api.js';
+import { callApi, isMockMode, isDevMode, setToken, clearToken, getToken, getSupabaseClient, getSupabaseJwt, getSupabaseRefreshToken, setSupabaseJwt, clearSupabaseJwt, ensureValidSupabaseSession, hydrateAppFromBootstrap, SUPABASE_CONFIG } from '../services/api.js';
+import { safeStorage } from '../services/api/apiHelpers.js';
 import { ensureViewLoaded } from '../services/viewLoader.js';
 import { startRealtimeSync, stopRealtimeSync } from '../services/realtimeSync.js';
 import { appState, store, showToast, showView, showGlobalLoading, hideGlobalLoading, setButtonLoading, showFormError, clearFormError, registerViewCleanup, runViewCleanup } from './ui.js';
+
+function buildInternalAuthEmail(mssv) {
+  return `${String(mssv || '').trim().toLowerCase()}@bht.vnuf2.local`;
+}
+
+function getSupabaseRuntimeCredentials() {
+  const url = (safeStorage.getItem('bht_supabase_url') || SUPABASE_CONFIG.DEFAULT_URL || '').replace(/\/+$/, '');
+  const anonKey = safeStorage.getItem('bht_supabase_anon_key') || SUPABASE_CONFIG.DEFAULT_ANON_KEY || '';
+  return { url, anonKey };
+}
+
+/**
+ * Cập nhật mật khẩu tài khoản Supabase Auth đang đăng nhập
+ * @param {string} newPassword
+ * @returns {Promise<{success: boolean, message?: string}>}
+ */
+async function updateSupabasePasswordDirect(newPassword) {
+  const ready = await ensureValidSupabaseSession();
+  const jwt = getSupabaseJwt();
+  if (!ready || !jwt) {
+    return { success: false, message: 'Phiên xác thực đã hết hạn, vui lòng xác thực lại OTP!' };
+  }
+  const { url, anonKey } = getSupabaseRuntimeCredentials();
+  if (!url || !anonKey || typeof fetch !== 'function') {
+    return { success: false, message: 'Chưa cấu hình kết nối Supabase Auth!' };
+  }
+  try {
+    const resp = await fetch(`${url}/auth/v1/user`, {
+      method: 'PUT',
+      headers: {
+        'apikey': anonKey,
+        'Authorization': `Bearer ${jwt}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ password: newPassword })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return { success: false, message: (data && (data.msg || data.message || data.error_description)) || 'Không thể cập nhật mật khẩu!' };
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, message: err.message || 'Lỗi kết nối khi đổi mật khẩu!' };
+  }
+}
 
 let _memberModP = null;
 let _adminModP = null;
@@ -104,6 +151,83 @@ export function normalizeUserProfile(rawUser) {
 }
 
 /**
+ * Tải hồ sơ thành viên và quà tặng trực tiếp từ Supabase cho Dev Mode (bỏ qua GAS)
+ * @param {string} mssv
+ */
+async function fetchDevMemberProfile(mssv) {
+  const cleanMssv = String(mssv || '').trim().toUpperCase();
+  const client = await getSupabaseClient();
+  if (!client) {
+    return {
+      success: false,
+      errorCode: 'SUPABASE_CLIENT_UNAVAILABLE',
+      message: 'Không thể khởi tạo kết nối tới Supabase. Vui lòng kiểm tra kết nối mạng!'
+    };
+  }
+
+  const { data: freshMem, error: memErr } = await client
+    .from('members')
+    .select('mssv, full_name, email, class_name, department, role, is_active, gender, joined_at')
+    .eq('mssv', cleanMssv)
+    .maybeSingle();
+
+  let memberData = (!memErr && freshMem) ? freshMem : null;
+  let usedRlsFallback = false;
+
+  if (!memberData) {
+    const lookupRes = await callApi('lookupLoginMember', { mssv: cleanMssv }, { skipCache: true });
+    const info = lookupRes && lookupRes.success ? lookupRes.data : null;
+    if (info && info.found) {
+      usedRlsFallback = true;
+      memberData = {
+        mssv: info.mssv || cleanMssv,
+        full_name: info.full_name || '',
+        email: '',
+        class_name: '',
+        department: 'Ban Học Thuật',
+        role: 'member',
+        is_active: info.is_active !== false,
+        gender: 'male',
+        joined_at: ''
+      };
+    }
+  }
+
+  if (!memberData) {
+    const rlsHint = memErr
+      ? ' (Lỗi RLS: hãy chạy supabase/rls_dev_permissive.sql để đọc trực tiếp Supabase trong Dev Mode)'
+      : '';
+    return {
+      success: false,
+      errorCode: memErr ? (memErr.code || 'SUPABASE_RLS_ERROR') : 'MEMBER_NOT_FOUND',
+      message: `Không tìm thấy thành viên "${cleanMssv}" trên Supabase.${rlsHint}`
+    };
+  }
+
+  let memberGifts = [];
+  if (!usedRlsFallback) {
+    try {
+      const { data: giftsData, error: giftsErr } = await client
+        .from('member_gifts')
+        .select('*')
+        .eq('mssv', cleanMssv);
+      if (!giftsErr && Array.isArray(giftsData)) {
+        memberGifts = giftsData;
+      }
+    } catch (_) {}
+  }
+
+  return {
+    success: true,
+    user: normalizeUserProfile({
+      ...memberData,
+      member_gifts: memberGifts
+    }),
+    usedRlsFallback
+  };
+}
+
+/**
  * Khởi tạo kiểm tra phiên đăng nhập hiện tại
  */
 export async function checkAuthSession() {
@@ -151,6 +275,46 @@ export async function checkAuthSession() {
   }
 
   try {
+    // DEV MODE FAST PATH (ZERO GAS EXEC): Truy vấn trực tiếp Supabase nếu có cachedMssv
+    if (isDevMode() && !isMockMode()) {
+      if (cachedMssv && (currentToken || getSupabaseJwt() || getSupabaseRefreshToken())) {
+        const devRes = await fetchDevMemberProfile(cachedMssv);
+        hideGlobalLoading();
+        if (devRes.success && devRes.user) {
+          if (devRes.user.is_active === false) {
+            await ensureViewLoaded('auth');
+            const descEl = document.getElementById('unauth-desc');
+            if (descEl) descEl.textContent = 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm để kích hoạt lại!';
+            showView('view-unauthenticated');
+            return;
+          }
+          const devToken = currentToken || `dev-supabase-${devRes.user.mssv}`;
+          if (!currentToken) setToken(devToken);
+          await handleAuthSuccess(devRes.user, devToken, true, null);
+          return;
+        }
+        if (devRes.message) {
+          showToast(devRes.message, 'warning');
+        }
+      }
+
+      await ensureViewLoaded('auth');
+      hideGlobalLoading();
+      appState.authMode = 'LOGIN_MSSV';
+      const titleEl = document.getElementById('bind-title');
+      if (titleEl) titleEl.textContent = 'Cổng Đăng Nhập (Dev Supabase)';
+      const descEl = document.getElementById('bind-desc');
+      if (descEl) descEl.textContent = '';
+      const errAlert = document.getElementById('bind-error-alert');
+      if (errAlert) errAlert.classList.add('hidden');
+      const mssvInput = document.getElementById('input-bind-mssv');
+      if (mssvInput && !mssvInput.value && cachedMssv) {
+        mssvInput.value = cachedMssv.replace(/[^0-9]/g, '').slice(0, 20);
+      }
+      showView('view-bind-account');
+      return;
+    }
+
     // FAST PATH (ZERO GAS EXEC): Nếu đã có phiên Supabase Auth (access_token hoặc refresh_token),
     // kiểm tra trực tiếp trên Supabase (~80-120ms) thay vì chờ Google Apps Script (~2s).
     if (!isMockMode() && cachedMssv && (getSupabaseJwt() || getSupabaseRefreshToken())) {
@@ -292,7 +456,7 @@ function transitionToVerifyOtpStep(mssv, maskedText) {
   if (otpInput) {
     otpInput.value = '';
     otpInput.disabled = false;
-    if (isMockMode()) {
+    if (isMockMode() || isDevMode()) {
       otpInput.value = '123456';
     }
     otpInput.focus();
@@ -300,6 +464,8 @@ function transitionToVerifyOtpStep(mssv, maskedText) {
 
   if (isMockMode()) {
     showToast('Mã OTP thử nghiệm của bạn là: 123456 (Đã tự động điền)', 'info');
+  } else if (isDevMode()) {
+    showToast('Chế độ Dev (Supabase): Mã OTP test là 123456 (Đã tự động điền)', 'info');
   }
 
   startOtpCountdown(300);
@@ -348,6 +514,46 @@ export async function handleRequestOtp(e) {
   if (emailInput) emailInput.disabled = true;
 
   try {
+    // DEV MODE (DIRECT SUPABASE - SKIP GAS OTP)
+    if (isDevMode() && !isMockMode()) {
+      const lookupRes = await callApi('lookupLoginMember', { mssv }, { skipCache: true });
+      let info = lookupRes && lookupRes.success ? lookupRes.data : null;
+
+      if (!info) {
+        const client = await getSupabaseClient();
+        if (client) {
+          const { data: memRow, error: memErr } = await client
+            .from('members')
+            .select('mssv, full_name, email, is_active')
+            .eq('mssv', mssv)
+            .maybeSingle();
+          if (!memErr && memRow) {
+            info = {
+              found: true,
+              mssv: memRow.mssv,
+              full_name: memRow.full_name,
+              is_active: memRow.is_active !== false,
+              email_masked: memRow.email || 'Dev Mode (Supabase)'
+            };
+          }
+        }
+      }
+
+      if (!info || info.found === false) {
+        showFormError('form-request-otp', `Thông tin "${mssv}" không nằm trong danh sách thành viên Ban Học Thuật!`, mssvInput);
+        return;
+      }
+      if (info.is_active === false) {
+        showFormError('form-request-otp', 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm!', mssvInput);
+        return;
+      }
+
+      const targetMssv = info.mssv || mssv;
+      const maskedHint = info.email_masked || 'Dev Mode (Supabase)';
+      transitionToVerifyOtpStep(targetMssv, maskedHint);
+      return;
+    }
+
     // FAST LOOKUP (~80ms): Kiểm tra MSSV & email đã che trên Supabase trước khi gọi GAS gửi mail
     if (!isMockMode() && (!isEmailBoxVisible || !email)) {
       const lookupRes = await callApi('lookupLoginMember', { mssv }, { skipCache: true });
@@ -457,6 +663,26 @@ export async function handleVerifyOtp(e) {
   if (otpInput) otpInput.disabled = true;
 
   try {
+    // DEV MODE (DIRECT SUPABASE - SKIP GAS VERIFY OTP)
+    if (isDevMode() && !isMockMode()) {
+      const devRes = await fetchDevMemberProfile(appState.pendingMssv);
+      if (!devRes.success || !devRes.user) {
+        showFormError('form-verify-otp', (devRes && devRes.message) || 'Không thể tải thông tin thành viên từ Supabase!', otpInput);
+        return;
+      }
+      if (devRes.user.is_active === false) {
+        showFormError('form-verify-otp', 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm!', otpInput);
+        return;
+      }
+
+      if (appState.otpTimer) clearInterval(appState.otpTimer);
+      const devToken = `dev-supabase-${devRes.user.mssv}`;
+      setToken(devToken);
+      showToast('Xác thực OTP thành công (Dev Mode - Supabase)!', 'success');
+      await handleAuthSuccess(devRes.user, devToken);
+      return;
+    }
+
     const res = await callApi('verifyLoginOtp', {
       mssv: appState.pendingMssv,
       otp: otp
@@ -464,13 +690,27 @@ export async function handleVerifyOtp(e) {
 
     if (res && res.success && res.user) {
       if (appState.otpTimer) clearInterval(appState.otpTimer);
-      showToast('Xác thực OTP thành công!', 'success');
       if (res.token) {
         setToken(res.token);
       }
       if (res.supabase_jwt) {
         setSupabaseJwt(res.supabase_jwt, res.supabase_refresh_token, res.supabase_expires_at);
       }
+
+      const setPassForm = document.getElementById('form-set-password');
+      const verifyForm = document.getElementById('form-verify-otp');
+      if (appState.authFlowMode === 'reset' && setPassForm) {
+        appState.pendingAuthResult = { user: res.user, token: res.token };
+        if (verifyForm) verifyForm.classList.add('hidden');
+        setPassForm.classList.remove('hidden');
+        clearFormError('form-set-password');
+        const newPassEl = document.getElementById('input-new-password');
+        if (newPassEl) newPassEl.focus();
+        showToast('Xác thực OTP thành công! Hãy đặt mật khẩu mới.', 'success');
+        return;
+      }
+
+      showToast('Xác thực OTP thành công!', 'success');
       handleAuthSuccess(res.user, res.token);
     } else {
       showFormError('form-verify-otp', (res && res.message) ? res.message : 'Mã xác thực không chính xác hoặc đã hết hạn!', otpInput);
@@ -482,6 +722,336 @@ export async function handleVerifyOtp(e) {
     appState._isVerifyingOtp = false;
     if (btn) setButtonLoading(btn, false);
     if (otpInput) otpInput.disabled = false;
+  }
+}
+
+/**
+ * Chuyển sang luồng Quên / Tạo mật khẩu lần đầu bằng OTP Gmail
+ */
+export function showResetPasswordFlow() {
+  appState.authFlowMode = 'reset';
+  const passForm = document.getElementById('form-password-login');
+  const reqForm = document.getElementById('form-request-otp');
+  const verForm = document.getElementById('form-verify-otp');
+  const setPassForm = document.getElementById('form-set-password');
+  if (passForm) passForm.classList.add('hidden');
+  if (verForm) verForm.classList.add('hidden');
+  if (setPassForm) setPassForm.classList.add('hidden');
+  if (reqForm) reqForm.classList.remove('hidden');
+
+  const loginMssv = document.getElementById('input-login-mssv');
+  const bindMssv = document.getElementById('input-bind-mssv');
+  if (bindMssv) {
+    if (loginMssv && loginMssv.value.trim() && !bindMssv.value.trim()) {
+      bindMssv.value = loginMssv.value.trim();
+    }
+    bindMssv.disabled = false;
+    bindMssv.focus();
+  }
+  clearFormError('form-request-otp');
+}
+
+/**
+ * Quay lại form đăng nhập bằng MSSV + Mật khẩu
+ */
+export function backToPasswordLogin() {
+  if (appState.otpTimer) {
+    clearInterval(appState.otpTimer);
+    appState.otpTimer = null;
+  }
+  appState.authFlowMode = 'password';
+  appState.pendingAuthResult = null;
+  const passForm = document.getElementById('form-password-login');
+  const reqForm = document.getElementById('form-request-otp');
+  const verForm = document.getElementById('form-verify-otp');
+  const setPassForm = document.getElementById('form-set-password');
+  if (reqForm) reqForm.classList.add('hidden');
+  if (verForm) verForm.classList.add('hidden');
+  if (setPassForm) setPassForm.classList.add('hidden');
+  if (passForm) passForm.classList.remove('hidden');
+  clearFormError('form-password-login');
+  const loginMssv = document.getElementById('input-login-mssv');
+  if (loginMssv) loginMssv.focus();
+}
+
+/**
+ * Đăng nhập chính bằng MSSV + Mật khẩu (bắt buộc kiểm tra MSSV tồn tại trong bảng members & is_active)
+ */
+export async function handlePasswordLogin(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (appState._isPasswordLoggingIn) return;
+
+  const mssvInput = document.getElementById('input-login-mssv');
+  const passInput = document.getElementById('input-login-password');
+  const btn = document.getElementById('btn-login-password');
+
+  const mssv = mssvInput ? mssvInput.value.trim().toUpperCase() : '';
+  const password = passInput ? passInput.value : '';
+
+  clearFormError('form-password-login');
+
+  if (!mssv) {
+    showFormError('form-password-login', 'Vui lòng nhập Mã số sinh viên (MSSV)!', mssvInput);
+    return;
+  }
+  if (!/^\d{8,20}$/.test(mssv)) {
+    showFormError('form-password-login', 'Mã số sinh viên (MSSV) phải gồm từ 8 đến 20 chữ số!', mssvInput);
+    return;
+  }
+  if (!password || password.length < 6) {
+    showFormError('form-password-login', 'Mật khẩu phải có ít nhất 6 ký tự!', passInput);
+    return;
+  }
+
+  appState._isPasswordLoggingIn = true;
+  if (btn) setButtonLoading(btn, true);
+  if (mssvInput) mssvInput.disabled = true;
+  if (passInput) passInput.disabled = true;
+
+  try {
+    if (isDevMode() && !isMockMode()) {
+      const devRes = await fetchDevMemberProfile(mssv);
+      if (!devRes.success || !devRes.user) {
+        showFormError('form-password-login', (devRes && devRes.message) || `Thông tin "${mssv}" không nằm trong danh sách thành viên Ban Học Thuật!`, mssvInput);
+        return;
+      }
+      if (devRes.user.is_active === false) {
+        showFormError('form-password-login', 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm!', mssvInput);
+        return;
+      }
+      const devToken = `dev-supabase-${devRes.user.mssv}`;
+      setToken(devToken);
+      showToast('Đăng nhập thành công (Dev Mode - Supabase)!', 'success');
+      await handleAuthSuccess(devRes.user, devToken);
+      return;
+    }
+
+    if (isMockMode()) {
+      const mockRes = await callApi('verifyLoginOtp', { mssv, otp: '123456' });
+      if (mockRes && mockRes.success && mockRes.user) {
+        if (mockRes.token) setToken(mockRes.token);
+        showToast('Đăng nhập thành công (Mock Mode)!', 'success');
+        await handleAuthSuccess(mockRes.user, mockRes.token);
+      } else {
+        showFormError('form-password-login', (mockRes && mockRes.message) || `Không tìm thấy MSSV "${mssv}"!`, mssvInput);
+      }
+      return;
+    }
+
+    // 1. Kiểm tra bắt buộc MSSV có trong bảng members & is_active = true
+    const lookupRes = await callApi('lookupLoginMember', { mssv }, { skipCache: true });
+    const info = lookupRes && lookupRes.success ? lookupRes.data : null;
+    if (!info || info.found === false) {
+      showFormError('form-password-login', `Thông tin "${mssv}" không nằm trong danh sách thành viên Ban Học Thuật!`, mssvInput);
+      return;
+    }
+    if (info.is_active === false) {
+      showFormError('form-password-login', 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm!', mssvInput);
+      return;
+    }
+
+    const targetMssv = info.mssv || mssv;
+    const { url, anonKey } = getSupabaseRuntimeCredentials();
+    if (!url || !anonKey) {
+      showFormError('form-password-login', 'Chưa cấu hình kết nối Supabase Auth!', mssvInput);
+      return;
+    }
+
+    // 2. Đăng nhập trực tiếp Supabase Auth với <mssv>@bht.vnuf2.local + password
+    const resp = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: {
+        'apikey': anonKey,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        email: buildInternalAuthEmail(targetMssv),
+        password
+      })
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data || !data.access_token) {
+      showFormError(
+        'form-password-login',
+        'Sai mật khẩu hoặc tài khoản chưa đặt mật khẩu. Nếu bạn đăng nhập lần đầu, hãy bấm «Quên / Tạo mật khẩu?»!',
+        passInput
+      );
+      return;
+    }
+
+    const expAt = data.expires_at || (Math.floor(Date.now() / 1000) + (Number(data.expires_in) || 3600));
+    setSupabaseJwt(data.access_token, data.refresh_token || '', expAt);
+    try { localStorage.setItem('bht_mssv', targetMssv); } catch (_) {}
+
+    const client = await getSupabaseClient();
+    let userProfile = null;
+    if (client) {
+      const { data: freshMem, error: memErr } = await client
+        .from('members')
+        .select('mssv, full_name, email, class_name, department, role, is_active, gender, joined_at')
+        .eq('mssv', targetMssv)
+        .maybeSingle();
+      if (!memErr && freshMem) {
+        if (freshMem.is_active === false) {
+          clearSupabaseJwt();
+          showFormError('form-password-login', 'Tài khoản của bạn đang ở trạng thái Tạm khóa (Inactive). Vui lòng liên hệ Ban Chủ Nhiệm!', mssvInput);
+          return;
+        }
+        userProfile = freshMem;
+      }
+    }
+
+    if (!userProfile) {
+      userProfile = {
+        mssv: targetMssv,
+        full_name: info.full_name || targetMssv,
+        role: info.role || 'member',
+        is_active: true
+      };
+    }
+
+    showToast('Đăng nhập thành công!', 'success');
+    await handleAuthSuccess(userProfile, data.access_token);
+  } catch (err) {
+    showFormError('form-password-login', 'Lỗi đăng nhập: ' + (err.message || err.toString()), passInput);
+  } finally {
+    appState._isPasswordLoggingIn = false;
+    if (btn) setButtonLoading(btn, false);
+    if (mssvInput) mssvInput.disabled = false;
+    if (passInput) passInput.disabled = false;
+  }
+}
+
+/**
+ * Đặt mật khẩu mới sau khi xác thực OTP thành công (Quên / Tạo mật khẩu lần đầu)
+ */
+export async function handleSetNewPassword(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const passEl = document.getElementById('input-new-password');
+  const confirmEl = document.getElementById('input-confirm-password');
+  const btn = document.getElementById('btn-set-password');
+
+  const newPass = passEl ? passEl.value : '';
+  const confirmPass = confirmEl ? confirmEl.value : '';
+
+  clearFormError('form-set-password');
+
+  if (!newPass || newPass.length < 6) {
+    showFormError('form-set-password', 'Mật khẩu mới phải có ít nhất 6 ký tự!', passEl);
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showFormError('form-set-password', 'Mật khẩu xác nhận không khớp!', confirmEl);
+    return;
+  }
+
+  if (btn) setButtonLoading(btn, true);
+  try {
+    const res = await updateSupabasePasswordDirect(newPass);
+    if (!res.success) {
+      showFormError('form-set-password', res.message || 'Không thể lưu mật khẩu mới!', passEl);
+      return;
+    }
+
+    showToast('Đã lưu mật khẩu mới! Từ lần sau bạn có thể đăng nhập bằng MSSV + Mật khẩu.', 'success');
+    const pending = appState.pendingAuthResult;
+    appState.pendingAuthResult = null;
+    appState.authFlowMode = 'password';
+    if (pending && pending.user) {
+      await handleAuthSuccess(pending.user, pending.token);
+    } else {
+      backToPasswordLogin();
+    }
+  } finally {
+    if (btn) setButtonLoading(btn, false);
+  }
+}
+
+/**
+ * Bỏ qua đặt mật khẩu sau OTP và vào thẳng hệ thống
+ */
+export async function handleSkipSetPassword() {
+  const pending = appState.pendingAuthResult;
+  appState.pendingAuthResult = null;
+  appState.authFlowMode = 'password';
+  if (pending && pending.user) {
+    await handleAuthSuccess(pending.user, pending.token);
+  } else {
+    backToPasswordLogin();
+  }
+}
+
+/**
+ * Bật/tắt hiển thị mật khẩu cho ô input
+ */
+export function togglePasswordVisibility(btnEl) {
+  if (!btnEl) return;
+  const targetId = btnEl.getAttribute('data-target');
+  const input = targetId ? document.getElementById(targetId) : null;
+  if (!input) return;
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  const icon = btnEl.querySelector('i');
+  if (icon) {
+    icon.className = isHidden ? 'fa-regular fa-eye-slash text-sm' : 'fa-regular fa-eye text-sm';
+  }
+}
+
+export function openChangePasswordModal() {
+  const modal = document.getElementById('modal-change-password');
+  if (!modal) return;
+  clearFormError('form-change-password');
+  const p1 = document.getElementById('input-change-new-password');
+  const p2 = document.getElementById('input-change-confirm-password');
+  if (p1) p1.value = '';
+  if (p2) p2.value = '';
+  modal.classList.remove('hidden');
+  if (p1) p1.focus();
+}
+
+export function closeChangePasswordModal() {
+  const modal = document.getElementById('modal-change-password');
+  if (modal) modal.classList.add('hidden');
+}
+
+export async function handleChangePassword(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const p1 = document.getElementById('input-change-new-password');
+  const p2 = document.getElementById('input-change-confirm-password');
+  const btn = document.getElementById('btn-change-password');
+
+  const newPass = p1 ? p1.value : '';
+  const confirmPass = p2 ? p2.value : '';
+
+  clearFormError('form-change-password');
+
+  if (!newPass || newPass.length < 6) {
+    showFormError('form-change-password', 'Mật khẩu mới phải có ít nhất 6 ký tự!', p1);
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showFormError('form-change-password', 'Mật khẩu xác nhận không khớp!', p2);
+    return;
+  }
+
+  if (btn) setButtonLoading(btn, true);
+  try {
+    if (isDevMode() || isMockMode()) {
+      showToast('Chế độ Dev/Mock không cập nhật mật khẩu thật trên Supabase.', 'info');
+      closeChangePasswordModal();
+      return;
+    }
+    const res = await updateSupabasePasswordDirect(newPass);
+    if (!res.success) {
+      showFormError('form-change-password', res.message || 'Không thể đổi mật khẩu!', p1);
+      return;
+    }
+    showToast('Đổi mật khẩu thành công!', 'success');
+    closeChangePasswordModal();
+  } finally {
+    if (btn) setButtonLoading(btn, false);
   }
 }
 
@@ -576,6 +1146,15 @@ export async function handleResendOtp() {
   showToast('Đang gửi lại mã OTP...', 'info');
 
   try {
+    if (isDevMode() && !isMockMode()) {
+      if (resendBtn) resendBtn.textContent = 'Gửi lại mã OTP';
+      const otpInput = document.getElementById('input-otp-code') || document.getElementById('input-verify-otp');
+      if (otpInput) otpInput.value = '123456';
+      startOtpCountdown(300);
+      showToast('Chế độ Dev (Supabase): Mã OTP test là 123456', 'info');
+      return;
+    }
+
     const res = await callApi('requestLoginOtp', {
       mssv: appState.pendingMssv,
       email: email
@@ -611,10 +1190,12 @@ export async function handleLogout() {
     runViewCleanup();
     await stopRealtimeSync();
 
-    try {
-      await callApi('logoutUser', {});
-    } catch (e) {
-      console.warn('Lỗi gọi API logout:', e);
+    if (!isDevMode()) {
+      try {
+        await callApi('logoutUser', {});
+      } catch (e) {
+        console.warn('Lỗi gọi API logout:', e);
+      }
     }
     clearToken();
     clearSupabaseJwt();
@@ -623,7 +1204,11 @@ export async function handleLogout() {
     localStorage.removeItem('bht_hoten');
     localStorage.removeItem('bht_gender');
     localStorage.removeItem('bht_sex');
+    const keepDevMode = isDevMode() && sessionStorage.getItem('bht_dev_mode') === 'true';
     sessionStorage.clear();
+    if (keepDevMode) {
+      sessionStorage.setItem('bht_dev_mode', 'true');
+    }
     store.reset();
     
     // Xóa sạch toàn bộ cache dữ liệu để người dùng tiếp theo nhận dữ liệu mới 100%

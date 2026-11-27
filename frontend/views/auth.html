@@ -1,11 +1,11 @@
-<!-- MÀN HÌNH ĐĂNG NHẬP XÁC THỰC OTP GMAIL (EDITORIAL ZERO-PASSWORD AUTH) -->
+<!-- MÀN HÌNH ĐĂNG NHẬP MSSV + MẬT KHẨU & KHÔI PHỤC OTP GMAIL -->
 <div id="view-bind-account" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-canvas bht-dot-grid relative overflow-hidden">
 
   <!-- Top Utility Bar: Theme Toggle -->
   <div class="w-full max-w-md flex items-center justify-between mb-4 px-1 relative z-10">
     <div class="flex items-center gap-2">
       <div class="w-7 h-7 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center overflow-hidden shrink-0">
-        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full">
         <i class="fa-solid fa-code text-accent text-xs hidden"></i>
       </div>
       <span class="text-xs font-bold tracking-wider uppercase text-ink">CLB Tin Học VNUF2</span>
@@ -21,7 +21,7 @@
     <!-- Brand Title -->
     <div class="text-center pb-5 mb-5 border-b border-hairline">
       <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-surface p-1 mb-3 border border-hairline">
-        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="Logo CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="./assets/images/logo-clb.png?v=20261119_v4" alt="Logo CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full">
         <i class="fa-solid fa-code text-accent text-2xl hidden"></i>
       </div>
       <div>
@@ -31,8 +31,100 @@
       <p id="bind-desc" class="hidden text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed"></p>
     </div>
 
-    <!-- ==================== BƯỚC 1: NHẬP MSSV & GMAIL ==================== -->
-    <form id="form-request-otp" data-action="request-otp" novalidate class="space-y-4">
+    <!-- ==================== FORM CHÍNH: ĐĂNG NHẬP MSSV + MẬT KHẨU ==================== -->
+    <form id="form-password-login" data-action="login-password" novalidate class="space-y-4">
+      <div>
+        <label for="input-login-mssv" class="bht-label flex items-center justify-between">
+          <span>Mã số sinh viên (MSSV) <span class="text-err">*</span></span>
+          <span class="text-[10px] font-normal text-ink-faint">Chỉ nhập số</span>
+        </label>
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-faint">
+            <i class="fa-regular fa-id-card text-sm"></i>
+          </div>
+          <input
+            type="text"
+            id="input-login-mssv"
+            required
+            inputmode="numeric"
+            pattern="[0-9]{8,20}"
+            minlength="8"
+            maxlength="20"
+            autocomplete="username"
+            placeholder="Ví dụ: 2351120015"
+            class="bht-input bht-input-mono pl-10 tracking-wider text-sm font-semibold h-11"
+          >
+        </div>
+      </div>
+
+      <div>
+        <label for="input-login-password" class="bht-label flex items-center justify-between">
+          <span>Mật khẩu <span class="text-err">*</span></span>
+          <button type="button" data-action="show-reset-password-flow" class="text-[11px] font-medium text-accent hover:underline">
+            Quên / Tạo mật khẩu?
+          </button>
+        </label>
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-faint">
+            <i class="fa-solid fa-lock text-sm"></i>
+          </div>
+          <input
+            type="password"
+            id="input-login-password"
+            required
+            minlength="6"
+            autocomplete="current-password"
+            placeholder="Nhập mật khẩu của bạn"
+            class="bht-input pl-10 pr-10 text-sm h-11"
+          >
+          <button
+            type="button"
+            data-action="toggle-password-visibility"
+            data-target="input-login-password"
+            class="absolute inset-y-0 right-0 px-3 flex items-center text-ink-faint hover:text-ink transition-colors"
+            title="Ẩn / hiện mật khẩu"
+          >
+            <i class="fa-regular fa-eye text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Alert thông báo lỗi đăng nhập -->
+      <div id="login-password-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error">
+        <div class="flex items-start gap-2">
+          <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+          <span id="login-password-error-msg" class="leading-relaxed js-error-msg"></span>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        id="btn-login-password"
+        class="bht-btn bht-btn-primary bht-btn-lg w-full mt-2"
+      >
+        <span>Đăng nhập</span>
+        <i class="fa-solid fa-right-to-bracket text-xs"></i>
+      </button>
+
+      <div class="text-center pt-1">
+        <button
+          type="button"
+          data-action="show-reset-password-flow"
+          class="bht-btn bht-btn-ghost bht-btn-xs text-xs text-ink-muted hover:text-accent"
+        >
+          <i class="fa-solid fa-key mr-1 text-[11px]"></i>
+          <span>Lần đầu đăng nhập hoặc quên mật khẩu? Xác thực OTP Gmail</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- ==================== BƯỚC 1 (QUÊN / TẠO MẬT KHẨU): NHẬP MSSV & GMAIL ==================== -->
+    <form id="form-request-otp" data-action="request-otp" novalidate class="space-y-4 hidden">
+      <div class="bg-subtle border border-hairline rounded-lg p-3 text-xs text-ink-muted leading-relaxed">
+        <strong class="text-ink"><i class="fa-solid fa-shield-halved text-accent mr-1"></i>Tạo / Khôi phục mật khẩu:</strong>
+        Nhập MSSV thành viên CLB để nhận mã OTP 6 số qua Gmail và đặt mật khẩu mới.
+      </div>
+
       <div>
         <label for="input-bind-mssv" class="bht-label flex items-center justify-between">
           <span>Mã số sinh viên (MSSV) <span class="text-err">*</span></span>
@@ -42,10 +134,10 @@
           <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-faint">
             <i class="fa-regular fa-id-card text-sm"></i>
           </div>
-          <input 
-            type="text" 
-            id="input-bind-mssv" 
-            required 
+          <input
+            type="text"
+            id="input-bind-mssv"
+            required
             inputmode="numeric"
             pattern="[0-9]{8,20}"
             minlength="8"
@@ -56,15 +148,15 @@
         </div>
       </div>
 
-      <!-- Ô nhập Gmail (Hiển thị nếu là thành viên mới chưa có email trong Sheet) -->
+      <!-- Ô nhập Gmail (Hiển thị nếu là thành viên mới chưa có email trong DB) -->
       <div id="box-input-email" class="hidden">
         <div class="bg-subtle p-3.5 rounded-lg border border-hairline space-y-2">
           <label for="input-bind-email" class="bht-label">
             Địa chỉ Gmail cá nhân <span class="text-err">*</span>
           </label>
-          <input 
-            type="email" 
-            id="input-bind-email" 
+          <input
+            type="email"
+            id="input-bind-email"
             placeholder="sinhvien@gmail.com"
             class="bht-input text-sm h-11"
           >
@@ -82,14 +174,20 @@
         </div>
       </div>
 
-      <button 
-        type="submit" 
+      <button
+        type="submit"
         id="btn-request-otp"
         class="bht-btn bht-btn-primary bht-btn-lg w-full mt-2"
       >
         <span>Gửi mã xác thực OTP</span>
         <i class="fa-solid fa-paper-plane text-xs"></i>
       </button>
+
+      <div class="text-center pt-1">
+        <button type="button" data-action="back-to-password-login" class="bht-btn bht-btn-ghost bht-btn-xs text-xs text-ink-muted hover:text-ink">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Quay lại đăng nhập bằng mật khẩu
+        </button>
+      </div>
     </form>
 
     <!-- ==================== BƯỚC 2: NHẬP MÃ OTP ==================== -->
@@ -104,15 +202,15 @@
         <label for="input-otp-code" class="bht-label text-center">
           Nhập mã OTP (đúng 6 chữ số)
         </label>
-        <input 
-          type="text" 
-          id="input-otp-code" 
-          required 
-          maxlength="6" 
+        <input
+          type="text"
+          id="input-otp-code"
+          required
+          maxlength="6"
           minlength="6"
           inputmode="numeric"
           pattern="[0-9]{6}"
-          placeholder="••••••" 
+          placeholder="••••••"
           autocomplete="one-time-code"
           class="bht-input bht-input-mono h-14 text-center text-2xl font-bold tracking-[0.4em]"
         >
@@ -130,12 +228,12 @@
         </div>
       </div>
 
-      <button 
-        type="submit" 
+      <button
+        type="submit"
         id="btn-verify-otp"
         class="bht-btn bht-btn-primary bht-btn-lg w-full mt-2"
       >
-        <span>Xác nhận & Vào hệ thống</span>
+        <span>Xác nhận mã OTP</span>
         <i class="fa-solid fa-arrow-right text-xs"></i>
       </button>
 
@@ -149,11 +247,98 @@
       </div>
     </form>
 
+    <!-- ==================== BƯỚC 3: ĐẶT MẬT KHẨU MỚI SAU KHI XÁC THỰC OTP ==================== -->
+    <form id="form-set-password" data-action="set-new-password" novalidate class="space-y-4 hidden">
+      <div class="bg-ok-soft border border-hairline rounded-lg p-3 text-xs text-ok leading-relaxed">
+        <i class="fa-solid fa-circle-check mr-1"></i>
+        <strong>Xác thực OTP thành công!</strong> Hãy đặt mật khẩu mới để lần sau đăng nhập nhanh bằng MSSV + Mật khẩu.
+      </div>
+
+      <div>
+        <label for="input-new-password" class="bht-label">
+          Mật khẩu mới <span class="text-err">*</span>
+        </label>
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-faint">
+            <i class="fa-solid fa-key text-sm"></i>
+          </div>
+          <input
+            type="password"
+            id="input-new-password"
+            required
+            minlength="6"
+            autocomplete="new-password"
+            placeholder="Tối thiểu 6 ký tự"
+            class="bht-input pl-10 pr-10 text-sm h-11"
+          >
+          <button
+            type="button"
+            data-action="toggle-password-visibility"
+            data-target="input-new-password"
+            class="absolute inset-y-0 right-0 px-3 flex items-center text-ink-faint hover:text-ink transition-colors"
+            title="Ẩn / hiện mật khẩu"
+          >
+            <i class="fa-regular fa-eye text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label for="input-confirm-password" class="bht-label">
+          Xác nhận mật khẩu mới <span class="text-err">*</span>
+        </label>
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-faint">
+            <i class="fa-solid fa-check-double text-sm"></i>
+          </div>
+          <input
+            type="password"
+            id="input-confirm-password"
+            required
+            minlength="6"
+            autocomplete="new-password"
+            placeholder="Nhập lại mật khẩu mới"
+            class="bht-input pl-10 pr-10 text-sm h-11"
+          >
+          <button
+            type="button"
+            data-action="toggle-password-visibility"
+            data-target="input-confirm-password"
+            class="absolute inset-y-0 right-0 px-3 flex items-center text-ink-faint hover:text-ink transition-colors"
+            title="Ẩn / hiện mật khẩu"
+          >
+            <i class="fa-regular fa-eye text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="set-password-error-alert" class="hidden bht-callout border-l-4 border-err bg-err-soft text-err text-xs p-3 rounded-r-md js-form-error">
+        <div class="flex items-start gap-2">
+          <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+          <span class="leading-relaxed js-error-msg"></span>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        id="btn-set-password"
+        class="bht-btn bht-btn-primary bht-btn-lg w-full mt-2"
+      >
+        <span>Lưu mật khẩu & Vào hệ thống</span>
+        <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+
+      <div class="text-center pt-1">
+        <button type="button" data-action="skip-set-password" class="bht-btn bht-btn-ghost bht-btn-xs text-xs text-ink-muted hover:text-ink">
+          Bỏ qua, vào thẳng hệ thống
+        </button>
+      </div>
+    </form>
 
     <!-- Support Help Footer -->
     <div class="mt-4 pt-3 border-t border-hairline text-center">
       <p class="text-xs text-ink-faint">
-        Gặp sự cố đăng nhập? 
+        Gặp sự cố đăng nhập?
         <a href="https://zalo.me/0865441920" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline font-medium ml-1 inline-flex items-center gap-1">
           <span>Liên hệ Trưởng ban</span>
           <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
