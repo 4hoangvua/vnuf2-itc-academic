@@ -3137,7 +3137,7 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
   const { CACHE_SCHEMA_VERSION, APP_VERSION: curAppVer } = await import('./frontend/services/api/apiHelpers.js');
   const { getLocalCache: readCacheShield, setLocalCache: writeCacheShield, ramApiCache } = await import('./frontend/services/api/apiCache.js');
 
-  assert('APP_VERSION is synced to 20261128_v91', curAppVer === '20261128_v91');
+  assert('APP_VERSION is synced to 20261128_v92', curAppVer === '20261128_v92');
 
   writeCacheShield('bht_cache_test_valid', { success: true, data: [{ id: 1 }] });
   const validEntry = readCacheShield('bht_cache_test_valid');

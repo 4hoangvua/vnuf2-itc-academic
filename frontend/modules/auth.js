@@ -263,6 +263,9 @@ export async function checkAuthSession() {
       if (target.id === 'input-bind-mssv') {
         target.value = String(target.value || '').replace(/[^0-9]/g, '').slice(0, 20);
         clearFormError('form-request-otp');
+      } else if (target.id === 'input-login-mssv') {
+        target.value = String(target.value || '').replace(/[^0-9]/g, '').slice(0, 20);
+        clearFormError('form-password-login');
       } else if (target.id === 'input-otp-code' || target.id === 'input-verify-otp') {
         const cleaned = String(target.value || '').replace(/[^0-9]/g, '').slice(0, 6);
         target.value = cleaned;
