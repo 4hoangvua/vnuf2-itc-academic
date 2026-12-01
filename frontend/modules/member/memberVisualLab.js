@@ -24,6 +24,7 @@ let memberRealtimeClient = null;
 let memberOverlayEl = null;
 let lastMemberLabSession = null;
 let memberCustomLessonsHydrated = false;
+const fetchedMemberProgressKeys = new Set();
 
 async function teardownMemberRealtime() {
   if (memberRealtimeChannel) {
@@ -454,7 +455,23 @@ export async function initMemberVisualLab(lessonId) {
     document.body.appendChild(memberOverlayEl);
   }
 
-  const activeLesson = await ensureVisualLabLessonLoaded(currentMemberLessonId);
+  const user = getCurrentMemberUser() || {};
+  const mssv = String(user.mssv || 'GUEST').trim().toUpperCase();
+  const progressCacheKey = `${mssv}:${currentMemberLessonId}`;
+  const shouldFetchRemoteProgress = Boolean(mssv && mssv !== 'GUEST' && !fetchedMemberProgressKeys.has(progressCacheKey));
+
+  const [activeLesson, remoteProgressRes, playerMod] = await Promise.all([
+    ensureVisualLabLessonLoaded(currentMemberLessonId),
+    shouldFetchRemoteProgress
+      ? callApi('getVisualLabProgress', { mssv, lesson_id: currentMemberLessonId }).catch(() => null)
+      : Promise.resolve(null),
+    import('../visualLab/lessonPlayer.js')
+  ]);
+
+  if (shouldFetchRemoteProgress && remoteProgressRes && remoteProgressRes.success) {
+    fetchedMemberProgressKeys.add(progressCacheKey);
+  }
+
   if (!activeLesson || !memberOverlayEl) {
     if (memberOverlayEl) {
       const mount = memberOverlayEl.querySelector('.js-vlab-overlay-mount');
@@ -474,9 +491,7 @@ export async function initMemberVisualLab(lessonId) {
   }
 
   const stageEl = memberOverlayEl.querySelector('.js-vlab-overlay-mount');
-  const user = getCurrentMemberUser() || {};
-  const mssv = String(user.mssv || 'GUEST').trim().toUpperCase();
-  const { createLessonPlayer } = await import('../visualLab/lessonPlayer.js');
+  const { createLessonPlayer } = playerMod;
 
   memberPlayerInstance = createLessonPlayer(stageEl, {
     lesson: activeLesson,
@@ -511,14 +526,8 @@ export async function initMemberVisualLab(lessonId) {
     }
   });
 
-  if (mssv && mssv !== 'GUEST') {
-    callApi('getVisualLabProgress', { mssv, lesson_id: activeLesson.lesson_id })
-      .then((res) => {
-        if (res && res.success && Array.isArray(res.data) && res.data[0] && memberPlayerInstance) {
-          memberPlayerInstance.hydrateProgress(res.data[0]);
-        }
-      })
-      .catch(() => {});
+  if (remoteProgressRes && remoteProgressRes.success && Array.isArray(remoteProgressRes.data) && remoteProgressRes.data[0] && memberPlayerInstance) {
+    memberPlayerInstance.hydrateProgress(remoteProgressRes.data[0]);
   }
 
   setupMemberRealtime(activeLesson.lesson_id);
