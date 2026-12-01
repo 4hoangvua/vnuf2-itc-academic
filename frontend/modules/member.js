@@ -30,6 +30,7 @@ import { handleSearchDocs, renderMemberDocs, applyDocsFilter } from './member/me
 import { handleFileSelected } from './member/memberSubmissions.js';
 import { isTakingMemberQuiz, loadMemberQuiz, checkAutoReconnectArena, realtimeArenaState, joinRealtimeQuizArena } from './member/memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from './pagination.js';
+import { getMemberVisualLab } from './actions/loaders.js';
 import {
   renderGift2010Banner,
   renderGift2010ModalContent,
@@ -607,12 +608,10 @@ export function renderMemberDashboard() {
   }
 
   // 1. Render Spotlight Buổi Học Mới Nhất / Đang Diễn Ra
+  const openSession = sessions.find(s => Boolean(s.is_open));
+  const targetSession = openSession || sessions[0] || null;
   const spotlightContainer = document.getElementById('member-spotlight-container');
   if (spotlightContainer) {
-    // Ưu tiên buổi đang mở PIN, nếu không lấy buổi mới nhất ở vị trí đầu
-    const openSession = sessions.find(s => Boolean(s.is_open));
-    const targetSession = openSession || sessions[0] || null;
-
     let userAttended = false;
     let userAbsence = null;
     if (targetSession) {
@@ -637,6 +636,11 @@ export function renderMemberDashboard() {
 
   // 2. Render Widget Tiến Độ ĐRL & Thống kê
   renderMemberStats();
+
+  // 2b. Render Mini Sân Khấu Phòng Lab (nhẹ, không tải trước lessonPlayer.js)
+  getMemberVisualLab()
+    .then((m) => m.renderMemberOverviewLabShowcase(targetSession))
+    .catch(() => {});
 
   // 3. Render Bảng Nhật Ký Điểm Danh Chi Tiết (Audit Log Table) có phân trang
   renderMemberAuditTable();

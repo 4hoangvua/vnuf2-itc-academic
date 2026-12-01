@@ -753,6 +753,11 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
     descEl.textContent = s.description || 'Chưa có tóm tắt nội dung chi tiết cho chuyên đề này.';
   }
 
+  // Khối Phòng Lab tương tác gắn ngay trong tab Bài học & Học liệu (info)
+  import('./memberVisualLab.js')
+    .then((m) => m.renderMemberSessionLabPanel(s))
+    .catch((err) => console.warn('[MemberSessions] Lỗi render Lab panel:', err));
+
   // 2. Điểm danh tab cũ (nếu còn tồn tại phần tử)
   const checkinStatusEl = document.getElementById('member-detail-checkin-status');
   const pinBoxEl = document.getElementById('member-detail-pin-box');

@@ -1,0 +1,2129 @@
+{
+  "lesson_id": "web-03-flexbox-responsive",
+  "chapter_title": "01. Nền tảng Web",
+  "title": "Bài 4: Bố Cục Flexbox & Responsive Di Động",
+  "subtitle": "Dàn hàng các thẻ gọn gàng với Flexbox và tự động co giãn mượt mà trên màn hình điện thoại.",
+  "topic": "web",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "learn_outcomes": [
+    "Phân biệt vai trò giữa Flex Container (khung cha) và các Flex Item (thẻ con)",
+    "Sử dụng thành thạo display: flex, justify-content và flex-wrap để căn chỉnh hàng ngang",
+    "Hiểu cơ chế tự xuống dòng và đổi hướng dọc trên điện thoại nhờ @media (max-width: 768px)",
+    "Tự viết được bố cục 2 thẻ nằm ngang bằng CSS Flexbox và kiểm tra đạt chuẩn DOM"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "node_html",
+            "label": "Khung thẻ HTML",
+            "sub": "<div class=\"cards\">",
+            "badge": "HTML",
+            "variant": "document",
+            "x": 105,
+            "y": 225,
+            "detail": {
+              "en_term": "HTML Block Container",
+              "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+              "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+              "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+              "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+              "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+              "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+              "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+            }
+          },
+          {
+            "id": "node_container",
+            "label": "Flex Container",
+            "sub": "display: flex",
+            "badge": "FLEX",
+            "variant": "flex_container",
+            "x": 225,
+            "y": 115,
+            "detail": {
+              "en_term": "Flex Container (Parent)",
+              "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+              "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+              "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+              "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+              "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+              "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+              "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+            }
+          },
+          {
+            "id": "node_items",
+            "label": "Các Flex Item",
+            "sub": "3 thẻ con",
+            "badge": "ITEMS",
+            "variant": "flex_items",
+            "x": 530,
+            "y": 115,
+            "detail": {
+              "en_term": "Flex Items (Children)",
+              "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+              "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+              "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+              "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+              "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+              "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+              "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+            }
+          },
+          {
+            "id": "node_mobile",
+            "label": "Khung hình Mobile",
+            "sub": "@media max-width: 768px",
+            "badge": "MOBILE",
+            "variant": "phone",
+            "x": 380,
+            "y": 225,
+            "detail": {
+              "en_term": "Responsive Media Query",
+              "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+              "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+              "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+              "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+              "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+              "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+              "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_html_container",
+            "from": "node_html",
+            "to": "node_container",
+            "direction": "one_way",
+            "label": "1. Áp display: flex",
+            "labelOffset": [
+              -78,
+              -14
+            ]
+          },
+          {
+            "id": "e_container_items",
+            "from": "node_container",
+            "to": "node_items",
+            "direction": "one_way",
+            "label": "2. Dàn ngang & Căn lề",
+            "labelOffset": [
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "e_items_mobile",
+            "from": "node_items",
+            "to": "node_mobile",
+            "direction": "one_way",
+            "label": "3. Co giãn Responsive",
+            "labelOffset": [
+              85,
+              10
+            ]
+          },
+          {
+            "id": "e_container_mobile",
+            "from": "node_container",
+            "to": "node_mobile",
+            "direction": "none",
+            "style": "dashed",
+            "label": "@media <= 768px",
+            "labelOffset": [
+              -52,
+              42
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Khung HTML & Quy tắc CSS"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Flex Container & Breakpoint"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Thẻ con & Màn hình Mobile"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "l3-1-stack",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "VẤN ĐỀ",
+          "short_label": "Xếp chồng dọc",
+          "title": "1. Ban đầu: Các thẻ <div> tự xếp chồng dọc",
+          "prompt": "Khi bạn đặt 3 thẻ <div class=\"card\"> bên trong <div class=\"cards\">, trình duyệt mặc định xếp mỗi thẻ nằm trọn 1 hàng từ trên xuống dưới.",
+          "what_changed": "Khung thẻ HTML xuất hiện với 3 thẻ con ở trạng thái mặc định (block) xếp dọc.",
+          "next_label": "Tiếp: Bật Flexbox",
+          "config": {
+            "visible_nodes": [
+              "node_html"
+            ],
+            "visible_edges": [],
+            "active_edges": [],
+            "metrics": [
+              {
+                "k": "display",
+                "v": "block"
+              },
+              {
+                "k": "Số cột",
+                "v": "1 cột dọc"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "node_html",
+                  "label": "Khung thẻ HTML",
+                  "sub": "<div class=\"cards\">",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "HTML Block Container",
+                    "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                    "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                    "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                    "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                    "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                    "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                    "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+                  }
+                },
+                {
+                  "id": "node_container",
+                  "label": "Flex Container",
+                  "sub": "display: flex",
+                  "badge": "FLEX",
+                  "variant": "flex_container",
+                  "x": 225,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Container (Parent)",
+                    "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                    "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                    "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                    "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                    "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                    "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                    "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+                  }
+                },
+                {
+                  "id": "node_items",
+                  "label": "Các Flex Item",
+                  "sub": "3 thẻ con",
+                  "badge": "ITEMS",
+                  "variant": "flex_items",
+                  "x": 530,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Items (Children)",
+                    "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                    "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                    "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                    "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                    "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                    "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                    "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+                  }
+                },
+                {
+                  "id": "node_mobile",
+                  "label": "Khung hình Mobile",
+                  "sub": "@media max-width: 768px",
+                  "badge": "MOBILE",
+                  "variant": "phone",
+                  "x": 380,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Responsive Media Query",
+                    "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                    "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                    "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                    "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                    "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                    "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                    "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_html_container",
+                  "from": "node_html",
+                  "to": "node_container",
+                  "direction": "one_way",
+                  "label": "1. Áp display: flex",
+                  "labelOffset": [
+                    -78,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_container_items",
+                  "from": "node_container",
+                  "to": "node_items",
+                  "direction": "one_way",
+                  "label": "2. Dàn ngang & Căn lề",
+                  "labelOffset": [
+                    0,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e_items_mobile",
+                  "from": "node_items",
+                  "to": "node_mobile",
+                  "direction": "one_way",
+                  "label": "3. Co giãn Responsive",
+                  "labelOffset": [
+                    85,
+                    10
+                  ]
+                },
+                {
+                  "id": "e_container_mobile",
+                  "from": "node_container",
+                  "to": "node_mobile",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "@media <= 768px",
+                  "labelOffset": [
+                    -52,
+                    42
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Khung HTML & Quy tắc CSS"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Flex Container & Breakpoint"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Thẻ con & Màn hình Mobile"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "l3-2-flex",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "KÍCH HOẠT",
+          "short_label": "display: flex",
+          "title": "2. Kích hoạt Flex Container bằng display: flex",
+          "prompt": "Chỉ cần thêm display: flex; vào lớp cha .cards, trình duyệt lập tức biến nó thành Flex Container và kéo các thẻ con lên cùng một hàng ngang.",
+          "what_changed": "Quy tắc display: flex biến khung cha thành Flex Container điều phối trục ngang.",
+          "next_label": "Tiếp: Căn khoảng trống",
+          "config": {
+            "visible_nodes": [
+              "node_html",
+              "node_container"
+            ],
+            "visible_edges": [
+              "e_html_container"
+            ],
+            "active_edges": [
+              "e_html_container"
+            ],
+            "metrics": [
+              {
+                "k": "display",
+                "v": "flex"
+              },
+              {
+                "k": "flex-direction",
+                "v": "row"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "node_html",
+                  "label": "Khung thẻ HTML",
+                  "sub": "<div class=\"cards\">",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "HTML Block Container",
+                    "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                    "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                    "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                    "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                    "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                    "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                    "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+                  }
+                },
+                {
+                  "id": "node_container",
+                  "label": "Flex Container",
+                  "sub": "display: flex",
+                  "badge": "FLEX",
+                  "variant": "flex_container",
+                  "x": 225,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Container (Parent)",
+                    "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                    "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                    "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                    "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                    "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                    "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                    "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+                  }
+                },
+                {
+                  "id": "node_items",
+                  "label": "Các Flex Item",
+                  "sub": "3 thẻ con",
+                  "badge": "ITEMS",
+                  "variant": "flex_items",
+                  "x": 530,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Items (Children)",
+                    "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                    "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                    "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                    "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                    "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                    "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                    "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+                  }
+                },
+                {
+                  "id": "node_mobile",
+                  "label": "Khung hình Mobile",
+                  "sub": "@media max-width: 768px",
+                  "badge": "MOBILE",
+                  "variant": "phone",
+                  "x": 380,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Responsive Media Query",
+                    "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                    "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                    "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                    "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                    "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                    "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                    "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_html_container",
+                  "from": "node_html",
+                  "to": "node_container",
+                  "direction": "one_way",
+                  "label": "1. Áp display: flex",
+                  "labelOffset": [
+                    -78,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_container_items",
+                  "from": "node_container",
+                  "to": "node_items",
+                  "direction": "one_way",
+                  "label": "2. Dàn ngang & Căn lề",
+                  "labelOffset": [
+                    0,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e_items_mobile",
+                  "from": "node_items",
+                  "to": "node_mobile",
+                  "direction": "one_way",
+                  "label": "3. Co giãn Responsive",
+                  "labelOffset": [
+                    85,
+                    10
+                  ]
+                },
+                {
+                  "id": "e_container_mobile",
+                  "from": "node_container",
+                  "to": "node_mobile",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "@media <= 768px",
+                  "labelOffset": [
+                    -52,
+                    42
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Khung HTML & Quy tắc CSS"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Flex Container & Breakpoint"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Thẻ con & Màn hình Mobile"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "l3-3-justify",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "CĂN CHỈNH",
+          "short_label": "justify-content",
+          "title": "3. Căn đều các Flex Item với justify-content & gap",
+          "prompt": "Dùng justify-content: space-between để đẩy các thẻ con tản đều theo chiều ngang, kết hợp gap: 16px để các thẻ không dính sát vào nhau.",
+          "what_changed": "Flex Container căn đều 3 thẻ con (Flex Item) trên cùng một hàng ngang.",
+          "next_label": "Tiếp: Xuống dòng & Mobile",
+          "config": {
+            "visible_nodes": [
+              "node_html",
+              "node_container",
+              "node_items"
+            ],
+            "visible_edges": [
+              "e_html_container",
+              "e_container_items"
+            ],
+            "active_edges": [
+              "e_container_items"
+            ],
+            "metrics": [
+              {
+                "k": "justify-content",
+                "v": "space-between"
+              },
+              {
+                "k": "gap",
+                "v": "16 px"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "node_html",
+                  "label": "Khung thẻ HTML",
+                  "sub": "<div class=\"cards\">",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "HTML Block Container",
+                    "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                    "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                    "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                    "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                    "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                    "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                    "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+                  }
+                },
+                {
+                  "id": "node_container",
+                  "label": "Flex Container",
+                  "sub": "display: flex",
+                  "badge": "FLEX",
+                  "variant": "flex_container",
+                  "x": 225,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Container (Parent)",
+                    "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                    "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                    "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                    "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                    "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                    "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                    "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+                  }
+                },
+                {
+                  "id": "node_items",
+                  "label": "Các Flex Item",
+                  "sub": "3 thẻ con",
+                  "badge": "ITEMS",
+                  "variant": "flex_items",
+                  "x": 530,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Items (Children)",
+                    "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                    "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                    "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                    "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                    "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                    "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                    "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+                  }
+                },
+                {
+                  "id": "node_mobile",
+                  "label": "Khung hình Mobile",
+                  "sub": "@media max-width: 768px",
+                  "badge": "MOBILE",
+                  "variant": "phone",
+                  "x": 380,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Responsive Media Query",
+                    "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                    "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                    "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                    "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                    "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                    "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                    "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_html_container",
+                  "from": "node_html",
+                  "to": "node_container",
+                  "direction": "one_way",
+                  "label": "1. Áp display: flex",
+                  "labelOffset": [
+                    -78,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_container_items",
+                  "from": "node_container",
+                  "to": "node_items",
+                  "direction": "one_way",
+                  "label": "2. Dàn ngang & Căn lề",
+                  "labelOffset": [
+                    0,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e_items_mobile",
+                  "from": "node_items",
+                  "to": "node_mobile",
+                  "direction": "one_way",
+                  "label": "3. Co giãn Responsive",
+                  "labelOffset": [
+                    85,
+                    10
+                  ]
+                },
+                {
+                  "id": "e_container_mobile",
+                  "from": "node_container",
+                  "to": "node_mobile",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "@media <= 768px",
+                  "labelOffset": [
+                    -52,
+                    42
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Khung HTML & Quy tắc CSS"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Flex Container & Breakpoint"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Thẻ con & Màn hình Mobile"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "l3-4-wrap",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "RESPONSIVE",
+          "short_label": "Xuống dòng & Mobile",
+          "title": "4. Tự xuống dòng với flex-wrap & @media Mobile",
+          "prompt": "Trên màn hình điện thoại (<= 768px), nếu giữ nguyên 3 thẻ trên 1 hàng sẽ bị chật. Bật flex-wrap: wrap hoặc @media đổi flex-direction: column để thẻ xếp dọc gọn gàng.",
+          "what_changed": "Khi thu nhỏ về Khung hình Mobile, quy tắc @media chuyển các thẻ con sang xếp dọc chống tràn màn hình.",
+          "next_label": "Tiếp: Tổng kết",
+          "config": {
+            "visible_nodes": [
+              "node_html",
+              "node_container",
+              "node_items",
+              "node_mobile"
+            ],
+            "visible_edges": [
+              "e_html_container",
+              "e_container_items",
+              "e_items_mobile",
+              "e_container_mobile"
+            ],
+            "active_edges": [
+              "e_items_mobile"
+            ],
+            "metrics": [
+              {
+                "k": "flex-wrap",
+                "v": "wrap"
+              },
+              {
+                "k": "Mobile <=768px",
+                "v": "column"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "node_html",
+                  "label": "Khung thẻ HTML",
+                  "sub": "<div class=\"cards\">",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "HTML Block Container",
+                    "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                    "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                    "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                    "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                    "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                    "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                    "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+                  }
+                },
+                {
+                  "id": "node_container",
+                  "label": "Flex Container",
+                  "sub": "display: flex",
+                  "badge": "FLEX",
+                  "variant": "flex_container",
+                  "x": 225,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Container (Parent)",
+                    "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                    "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                    "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                    "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                    "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                    "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                    "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+                  }
+                },
+                {
+                  "id": "node_items",
+                  "label": "Các Flex Item",
+                  "sub": "3 thẻ con",
+                  "badge": "ITEMS",
+                  "variant": "flex_items",
+                  "x": 530,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Items (Children)",
+                    "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                    "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                    "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                    "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                    "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                    "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                    "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+                  }
+                },
+                {
+                  "id": "node_mobile",
+                  "label": "Khung hình Mobile",
+                  "sub": "@media max-width: 768px",
+                  "badge": "MOBILE",
+                  "variant": "phone",
+                  "x": 380,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Responsive Media Query",
+                    "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                    "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                    "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                    "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                    "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                    "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                    "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_html_container",
+                  "from": "node_html",
+                  "to": "node_container",
+                  "direction": "one_way",
+                  "label": "1. Áp display: flex",
+                  "labelOffset": [
+                    -78,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_container_items",
+                  "from": "node_container",
+                  "to": "node_items",
+                  "direction": "one_way",
+                  "label": "2. Dàn ngang & Căn lề",
+                  "labelOffset": [
+                    0,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e_items_mobile",
+                  "from": "node_items",
+                  "to": "node_mobile",
+                  "direction": "one_way",
+                  "label": "3. Co giãn Responsive",
+                  "labelOffset": [
+                    85,
+                    10
+                  ]
+                },
+                {
+                  "id": "e_container_mobile",
+                  "from": "node_container",
+                  "to": "node_mobile",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "@media <= 768px",
+                  "labelOffset": [
+                    -52,
+                    42
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Khung HTML & Quy tắc CSS"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Flex Container & Breakpoint"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Thẻ con & Màn hình Mobile"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "l3-5-recap",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "TỔNG KẾT",
+          "short_label": "Tổng kết",
+          "title": "5. Tổng kết bộ công thức Flexbox Responsive",
+          "prompt": "Quy trình chuẩn để dàn trang hiện đại: Bọc khung cha → Bật display: flex → Căn bằng justify-content & gap → Dùng flex-wrap hoặc @media cho Mobile.",
+          "key_idea": "Gắn display: flex ở thẻ cha (.cards) để xếp ngang các thẻ con; kết hợp flex-wrap: wrap và @media (max-width: 768px) để web đẹp trên cả máy tính lẫn điện thoại.",
+          "next_label": "Sang Thực hành",
+          "config": {
+            "visible_nodes": [
+              "node_html",
+              "node_container",
+              "node_items",
+              "node_mobile"
+            ],
+            "visible_edges": [
+              "e_html_container",
+              "e_container_items",
+              "e_items_mobile",
+              "e_container_mobile"
+            ],
+            "active_edges": [
+              "e_container_items",
+              "e_items_mobile"
+            ],
+            "metrics": [
+              {
+                "k": "Desktop",
+                "v": "row (3 cột)"
+              },
+              {
+                "k": "Mobile",
+                "v": "column (1 cột)"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "node_html",
+                  "label": "Khung thẻ HTML",
+                  "sub": "<div class=\"cards\">",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "HTML Block Container",
+                    "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                    "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                    "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                    "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                    "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                    "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                    "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+                  }
+                },
+                {
+                  "id": "node_container",
+                  "label": "Flex Container",
+                  "sub": "display: flex",
+                  "badge": "FLEX",
+                  "variant": "flex_container",
+                  "x": 225,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Container (Parent)",
+                    "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                    "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                    "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                    "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                    "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                    "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                    "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+                  }
+                },
+                {
+                  "id": "node_items",
+                  "label": "Các Flex Item",
+                  "sub": "3 thẻ con",
+                  "badge": "ITEMS",
+                  "variant": "flex_items",
+                  "x": 530,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Flex Items (Children)",
+                    "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                    "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                    "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                    "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                    "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                    "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                    "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+                  }
+                },
+                {
+                  "id": "node_mobile",
+                  "label": "Khung hình Mobile",
+                  "sub": "@media max-width: 768px",
+                  "badge": "MOBILE",
+                  "variant": "phone",
+                  "x": 380,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Responsive Media Query",
+                    "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                    "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                    "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                    "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                    "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                    "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                    "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_html_container",
+                  "from": "node_html",
+                  "to": "node_container",
+                  "direction": "one_way",
+                  "label": "1. Áp display: flex",
+                  "labelOffset": [
+                    -78,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_container_items",
+                  "from": "node_container",
+                  "to": "node_items",
+                  "direction": "one_way",
+                  "label": "2. Dàn ngang & Căn lề",
+                  "labelOffset": [
+                    0,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e_items_mobile",
+                  "from": "node_items",
+                  "to": "node_mobile",
+                  "direction": "one_way",
+                  "label": "3. Co giãn Responsive",
+                  "labelOffset": [
+                    85,
+                    10
+                  ]
+                },
+                {
+                  "id": "e_container_mobile",
+                  "from": "node_container",
+                  "to": "node_mobile",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "@media <= 768px",
+                  "labelOffset": [
+                    -52,
+                    42
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Khung HTML & Quy tắc CSS"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Flex Container & Breakpoint"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Thẻ con & Màn hình Mobile"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "p3-1-puzzle",
+          "mode_group": "practice",
+          "type": "puzzle_block",
+          "primm": "investigate",
+          "badge": "GHÉP LỆNH",
+          "short_label": "Ghép display: flex",
+          "title": "1. Ghép lệnh CSS bật chế độ Flexbox cho khung cha",
+          "prompt": "Chạm vào các mảnh theo đúng thứ tự để tạo quy tắc biến khung cha thành Flex Container (nhận +10 Xu).",
+          "what_changed": "Hoàn thành đúng cú pháp display: flex; để nhận ngay +10 Xu CLB.",
+          "coins": 10,
+          "next_label": "Tiếp: Thử thách 2 thẻ",
+          "config": {
+            "tokens": [
+              "display",
+              ":",
+              "flex",
+              ";",
+              "block",
+              "="
+            ],
+            "expected": [
+              "display",
+              ":",
+              "flex",
+              ";"
+            ],
+            "hintWrong": "Cú pháp CSS chuẩn là: display: flex; — dùng dấu hai chấm ':' và kết thúc bằng ';', bỏ qua 'block' và '='.",
+            "previewHtml": "<div style='display:flex;gap:8px;'><div style='flex:1;padding:8px 10px;background:#ecfdf5;border:1px solid #0f6256;border-radius:6px;text-align:center;font-weight:600;'>Thẻ 1</div><div style='flex:1;padding:8px 10px;background:#ecfdf5;border:1px solid #0f6256;border-radius:6px;text-align:center;font-weight:600;'>Thẻ 2</div></div>"
+          }
+        },
+        {
+          "id": "p3-2-challenge",
+          "mode_group": "practice",
+          "type": "challenge",
+          "primm": "make",
+          "badge": "THỬ THÁCH",
+          "short_label": "Tạo thanh 2 thẻ",
+          "title": "2. Thử thách nhận Xu: Tạo thanh 2 thẻ bằng Flexbox",
+          "prompt": "Hoàn thiện đoạn code có thẻ <style> chứa display: flex; cho .row và đủ 2 thẻ <div class=\"card\"> có chữ bên trong để xếp ngang nhau.",
+          "what_changed": "Hệ thống tự kiểm tra DOM & CSS trong Sandbox để cộng +20 Xu CLB (tổng 30 Xu).",
+          "coins": 20,
+          "next_label": "Sang Thử nghiệm",
+          "config": {
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Bố Cục Flexbox 2 Thẻ</title>\n  <style>\n    .row {\n      /* Thêm display: flex; và gap: 12px; tại đây */\n    }\n    .card {\n      flex: 1;\n      padding: 12px;\n      border: 2px solid #0f6256;\n      border-radius: 8px;\n      background: #f0fdf4;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"row\">\n    <div class=\"card\">Thẻ 1: Giới thiệu</div>\n    <!-- Thêm thẻ <div class=\"card\"> thứ 2 bên dưới -->\n  </div>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "display: flex; gap: 12px;",
+                "insert": "display: flex; gap: 12px;"
+              },
+              {
+                "label": "<div class=\"card\">...</div>",
+                "insert": "\n  <div class=\"card\">Thẻ 2: Kỹ năng</div>"
+              }
+            ],
+            "testCases": [
+              {
+                "description": "Có thẻ <style> chứa quy tắc display: flex;",
+                "selector": "style",
+                "requireText": true,
+                "textIncludes": "flex"
+              },
+              {
+                "description": "Có khung cha <div class=\"row\"> bao ngoài",
+                "selector": ".row",
+                "requireText": true
+              },
+              {
+                "description": "Có đủ 2 thẻ <div class=\"card\"> kèm nội dung chữ",
+                "selector": ".card",
+                "minCount": 2,
+                "requireText": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "d3-flexbox-lab",
+          "mode_group": "design_lab",
+          "type": "flexbox_lab",
+          "primm": "investigate",
+          "badge": "THÍ NGHIỆM",
+          "short_label": "Flexbox & Mobile",
+          "title": "Phòng thí nghiệm Flexbox & Khung hình Mobile",
+          "prompt": "Thử thay đổi flex-direction, justify-content và chuyển đổi giữa Desktop / Mobile để quan sát 3 thẻ tự sắp xếp trực tiếp.",
+          "what_changed": "Mỗi lần đổi thông số hoặc khung hình, mã CSS và vị trí các Flex Item cập nhật ngay lập tức.",
+          "config": {
+            "default_direction": "row",
+            "default_justify": "space-between",
+            "default_viewport": "desktop"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "l3-1-stack",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "VẤN ĐỀ",
+      "short_label": "Xếp chồng dọc",
+      "title": "1. Ban đầu: Các thẻ <div> tự xếp chồng dọc",
+      "prompt": "Khi bạn đặt 3 thẻ <div class=\"card\"> bên trong <div class=\"cards\">, trình duyệt mặc định xếp mỗi thẻ nằm trọn 1 hàng từ trên xuống dưới.",
+      "what_changed": "Khung thẻ HTML xuất hiện với 3 thẻ con ở trạng thái mặc định (block) xếp dọc.",
+      "next_label": "Tiếp: Bật Flexbox",
+      "config": {
+        "visible_nodes": [
+          "node_html"
+        ],
+        "visible_edges": [],
+        "active_edges": [],
+        "metrics": [
+          {
+            "k": "display",
+            "v": "block"
+          },
+          {
+            "k": "Số cột",
+            "v": "1 cột dọc"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "node_html",
+              "label": "Khung thẻ HTML",
+              "sub": "<div class=\"cards\">",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 225,
+              "detail": {
+                "en_term": "HTML Block Container",
+                "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+              }
+            },
+            {
+              "id": "node_container",
+              "label": "Flex Container",
+              "sub": "display: flex",
+              "badge": "FLEX",
+              "variant": "flex_container",
+              "x": 225,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Container (Parent)",
+                "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+              }
+            },
+            {
+              "id": "node_items",
+              "label": "Các Flex Item",
+              "sub": "3 thẻ con",
+              "badge": "ITEMS",
+              "variant": "flex_items",
+              "x": 530,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Items (Children)",
+                "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+              }
+            },
+            {
+              "id": "node_mobile",
+              "label": "Khung hình Mobile",
+              "sub": "@media max-width: 768px",
+              "badge": "MOBILE",
+              "variant": "phone",
+              "x": 380,
+              "y": 225,
+              "detail": {
+                "en_term": "Responsive Media Query",
+                "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_html_container",
+              "from": "node_html",
+              "to": "node_container",
+              "direction": "one_way",
+              "label": "1. Áp display: flex",
+              "labelOffset": [
+                -78,
+                -14
+              ]
+            },
+            {
+              "id": "e_container_items",
+              "from": "node_container",
+              "to": "node_items",
+              "direction": "one_way",
+              "label": "2. Dàn ngang & Căn lề",
+              "labelOffset": [
+                0,
+                -16
+              ]
+            },
+            {
+              "id": "e_items_mobile",
+              "from": "node_items",
+              "to": "node_mobile",
+              "direction": "one_way",
+              "label": "3. Co giãn Responsive",
+              "labelOffset": [
+                85,
+                10
+              ]
+            },
+            {
+              "id": "e_container_mobile",
+              "from": "node_container",
+              "to": "node_mobile",
+              "direction": "none",
+              "style": "dashed",
+              "label": "@media <= 768px",
+              "labelOffset": [
+                -52,
+                42
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Khung HTML & Quy tắc CSS"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Flex Container & Breakpoint"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Thẻ con & Màn hình Mobile"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l3-2-flex",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "KÍCH HOẠT",
+      "short_label": "display: flex",
+      "title": "2. Kích hoạt Flex Container bằng display: flex",
+      "prompt": "Chỉ cần thêm display: flex; vào lớp cha .cards, trình duyệt lập tức biến nó thành Flex Container và kéo các thẻ con lên cùng một hàng ngang.",
+      "what_changed": "Quy tắc display: flex biến khung cha thành Flex Container điều phối trục ngang.",
+      "next_label": "Tiếp: Căn khoảng trống",
+      "config": {
+        "visible_nodes": [
+          "node_html",
+          "node_container"
+        ],
+        "visible_edges": [
+          "e_html_container"
+        ],
+        "active_edges": [
+          "e_html_container"
+        ],
+        "metrics": [
+          {
+            "k": "display",
+            "v": "flex"
+          },
+          {
+            "k": "flex-direction",
+            "v": "row"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "node_html",
+              "label": "Khung thẻ HTML",
+              "sub": "<div class=\"cards\">",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 225,
+              "detail": {
+                "en_term": "HTML Block Container",
+                "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+              }
+            },
+            {
+              "id": "node_container",
+              "label": "Flex Container",
+              "sub": "display: flex",
+              "badge": "FLEX",
+              "variant": "flex_container",
+              "x": 225,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Container (Parent)",
+                "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+              }
+            },
+            {
+              "id": "node_items",
+              "label": "Các Flex Item",
+              "sub": "3 thẻ con",
+              "badge": "ITEMS",
+              "variant": "flex_items",
+              "x": 530,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Items (Children)",
+                "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+              }
+            },
+            {
+              "id": "node_mobile",
+              "label": "Khung hình Mobile",
+              "sub": "@media max-width: 768px",
+              "badge": "MOBILE",
+              "variant": "phone",
+              "x": 380,
+              "y": 225,
+              "detail": {
+                "en_term": "Responsive Media Query",
+                "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_html_container",
+              "from": "node_html",
+              "to": "node_container",
+              "direction": "one_way",
+              "label": "1. Áp display: flex",
+              "labelOffset": [
+                -78,
+                -14
+              ]
+            },
+            {
+              "id": "e_container_items",
+              "from": "node_container",
+              "to": "node_items",
+              "direction": "one_way",
+              "label": "2. Dàn ngang & Căn lề",
+              "labelOffset": [
+                0,
+                -16
+              ]
+            },
+            {
+              "id": "e_items_mobile",
+              "from": "node_items",
+              "to": "node_mobile",
+              "direction": "one_way",
+              "label": "3. Co giãn Responsive",
+              "labelOffset": [
+                85,
+                10
+              ]
+            },
+            {
+              "id": "e_container_mobile",
+              "from": "node_container",
+              "to": "node_mobile",
+              "direction": "none",
+              "style": "dashed",
+              "label": "@media <= 768px",
+              "labelOffset": [
+                -52,
+                42
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Khung HTML & Quy tắc CSS"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Flex Container & Breakpoint"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Thẻ con & Màn hình Mobile"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l3-3-justify",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "CĂN CHỈNH",
+      "short_label": "justify-content",
+      "title": "3. Căn đều các Flex Item với justify-content & gap",
+      "prompt": "Dùng justify-content: space-between để đẩy các thẻ con tản đều theo chiều ngang, kết hợp gap: 16px để các thẻ không dính sát vào nhau.",
+      "what_changed": "Flex Container căn đều 3 thẻ con (Flex Item) trên cùng một hàng ngang.",
+      "next_label": "Tiếp: Xuống dòng & Mobile",
+      "config": {
+        "visible_nodes": [
+          "node_html",
+          "node_container",
+          "node_items"
+        ],
+        "visible_edges": [
+          "e_html_container",
+          "e_container_items"
+        ],
+        "active_edges": [
+          "e_container_items"
+        ],
+        "metrics": [
+          {
+            "k": "justify-content",
+            "v": "space-between"
+          },
+          {
+            "k": "gap",
+            "v": "16 px"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "node_html",
+              "label": "Khung thẻ HTML",
+              "sub": "<div class=\"cards\">",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 225,
+              "detail": {
+                "en_term": "HTML Block Container",
+                "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+              }
+            },
+            {
+              "id": "node_container",
+              "label": "Flex Container",
+              "sub": "display: flex",
+              "badge": "FLEX",
+              "variant": "flex_container",
+              "x": 225,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Container (Parent)",
+                "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+              }
+            },
+            {
+              "id": "node_items",
+              "label": "Các Flex Item",
+              "sub": "3 thẻ con",
+              "badge": "ITEMS",
+              "variant": "flex_items",
+              "x": 530,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Items (Children)",
+                "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+              }
+            },
+            {
+              "id": "node_mobile",
+              "label": "Khung hình Mobile",
+              "sub": "@media max-width: 768px",
+              "badge": "MOBILE",
+              "variant": "phone",
+              "x": 380,
+              "y": 225,
+              "detail": {
+                "en_term": "Responsive Media Query",
+                "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_html_container",
+              "from": "node_html",
+              "to": "node_container",
+              "direction": "one_way",
+              "label": "1. Áp display: flex",
+              "labelOffset": [
+                -78,
+                -14
+              ]
+            },
+            {
+              "id": "e_container_items",
+              "from": "node_container",
+              "to": "node_items",
+              "direction": "one_way",
+              "label": "2. Dàn ngang & Căn lề",
+              "labelOffset": [
+                0,
+                -16
+              ]
+            },
+            {
+              "id": "e_items_mobile",
+              "from": "node_items",
+              "to": "node_mobile",
+              "direction": "one_way",
+              "label": "3. Co giãn Responsive",
+              "labelOffset": [
+                85,
+                10
+              ]
+            },
+            {
+              "id": "e_container_mobile",
+              "from": "node_container",
+              "to": "node_mobile",
+              "direction": "none",
+              "style": "dashed",
+              "label": "@media <= 768px",
+              "labelOffset": [
+                -52,
+                42
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Khung HTML & Quy tắc CSS"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Flex Container & Breakpoint"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Thẻ con & Màn hình Mobile"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l3-4-wrap",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "RESPONSIVE",
+      "short_label": "Xuống dòng & Mobile",
+      "title": "4. Tự xuống dòng với flex-wrap & @media Mobile",
+      "prompt": "Trên màn hình điện thoại (<= 768px), nếu giữ nguyên 3 thẻ trên 1 hàng sẽ bị chật. Bật flex-wrap: wrap hoặc @media đổi flex-direction: column để thẻ xếp dọc gọn gàng.",
+      "what_changed": "Khi thu nhỏ về Khung hình Mobile, quy tắc @media chuyển các thẻ con sang xếp dọc chống tràn màn hình.",
+      "next_label": "Tiếp: Tổng kết",
+      "config": {
+        "visible_nodes": [
+          "node_html",
+          "node_container",
+          "node_items",
+          "node_mobile"
+        ],
+        "visible_edges": [
+          "e_html_container",
+          "e_container_items",
+          "e_items_mobile",
+          "e_container_mobile"
+        ],
+        "active_edges": [
+          "e_items_mobile"
+        ],
+        "metrics": [
+          {
+            "k": "flex-wrap",
+            "v": "wrap"
+          },
+          {
+            "k": "Mobile <=768px",
+            "v": "column"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "node_html",
+              "label": "Khung thẻ HTML",
+              "sub": "<div class=\"cards\">",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 225,
+              "detail": {
+                "en_term": "HTML Block Container",
+                "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+              }
+            },
+            {
+              "id": "node_container",
+              "label": "Flex Container",
+              "sub": "display: flex",
+              "badge": "FLEX",
+              "variant": "flex_container",
+              "x": 225,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Container (Parent)",
+                "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+              }
+            },
+            {
+              "id": "node_items",
+              "label": "Các Flex Item",
+              "sub": "3 thẻ con",
+              "badge": "ITEMS",
+              "variant": "flex_items",
+              "x": 530,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Items (Children)",
+                "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+              }
+            },
+            {
+              "id": "node_mobile",
+              "label": "Khung hình Mobile",
+              "sub": "@media max-width: 768px",
+              "badge": "MOBILE",
+              "variant": "phone",
+              "x": 380,
+              "y": 225,
+              "detail": {
+                "en_term": "Responsive Media Query",
+                "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_html_container",
+              "from": "node_html",
+              "to": "node_container",
+              "direction": "one_way",
+              "label": "1. Áp display: flex",
+              "labelOffset": [
+                -78,
+                -14
+              ]
+            },
+            {
+              "id": "e_container_items",
+              "from": "node_container",
+              "to": "node_items",
+              "direction": "one_way",
+              "label": "2. Dàn ngang & Căn lề",
+              "labelOffset": [
+                0,
+                -16
+              ]
+            },
+            {
+              "id": "e_items_mobile",
+              "from": "node_items",
+              "to": "node_mobile",
+              "direction": "one_way",
+              "label": "3. Co giãn Responsive",
+              "labelOffset": [
+                85,
+                10
+              ]
+            },
+            {
+              "id": "e_container_mobile",
+              "from": "node_container",
+              "to": "node_mobile",
+              "direction": "none",
+              "style": "dashed",
+              "label": "@media <= 768px",
+              "labelOffset": [
+                -52,
+                42
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Khung HTML & Quy tắc CSS"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Flex Container & Breakpoint"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Thẻ con & Màn hình Mobile"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l3-5-recap",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "TỔNG KẾT",
+      "short_label": "Tổng kết",
+      "title": "5. Tổng kết bộ công thức Flexbox Responsive",
+      "prompt": "Quy trình chuẩn để dàn trang hiện đại: Bọc khung cha → Bật display: flex → Căn bằng justify-content & gap → Dùng flex-wrap hoặc @media cho Mobile.",
+      "key_idea": "Gắn display: flex ở thẻ cha (.cards) để xếp ngang các thẻ con; kết hợp flex-wrap: wrap và @media (max-width: 768px) để web đẹp trên cả máy tính lẫn điện thoại.",
+      "next_label": "Sang Thực hành",
+      "config": {
+        "visible_nodes": [
+          "node_html",
+          "node_container",
+          "node_items",
+          "node_mobile"
+        ],
+        "visible_edges": [
+          "e_html_container",
+          "e_container_items",
+          "e_items_mobile",
+          "e_container_mobile"
+        ],
+        "active_edges": [
+          "e_container_items",
+          "e_items_mobile"
+        ],
+        "metrics": [
+          {
+            "k": "Desktop",
+            "v": "row (3 cột)"
+          },
+          {
+            "k": "Mobile",
+            "v": "column (1 cột)"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "node_html",
+              "label": "Khung thẻ HTML",
+              "sub": "<div class=\"cards\">",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 225,
+              "detail": {
+                "en_term": "HTML Block Container",
+                "concept": "Thẻ <div> bọc ngoài nhóm các thẻ nội dung; mặc định mỗi <div> là khối block xếp chồng dọc từ trên xuống dưới.",
+                "purpose": "Tạo cấu trúc cha–con rõ ràng để CSS có thể nhắm mục tiêu vào khung bọc ngoài và điều khiển toàn bộ thẻ con.",
+                "input": "Các thẻ con bên trong như thẻ giới thiệu, hình ảnh hoặc nút bấm.",
+                "output": "Một khung cha đồng nhất sẵn sàng nhận quy tắc Flexbox từ CSS.",
+                "snippet": "<div class=\"cards\">\n  <div class=\"card\">Thẻ 1</div>\n  <div class=\"card\">Thẻ 2</div>\n  <div class=\"card\">Thẻ 3</div>\n</div>",
+                "key_note": "Nếu chưa gắn display: flex cho thẻ cha, các thẻ con sẽ luôn nằm mỗi thẻ một dòng.",
+                "common_mistake": "Bỏ quên thẻ bọc cha <div class=\"cards\"> hoặc đặt các thẻ con nằm ngoài thẻ cha khiến display: flex không có tác dụng."
+              }
+            },
+            {
+              "id": "node_container",
+              "label": "Flex Container",
+              "sub": "display: flex",
+              "badge": "FLEX",
+              "variant": "flex_container",
+              "x": 225,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Container (Parent)",
+                "concept": "Phần tử cha được kích hoạt display: flex để đóng vai trò bộ điều phối trục ngang và khoảng cách cho các phần tử con trực tiếp.",
+                "purpose": "Quyết định hướng xếp (flex-direction), căn chỉnh trục chính (justify-content), khoảng hở (gap) và chế độ xuống dòng (flex-wrap).",
+                "input": "Các thuộc tính Flexbox khai báo trên selector cha (.cards).",
+                "output": "Hệ trục Main Axis & Cross Axis điều khiển vị trí toàn bộ thẻ con.",
+                "snippet": ".cards {\n  display: flex;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 16px;\n}",
+                "key_note": "display: flex chỉ tác động tới các phần tử con trực tiếp (direct children) nằm ngay bên trong nó.",
+                "common_mistake": "Viết nhầm display: flex vào class của thẻ con (.card) thay vì class của thẻ cha (.cards)."
+              }
+            },
+            {
+              "id": "node_items",
+              "label": "Các Flex Item",
+              "sub": "3 thẻ con",
+              "badge": "ITEMS",
+              "variant": "flex_items",
+              "x": 530,
+              "y": 115,
+              "detail": {
+                "en_term": "Flex Items (Children)",
+                "concept": "Các phần tử con trực tiếp nằm trong Flex Container, tự động chuyển sang xếp ngang theo hàng và chia sẻ không gian linh hoạt.",
+                "purpose": "Hiển thị các thẻ thông tin song song nhau, tự co giãn độ rộng theo flex: 1 hoặc tự rớt xuống hàng mới khi hết chỗ.",
+                "input": "Quy tắc bố cục từ Flex Container và thuộc tính riêng trên từng thẻ (như flex: 1, min-width).",
+                "output": "3 thẻ con dàn đều đẹp mắt trên một hoặc nhiều hàng.",
+                "snippet": ".card {\n  flex: 1 1 220px;\n  padding: 16px;\n  border-radius: 10px;\n}",
+                "key_note": "Kết hợp flex-wrap: wrap với min-width hoặc flex-basis giúp thẻ tự xuống hàng mà không bị bóp méo chữ.",
+                "common_mistake": "Đặt chiều rộng cố định quá lớn cho từng .card mà quên flex-wrap: wrap khiến các thẻ tràn ngang khỏi màn hình."
+              }
+            },
+            {
+              "id": "node_mobile",
+              "label": "Khung hình Mobile",
+              "sub": "@media max-width: 768px",
+              "badge": "MOBILE",
+              "variant": "phone",
+              "x": 380,
+              "y": 225,
+              "detail": {
+                "en_term": "Responsive Media Query",
+                "concept": "Quy tắc CSS có điều kiện kích hoạt khi độ rộng màn hình nhỏ hơn hoặc bằng mốc quy định (768px cho điện thoại/tablet dọc).",
+                "purpose": "Chuyển hướng bố cục từ hàng ngang (row) sang cột dọc (column) để nội dung đọc dễ dàng, không bị tràn ngang.",
+                "input": "Kích thước khung nhìn (viewport width) từ thiết bị người dùng.",
+                "output": "Bố cục tự thích ứng mượt mà trên cả Desktop lẫn điện thoại.",
+                "snippet": "@media (max-width: 768px) {\n  .cards {\n    flex-direction: column;\n  }\n}",
+                "key_note": "Luôn kiểm tra thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> để @media hoạt động đúng trên điện thoại.",
+                "common_mistake": "Viết @media (max-width: 768px) ở phía trên CSS desktop khiến quy tắc chung ghi đè mất bố cục Mobile, hoặc quên thẻ meta viewport."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_html_container",
+              "from": "node_html",
+              "to": "node_container",
+              "direction": "one_way",
+              "label": "1. Áp display: flex",
+              "labelOffset": [
+                -78,
+                -14
+              ]
+            },
+            {
+              "id": "e_container_items",
+              "from": "node_container",
+              "to": "node_items",
+              "direction": "one_way",
+              "label": "2. Dàn ngang & Căn lề",
+              "labelOffset": [
+                0,
+                -16
+              ]
+            },
+            {
+              "id": "e_items_mobile",
+              "from": "node_items",
+              "to": "node_mobile",
+              "direction": "one_way",
+              "label": "3. Co giãn Responsive",
+              "labelOffset": [
+                85,
+                10
+              ]
+            },
+            {
+              "id": "e_container_mobile",
+              "from": "node_container",
+              "to": "node_mobile",
+              "direction": "none",
+              "style": "dashed",
+              "label": "@media <= 768px",
+              "labelOffset": [
+                -52,
+                42
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Khung HTML & Quy tắc CSS"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Flex Container & Breakpoint"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Thẻ con & Màn hình Mobile"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "p3-1-puzzle",
+      "mode_group": "practice",
+      "type": "puzzle_block",
+      "primm": "investigate",
+      "badge": "GHÉP LỆNH",
+      "short_label": "Ghép display: flex",
+      "title": "1. Ghép lệnh CSS bật chế độ Flexbox cho khung cha",
+      "prompt": "Chạm vào các mảnh theo đúng thứ tự để tạo quy tắc biến khung cha thành Flex Container (nhận +10 Xu).",
+      "what_changed": "Hoàn thành đúng cú pháp display: flex; để nhận ngay +10 Xu CLB.",
+      "coins": 10,
+      "next_label": "Tiếp: Thử thách 2 thẻ",
+      "config": {
+        "tokens": [
+          "display",
+          ":",
+          "flex",
+          ";",
+          "block",
+          "="
+        ],
+        "expected": [
+          "display",
+          ":",
+          "flex",
+          ";"
+        ],
+        "hintWrong": "Cú pháp CSS chuẩn là: display: flex; — dùng dấu hai chấm ':' và kết thúc bằng ';', bỏ qua 'block' và '='.",
+        "previewHtml": "<div style='display:flex;gap:8px;'><div style='flex:1;padding:8px 10px;background:#ecfdf5;border:1px solid #0f6256;border-radius:6px;text-align:center;font-weight:600;'>Thẻ 1</div><div style='flex:1;padding:8px 10px;background:#ecfdf5;border:1px solid #0f6256;border-radius:6px;text-align:center;font-weight:600;'>Thẻ 2</div></div>"
+      }
+    },
+    {
+      "id": "p3-2-challenge",
+      "mode_group": "practice",
+      "type": "challenge",
+      "primm": "make",
+      "badge": "THỬ THÁCH",
+      "short_label": "Tạo thanh 2 thẻ",
+      "title": "2. Thử thách nhận Xu: Tạo thanh 2 thẻ bằng Flexbox",
+      "prompt": "Hoàn thiện đoạn code có thẻ <style> chứa display: flex; cho .row và đủ 2 thẻ <div class=\"card\"> có chữ bên trong để xếp ngang nhau.",
+      "what_changed": "Hệ thống tự kiểm tra DOM & CSS trong Sandbox để cộng +20 Xu CLB (tổng 30 Xu).",
+      "coins": 20,
+      "next_label": "Sang Thử nghiệm",
+      "config": {
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Bố Cục Flexbox 2 Thẻ</title>\n  <style>\n    .row {\n      /* Thêm display: flex; và gap: 12px; tại đây */\n    }\n    .card {\n      flex: 1;\n      padding: 12px;\n      border: 2px solid #0f6256;\n      border-radius: 8px;\n      background: #f0fdf4;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"row\">\n    <div class=\"card\">Thẻ 1: Giới thiệu</div>\n    <!-- Thêm thẻ <div class=\"card\"> thứ 2 bên dưới -->\n  </div>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "display: flex; gap: 12px;",
+            "insert": "display: flex; gap: 12px;"
+          },
+          {
+            "label": "<div class=\"card\">...</div>",
+            "insert": "\n  <div class=\"card\">Thẻ 2: Kỹ năng</div>"
+          }
+        ],
+        "testCases": [
+          {
+            "description": "Có thẻ <style> chứa quy tắc display: flex;",
+            "selector": "style",
+            "requireText": true,
+            "textIncludes": "flex"
+          },
+          {
+            "description": "Có khung cha <div class=\"row\"> bao ngoài",
+            "selector": ".row",
+            "requireText": true
+          },
+          {
+            "description": "Có đủ 2 thẻ <div class=\"card\"> kèm nội dung chữ",
+            "selector": ".card",
+            "minCount": 2,
+            "requireText": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "d3-flexbox-lab",
+      "mode_group": "design_lab",
+      "type": "flexbox_lab",
+      "primm": "investigate",
+      "badge": "THÍ NGHIỆM",
+      "short_label": "Flexbox & Mobile",
+      "title": "Phòng thí nghiệm Flexbox & Khung hình Mobile",
+      "prompt": "Thử thay đổi flex-direction, justify-content và chuyển đổi giữa Desktop / Mobile để quan sát 3 thẻ tự sắp xếp trực tiếp.",
+      "what_changed": "Mỗi lần đổi thông số hoặc khung hình, mã CSS và vị trí các Flex Item cập nhật ngay lập tức.",
+      "config": {
+        "default_direction": "row",
+        "default_justify": "space-between",
+        "default_viewport": "desktop"
+      }
+    }
+  ],
+  "deliverable": {
+    "title": "Bố cục thẻ Flexbox Responsive (index.html)",
+    "filename": "index.html",
+    "mime_type": "text/html",
+    "description": "Tệp HTML/CSS hoàn chỉnh với hàng thẻ Flexbox tự căn đều trên máy tính và tự xếp dọc gọn gàng trên màn hình điện thoại."
+  }
+}

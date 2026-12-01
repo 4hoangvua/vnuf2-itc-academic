@@ -1,0 +1,901 @@
+{
+  "lesson_id": "web-00-request-lifecycle",
+  "chapter_title": "01. Nền tảng Web",
+  "title": "Bài 1: Vòng Đời Của Một Yêu Cầu Web (Trình duyệt → DNS → Máy chủ)",
+  "subtitle": "Khám phá hành trình từng chặng từ trình duyệt tới máy chủ và quay về hiển thị.",
+  "topic": "web",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "audio_tour": {
+    "url": "./assets/audio/web-00-request-lifecycle-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Giới thiệu vòng đời yêu cầu web (155ms)",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 11.35,
+        "caption": "Tra danh bạ mạng DNS tìm địa chỉ IP",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 22.49,
+        "caption": "Mở Sổ tay chi tiết khối Máy chủ DNS",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "node_dns",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 32.03,
+        "caption": "Xem tab Dòng chảy & Ví dụ trong Sổ tay",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "node_dns",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 39.96,
+        "caption": "Thiết lập kết nối & gửi HTTP GET",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_open": false
+      },
+      {
+        "time_sec": 48.94,
+        "caption": "Máy chủ Web hỏi Cơ sở dữ liệu",
+        "mode": "learn",
+        "step_index": 3
+      },
+      {
+        "time_sec": 57.28,
+        "caption": "Phản hồi HTTP 200 OK về trình duyệt",
+        "mode": "learn",
+        "step_index": 4
+      },
+      {
+        "time_sec": 64.32,
+        "caption": "Tổng kết & Chuyển sang Thực hành / Thử nghiệm",
+        "mode": "learn",
+        "step_index": 5
+      }
+    ]
+  },
+  "deliverable": {
+    "title": "Báo cáo đo tốc độ mạng (HTML)",
+    "filename": "request-lifecycle-report.html",
+    "mime_type": "text/html",
+    "description": "Tệp HTML tổng hợp 4 trạm của vòng đời yêu cầu web và kết quả đo độ trễ thực tế."
+  },
+  "learn_outcomes": [
+    "Hiểu chức năng DNS và lý do kết quả được lưu vào bộ nhớ đệm (Cache)",
+    "Biết vì sao thiết lập kết nối TCP + TLS tốn nhiều vòng truyền qua mạng",
+    "Theo dõi trọn luồng: Trình duyệt → Máy chủ Web → Cơ sở dữ liệu → Trình duyệt",
+    "Thấy được thời gian tải trang 155ms thực chất đi đâu (~130ms chờ mạng)",
+    "Phân tích 2 tình huống chậm phổ biến: Truy vấn chậm (Slow Query) & Máy chủ ở xa"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "node_client",
+            "label": "Bạn (Trình duyệt)",
+            "sub": "Mở vnuf2.edu.vn",
+            "badge": "CLIENT",
+            "variant": "browser",
+            "x": 90,
+            "y": 222,
+            "detail": {
+              "en_term": "Client / Web Browser",
+              "concept": "Thiết bị của bạn và trình duyệt (Chrome, Edge, Safari) khởi tạo yêu cầu tải trang web.",
+              "purpose": "Tách tên miền từ URL (vnuf2.edu.vn), gửi yêu cầu HTTP và ghép HTML/CSS/JS thành giao diện.",
+              "input": "Gõ địa chỉ https://vnuf2.edu.vn và nhấn Enter.",
+              "output": "Bản tin HTTP GET gửi đi và trang web hoàn chỉnh hiển thị trên màn hình.",
+              "snippet": "GET / HTTP/2\nHost: vnuf2.edu.vn\nUser-Agent: Chrome",
+              "key_note": "Trong 155ms tải trang, phần lớn thời gian trình duyệt phải chờ gói tin đi về qua mạng.",
+              "common_mistake": "Lầm tưởng trình duyệt tự chứa sẵn nội dung web hoặc tải tức thì mà bỏ qua các bước tra DNS và bắt tay mạng."
+            }
+          },
+          {
+            "id": "node_dns",
+            "label": "Máy chủ DNS",
+            "sub": "Đổi tên miền → IP",
+            "badge": "DNS",
+            "variant": "dns",
+            "x": 247,
+            "y": 112,
+            "detail": {
+              "en_term": "Domain Name System (DNS)",
+              "concept": "Danh bạ của Internet giúp đổi tên miền dễ nhớ (vnuf2.edu.vn) sang địa chỉ IP dạng số.",
+              "purpose": "Tìm địa chỉ IP máy chủ chứa website để trình duyệt biết đường kết nối chính xác.",
+              "input": "Tên miền vnuf2.edu.vn cần tra cứu.",
+              "output": "Địa chỉ IP máy chủ (ví dụ: 103.77.162.22) trong ~20ms.",
+              "snippet": "nslookup vnuf2.edu.vn -> 103.77.162.22 (20ms)",
+              "key_note": "DNS lưu kết quả vào bộ nhớ đệm (Cache) nên các lần mở lại sau gần như mất 0ms.",
+              "common_mistake": "Nhầm máy chủ DNS là nơi lưu trữ tệp HTML của website, trong khi DNS chỉ trả về địa chỉ IP."
+            }
+          },
+          {
+            "id": "node_server",
+            "label": "Máy chủ Web",
+            "sub": "vnuf2.edu.vn",
+            "badge": "WEB",
+            "variant": "server",
+            "x": 403,
+            "y": 112,
+            "detail": {
+              "en_term": "Web Server",
+              "concept": "Máy chủ tiếp nhận yêu cầu HTTP, chạy mã xử lý và đóng gói trang HTML trả về.",
+              "purpose": "Xác thực yêu cầu, hỏi Cơ sở dữ liệu lấy thông tin mới nhất rồi trả về mã HTTP 200 OK.",
+              "input": "Yêu cầu HTTP GET / từ trình duyệt.",
+              "output": "Phản hồi HTTP 200 OK kèm mã nguồn HTML (~20ms tải xuống).",
+              "snippet": "HTTP/2 200 OK\ncontent-type: text/html\n\n<!doctype html>...",
+              "key_note": "Mã xử lý trên máy chủ thường rất nhanh (~40ms), trừ khi bị nghẽn ở bước truy vấn dữ liệu.",
+              "common_mistake": "Nghĩ mọi trang web đều trả về 200 OK ngay; thực tế có thể trả về 302 (chuyển hướng) hoặc 404 (không tìm thấy)."
+            }
+          },
+          {
+            "id": "node_db",
+            "label": "Cơ sở dữ liệu",
+            "sub": "Lưu dữ liệu web",
+            "badge": "CSDL",
+            "variant": "database",
+            "x": 560,
+            "y": 222,
+            "detail": {
+              "en_term": "Database Server",
+              "concept": "Hệ quản trị cơ sở dữ liệu (PostgreSQL/SQL) lưu bài viết, lịch học và tài khoản.",
+              "purpose": "Trả dữ liệu có cấu trúc cho Máy chủ Web để ghép vào trang HTML.",
+              "input": "Câu truy vấn SQL từ Máy chủ Web.",
+              "output": "Các dòng dữ liệu kết quả (~15ms nếu tối ưu tốt).",
+              "snippet": "SELECT title, created_at FROM posts LIMIT 10; -- 15ms",
+              "key_note": "Nếu thiếu chỉ mục (Index) hoặc truy vấn nặng, 15ms có thể vọt lên 420ms+.",
+              "common_mistake": "Cho rằng trang web chậm luôn do mạng yếu, trong khi nguyên nhân hay gặp là truy vấn SQL chưa tối ưu."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_client_dns",
+            "from": "node_client",
+            "to": "node_dns",
+            "direction": "two_way",
+            "label_go": "Hỏi IP",
+            "label_back": "20 ms",
+            "labelOffset": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "e_client_server",
+            "from": "node_client",
+            "to": "node_server",
+            "direction": "two_way",
+            "label_go": "TCP+TLS / GET",
+            "label_back": "200 OK",
+            "labelOffset": [
+              0,
+              22
+            ]
+          },
+          {
+            "id": "e_server_db",
+            "from": "node_server",
+            "to": "node_db",
+            "direction": "two_way",
+            "label_go": "Truy vấn SQL",
+            "label_back": "15 ms",
+            "labelOffset": [
+              0,
+              0
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "label": "Yêu cầu / Bắt tay",
+            "cls": "is-request"
+          },
+          {
+            "label": "DNS / Xử lý máy chủ",
+            "cls": "is-parser"
+          },
+          {
+            "label": "Phản hồi / Cơ sở dữ liệu",
+            "cls": "is-dom"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "l0-1-enter",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "BƯỚC 1",
+          "short_label": "Nhập URL",
+          "title": "1. Gõ vnuf2.edu.vn & Nhấn Enter",
+          "prompt": "Bạn nhập địa chỉ web vào trình duyệt và nhấn Enter. Trình duyệt tách tên miền vnuf2.edu.vn để chuẩn bị tìm máy chủ.",
+          "what_changed": "Khối Bạn (Trình duyệt) khởi tạo yêu cầu tải trang.",
+          "next_label": "Tiếp: Tra DNS",
+          "config": {
+            "visible_nodes": [
+              "node_client"
+            ],
+            "visible_edges": [],
+            "active_edges": [],
+            "metrics": [
+              {
+                "k": "DNS Lookup",
+                "v": "0 ms"
+              },
+              {
+                "k": "Tổng",
+                "v": "0 ms"
+              }
+            ]
+          }
+        },
+        {
+          "id": "l0-2-dns",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "TÌM ĐỊA CHỈ",
+          "short_label": "Tra DNS",
+          "title": "2. Tra địa chỉ IP qua DNS (20ms)",
+          "prompt": "Máy tính không hiểu tên miền chữ, nên trình duyệt hỏi DNS Resolver để đổi vnuf2.edu.vn sang địa chỉ IP.",
+          "what_changed": "Luồng 2 chiều Hỏi IP (cam) → Trả IP (xanh) mất ~20ms (lần sau có DNS Cache gần 0ms).",
+          "next_label": "Tiếp: Kết nối & GET",
+          "config": {
+            "visible_nodes": [
+              "node_client",
+              "node_dns"
+            ],
+            "visible_edges": [
+              "e_client_dns"
+            ],
+            "active_edges": [
+              "e_client_dns"
+            ],
+            "metrics": [
+              {
+                "k": "DNS Lookup",
+                "v": "20 ms"
+              },
+              {
+                "k": "Tổng",
+                "v": "20 ms"
+              }
+            ]
+          }
+        },
+        {
+          "id": "l0-3-connect",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "KẾT NỐI",
+          "short_label": "Kết nối & GET",
+          "title": "3. Bắt tay TCP+TLS & Gửi HTTP GET (60ms)",
+          "prompt": "Trình duyệt và Web Server bắt tay thiết lập kênh bảo mật HTTPS rồi gửi bản tin GET / xin trang chủ.",
+          "what_changed": "Kênh kết nối 2 chiều với Web Server thiết lập xong và gửi yêu cầu GET.",
+          "next_label": "Tiếp: Server & DB",
+          "config": {
+            "visible_nodes": [
+              "node_client",
+              "node_dns",
+              "node_server"
+            ],
+            "visible_edges": [
+              "e_client_dns",
+              "e_client_server"
+            ],
+            "active_edges": [
+              "e_client_server"
+            ],
+            "metrics": [
+              {
+                "k": "DNS",
+                "v": "20 ms"
+              },
+              {
+                "k": "TCP + TLS",
+                "v": "60 ms"
+              },
+              {
+                "k": "Tổng",
+                "v": "80 ms"
+              }
+            ]
+          }
+        },
+        {
+          "id": "l0-4-db",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "TRUY VẤN",
+          "short_label": "Server & DB",
+          "title": "4. Web Server hỏi Database (15ms)",
+          "prompt": "Web Server chạy câu truy vấn SQL sang Database để lấy dữ liệu mới nhất (chậm nếu dính Slow Query).",
+          "what_changed": "Xuất hiện khối Database và luồng hỏi–đáp SQL Query (+15ms).",
+          "next_label": "Tiếp: Phản hồi HTML",
+          "config": {
+            "visible_nodes": [
+              "node_client",
+              "node_dns",
+              "node_server",
+              "node_db"
+            ],
+            "visible_edges": [
+              "e_client_dns",
+              "e_client_server",
+              "e_server_db"
+            ],
+            "active_edges": [
+              "e_server_db"
+            ],
+            "metrics": [
+              {
+                "k": "Request+Server",
+                "v": "55 ms"
+              },
+              {
+                "k": "DB Query",
+                "v": "15 ms"
+              }
+            ]
+          }
+        },
+        {
+          "id": "l0-5-res",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "PHẢN HỒI",
+          "short_label": "Phản hồi",
+          "title": "5. Trả HTTP 200 OK & Tải CSS, JS, Ảnh (20ms)",
+          "prompt": "Server gửi mã HTML (200 OK) về máy bạn, sau đó trình duyệt tải thêm CSS, JS, ảnh để hiển thị đủ giao diện.",
+          "what_changed": "Phản hồi 200 OK đi từ Web Server về Trình duyệt (+20ms download).",
+          "next_label": "Tiếp: Tổng kết 155ms",
+          "config": {
+            "visible_nodes": [
+              "node_client",
+              "node_dns",
+              "node_server",
+              "node_db"
+            ],
+            "visible_edges": [
+              "e_client_dns",
+              "e_client_server",
+              "e_server_db"
+            ],
+            "active_edges": [
+              "e_client_server"
+            ],
+            "metrics": [
+              {
+                "k": "Download",
+                "v": "20 ms"
+              },
+              {
+                "k": "Tổng",
+                "v": "155 ms"
+              }
+            ]
+          }
+        },
+        {
+          "id": "l0-6-recap",
+          "mode_group": "learn",
+          "type": "scene_canvas",
+          "primm": "investigate",
+          "badge": "TỔNG KẾT",
+          "short_label": "Tổng kết",
+          "title": "6. Tổng kết: 155ms thực chất đã đi đâu?",
+          "prompt": "Trong 155ms tải trang chuẩn, Server và Database chỉ mất ~25–40ms; ~130ms còn lại là chờ tin nhắn đi về qua mạng.",
+          "key_idea": "DNS có cache · TCP/TLS tốn round-trip · Server thường nhanh trừ khi dính Slow Query · Server đặt càng xa càng chậm.",
+          "next_label": "Sang Thực hành",
+          "config": {
+            "visible_nodes": [
+              "node_client",
+              "node_dns",
+              "node_server",
+              "node_db"
+            ],
+            "visible_edges": [
+              "e_client_dns",
+              "e_client_server",
+              "e_server_db"
+            ],
+            "active_edges": [
+              "e_client_server",
+              "e_server_db"
+            ],
+            "metrics": [
+              {
+                "k": "DNS Lookup",
+                "v": "20 ms"
+              },
+              {
+                "k": "Kết nối",
+                "v": "60 ms"
+              },
+              {
+                "k": "Request+Server",
+                "v": "55 ms"
+              },
+              {
+                "k": "Download",
+                "v": "20 ms"
+              },
+              {
+                "k": "Tổng",
+                "v": "155 ms"
+              }
+            ],
+            "summary_card": {
+              "title": "Thời gian đã đi đâu",
+              "rows": [
+                {
+                  "label": "Tra cứu DNS",
+                  "value": "20 ms"
+                },
+                {
+                  "label": "Bắt tay TCP + TLS",
+                  "value": "60 ms"
+                },
+                {
+                  "label": "Xử lý máy chủ & CSDL",
+                  "value": "55 ms"
+                },
+                {
+                  "label": "Tải mã HTML về máy",
+                  "value": "20 ms"
+                }
+              ],
+              "total_label": "Tổng cộng",
+              "total_value": "155 ms",
+              "note": "~130 ms là thời gian chờ truyền mạng"
+            }
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "p0-1-route",
+          "mode_group": "practice",
+          "type": "puzzle_block",
+          "primm": "investigate",
+          "badge": "GHÉP LUỒNG",
+          "short_label": "Thứ tự trạm",
+          "title": "1. Ghép đúng thứ tự 4 trạm của một Request",
+          "prompt": "Chạm vào các thẻ bên dưới theo đúng trình tự từ lúc gõ vnuf2.edu.vn đến khi lấy được dữ liệu.",
+          "what_changed": "Hoàn thành đúng để nhận ngay +15 Xu CLB.",
+          "coins": 15,
+          "next_label": "Tiếp: Ghép công thức 155ms",
+          "config": {
+            "tokens": [
+              "Web Server",
+              "Trình duyệt",
+              "Database",
+              "GitHub Pages",
+              "DNS Resolver"
+            ],
+            "expected": [
+              "Trình duyệt",
+              "DNS Resolver",
+              "Web Server",
+              "Database"
+            ],
+            "hintWrong": "Chỉ chọn 4 trạm chính theo đúng thứ tự: Trình duyệt → DNS Resolver → Web Server → Database (bỏ qua GitHub Pages).",
+            "previewHtml": "<div style=\"font-family:monospace;padding:8px;background:#f1f5f9;border-radius:6px;\"><strong>Luồng chuẩn:</strong> Trình duyệt → DNS Resolver → Web Server → Database</div>"
+          }
+        },
+        {
+          "id": "p0-2-latency",
+          "mode_group": "practice",
+          "type": "puzzle_block",
+          "primm": "make",
+          "badge": "TÍNH ĐỘ TRỄ",
+          "short_label": "Công thức 155ms",
+          "title": "2. Ghép các chặng tạo nên 155ms tải trang",
+          "prompt": "Chọn đúng 4 khoảng thời gian cộng lại thành tổng 155ms (20 + 60 + 55 + 20) theo thứ tự từ DNS đến Download.",
+          "what_changed": "Hoàn thành đúng để nhận thêm +15 Xu CLB (tổng 30 Xu).",
+          "coins": 15,
+          "next_label": "Sang Thử nghiệm",
+          "config": {
+            "tokens": [
+              "Server/DB 55ms",
+              "DNS 20ms",
+              "Tải HTML 20ms",
+              "Slow Query 420ms",
+              "TCP+TLS 60ms"
+            ],
+            "expected": [
+              "DNS 20ms",
+              "TCP+TLS 60ms",
+              "Server/DB 55ms",
+              "Tải HTML 20ms"
+            ],
+            "hintWrong": "Chỉ chọn 4 chặng chuẩn: DNS 20ms → TCP+TLS 60ms → Server/DB 55ms → Tải HTML 20ms (bỏ qua Slow Query 420ms).",
+            "previewHtml": "<div style=\"font-family:monospace;padding:8px;background:#ecfdf5;color:#065f46;border-radius:6px;\"><strong>20 + 60 + 55 + 20 = 155ms</strong> (~130ms chờ mạng!)</div>"
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "d0-lifecycle",
+          "mode_group": "design_lab",
+          "type": "request_lab",
+          "primm": "investigate",
+          "badge": "ĐO MẠNG",
+          "short_label": "Đo tốc độ mạng",
+          "title": "Phòng thí nghiệm đo tốc độ mạng (vnuf2.edu.vn)",
+          "prompt": "Chọn chế độ Mô phỏng (bật/tắt 3 yếu tố gây nghẽn) hoặc Đo thật (Live) để kiểm tra độ trễ 5 pha DNS → TCP → TLS → TTFB → Tải dữ liệu cho bất kỳ trang web nào.",
+          "what_changed": "Quan sát chặng nào chiếm nhiều mili-giây nhất khi bị truy vấn chậm, máy chủ ở xa hoặc khi đo mạng thực tế.",
+          "config": {
+            "default_url": "https://vnuf2.edu.vn",
+            "presets": [
+              "https://vnuf2.edu.vn",
+              "https://github.com",
+              "https://google.com"
+            ],
+            "default_dns_cache": false,
+            "default_server_near": true,
+            "default_db_fast": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "l0-1-enter",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "BƯỚC 1",
+      "short_label": "Nhập URL",
+      "title": "1. Gõ vnuf2.edu.vn & Nhấn Enter",
+      "prompt": "Bạn nhập địa chỉ web vào trình duyệt và nhấn Enter. Trình duyệt tách tên miền vnuf2.edu.vn để chuẩn bị tìm máy chủ.",
+      "what_changed": "Khối Bạn (Trình duyệt) khởi tạo yêu cầu tải trang.",
+      "next_label": "Tiếp: Tra DNS",
+      "config": {
+        "visible_nodes": [
+          "node_client"
+        ],
+        "visible_edges": [],
+        "active_edges": [],
+        "metrics": [
+          {
+            "k": "DNS Lookup",
+            "v": "0 ms"
+          },
+          {
+            "k": "Tổng",
+            "v": "0 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l0-2-dns",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "TÌM ĐỊA CHỈ",
+      "short_label": "Tra DNS",
+      "title": "2. Tra địa chỉ IP qua DNS (20ms)",
+      "prompt": "Máy tính không hiểu tên miền chữ, nên trình duyệt hỏi DNS Resolver để đổi vnuf2.edu.vn sang địa chỉ IP.",
+      "what_changed": "Luồng 2 chiều Hỏi IP (cam) → Trả IP (xanh) mất ~20ms (lần sau có DNS Cache gần 0ms).",
+      "next_label": "Tiếp: Kết nối & GET",
+      "config": {
+        "visible_nodes": [
+          "node_client",
+          "node_dns"
+        ],
+        "visible_edges": [
+          "e_client_dns"
+        ],
+        "active_edges": [
+          "e_client_dns"
+        ],
+        "metrics": [
+          {
+            "k": "DNS Lookup",
+            "v": "20 ms"
+          },
+          {
+            "k": "Tổng",
+            "v": "20 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l0-3-connect",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "KẾT NỐI",
+      "short_label": "Kết nối & GET",
+      "title": "3. Bắt tay TCP+TLS & Gửi HTTP GET (60ms)",
+      "prompt": "Trình duyệt và Web Server bắt tay thiết lập kênh bảo mật HTTPS rồi gửi bản tin GET / xin trang chủ.",
+      "what_changed": "Kênh kết nối 2 chiều với Web Server thiết lập xong và gửi yêu cầu GET.",
+      "next_label": "Tiếp: Server & DB",
+      "config": {
+        "visible_nodes": [
+          "node_client",
+          "node_dns",
+          "node_server"
+        ],
+        "visible_edges": [
+          "e_client_dns",
+          "e_client_server"
+        ],
+        "active_edges": [
+          "e_client_server"
+        ],
+        "metrics": [
+          {
+            "k": "DNS",
+            "v": "20 ms"
+          },
+          {
+            "k": "TCP + TLS",
+            "v": "60 ms"
+          },
+          {
+            "k": "Tổng",
+            "v": "80 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l0-4-db",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "TRUY VẤN",
+      "short_label": "Server & DB",
+      "title": "4. Web Server hỏi Database (15ms)",
+      "prompt": "Web Server chạy câu truy vấn SQL sang Database để lấy dữ liệu mới nhất (chậm nếu dính Slow Query).",
+      "what_changed": "Xuất hiện khối Database và luồng hỏi–đáp SQL Query (+15ms).",
+      "next_label": "Tiếp: Phản hồi HTML",
+      "config": {
+        "visible_nodes": [
+          "node_client",
+          "node_dns",
+          "node_server",
+          "node_db"
+        ],
+        "visible_edges": [
+          "e_client_dns",
+          "e_client_server",
+          "e_server_db"
+        ],
+        "active_edges": [
+          "e_server_db"
+        ],
+        "metrics": [
+          {
+            "k": "Request+Server",
+            "v": "55 ms"
+          },
+          {
+            "k": "DB Query",
+            "v": "15 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l0-5-res",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "PHẢN HỒI",
+      "short_label": "Phản hồi",
+      "title": "5. Trả HTTP 200 OK & Tải CSS, JS, Ảnh (20ms)",
+      "prompt": "Server gửi mã HTML (200 OK) về máy bạn, sau đó trình duyệt tải thêm CSS, JS, ảnh để hiển thị đủ giao diện.",
+      "what_changed": "Phản hồi 200 OK đi từ Web Server về Trình duyệt (+20ms download).",
+      "next_label": "Tiếp: Tổng kết 155ms",
+      "config": {
+        "visible_nodes": [
+          "node_client",
+          "node_dns",
+          "node_server",
+          "node_db"
+        ],
+        "visible_edges": [
+          "e_client_dns",
+          "e_client_server",
+          "e_server_db"
+        ],
+        "active_edges": [
+          "e_client_server"
+        ],
+        "metrics": [
+          {
+            "k": "Download",
+            "v": "20 ms"
+          },
+          {
+            "k": "Tổng",
+            "v": "155 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "l0-6-recap",
+      "mode_group": "learn",
+      "type": "scene_canvas",
+      "primm": "investigate",
+      "badge": "TỔNG KẾT",
+      "short_label": "Tổng kết",
+      "title": "6. Tổng kết: 155ms thực chất đã đi đâu?",
+      "prompt": "Trong 155ms tải trang chuẩn, Server và Database chỉ mất ~25–40ms; ~130ms còn lại là chờ tin nhắn đi về qua mạng.",
+      "key_idea": "DNS có cache · TCP/TLS tốn round-trip · Server thường nhanh trừ khi dính Slow Query · Server đặt càng xa càng chậm.",
+      "next_label": "Sang Thực hành",
+      "config": {
+        "visible_nodes": [
+          "node_client",
+          "node_dns",
+          "node_server",
+          "node_db"
+        ],
+        "visible_edges": [
+          "e_client_dns",
+          "e_client_server",
+          "e_server_db"
+        ],
+        "active_edges": [
+          "e_client_server",
+          "e_server_db"
+        ],
+        "metrics": [
+          {
+            "k": "DNS Lookup",
+            "v": "20 ms"
+          },
+          {
+            "k": "Kết nối",
+            "v": "60 ms"
+          },
+          {
+            "k": "Request+Server",
+            "v": "55 ms"
+          },
+          {
+            "k": "Download",
+            "v": "20 ms"
+          },
+          {
+            "k": "Tổng",
+            "v": "155 ms"
+          }
+        ],
+        "summary_card": {
+          "title": "Thời gian đã đi đâu",
+          "rows": [
+            {
+              "label": "Tra cứu DNS",
+              "value": "20 ms"
+            },
+            {
+              "label": "Bắt tay TCP + TLS",
+              "value": "60 ms"
+            },
+            {
+              "label": "Xử lý máy chủ & CSDL",
+              "value": "55 ms"
+            },
+            {
+              "label": "Tải mã HTML về máy",
+              "value": "20 ms"
+            }
+          ],
+          "total_label": "Tổng cộng",
+          "total_value": "155 ms",
+          "note": "~130 ms là thời gian chờ truyền mạng"
+        }
+      }
+    },
+    {
+      "id": "p0-1-route",
+      "mode_group": "practice",
+      "type": "puzzle_block",
+      "primm": "investigate",
+      "badge": "GHÉP LUỒNG",
+      "short_label": "Thứ tự trạm",
+      "title": "1. Ghép đúng thứ tự 4 trạm của một Request",
+      "prompt": "Chạm vào các thẻ bên dưới theo đúng trình tự từ lúc gõ vnuf2.edu.vn đến khi lấy được dữ liệu.",
+      "what_changed": "Hoàn thành đúng để nhận ngay +15 Xu CLB.",
+      "coins": 15,
+      "next_label": "Tiếp: Ghép công thức 155ms",
+      "config": {
+        "tokens": [
+          "Web Server",
+          "Trình duyệt",
+          "Database",
+          "GitHub Pages",
+          "DNS Resolver"
+        ],
+        "expected": [
+          "Trình duyệt",
+          "DNS Resolver",
+          "Web Server",
+          "Database"
+        ],
+        "hintWrong": "Chỉ chọn 4 trạm chính theo đúng thứ tự: Trình duyệt → DNS Resolver → Web Server → Database (bỏ qua GitHub Pages).",
+        "previewHtml": "<div style=\"font-family:monospace;padding:8px;background:#f1f5f9;border-radius:6px;\"><strong>Luồng chuẩn:</strong> Trình duyệt → DNS Resolver → Web Server → Database</div>"
+      }
+    },
+    {
+      "id": "p0-2-latency",
+      "mode_group": "practice",
+      "type": "puzzle_block",
+      "primm": "make",
+      "badge": "TÍNH ĐỘ TRỄ",
+      "short_label": "Công thức 155ms",
+      "title": "2. Ghép các chặng tạo nên 155ms tải trang",
+      "prompt": "Chọn đúng 4 khoảng thời gian cộng lại thành tổng 155ms (20 + 60 + 55 + 20) theo thứ tự từ DNS đến Download.",
+      "what_changed": "Hoàn thành đúng để nhận thêm +15 Xu CLB (tổng 30 Xu).",
+      "coins": 15,
+      "next_label": "Sang Thử nghiệm",
+      "config": {
+        "tokens": [
+          "Server/DB 55ms",
+          "DNS 20ms",
+          "Tải HTML 20ms",
+          "Slow Query 420ms",
+          "TCP+TLS 60ms"
+        ],
+        "expected": [
+          "DNS 20ms",
+          "TCP+TLS 60ms",
+          "Server/DB 55ms",
+          "Tải HTML 20ms"
+        ],
+        "hintWrong": "Chỉ chọn 4 chặng chuẩn: DNS 20ms → TCP+TLS 60ms → Server/DB 55ms → Tải HTML 20ms (bỏ qua Slow Query 420ms).",
+        "previewHtml": "<div style=\"font-family:monospace;padding:8px;background:#ecfdf5;color:#065f46;border-radius:6px;\"><strong>20 + 60 + 55 + 20 = 155ms</strong> (~130ms chờ mạng!)</div>"
+      }
+    },
+    {
+      "id": "d0-lifecycle",
+      "mode_group": "design_lab",
+      "type": "request_lab",
+      "primm": "investigate",
+      "badge": "ĐO MẠNG",
+      "short_label": "Đo tốc độ mạng",
+      "title": "Phòng thí nghiệm đo tốc độ mạng (vnuf2.edu.vn)",
+      "prompt": "Chọn chế độ Mô phỏng (bật/tắt 3 yếu tố gây nghẽn) hoặc Đo thật (Live) để kiểm tra độ trễ 5 pha DNS → TCP → TLS → TTFB → Tải dữ liệu cho bất kỳ trang web nào.",
+      "what_changed": "Quan sát chặng nào chiếm nhiều mili-giây nhất khi bị truy vấn chậm, máy chủ ở xa hoặc khi đo mạng thực tế.",
+      "config": {
+        "default_url": "https://vnuf2.edu.vn",
+        "presets": [
+          "https://vnuf2.edu.vn",
+          "https://github.com",
+          "https://google.com"
+        ],
+        "default_dns_cache": false,
+        "default_server_near": true,
+        "default_db_fast": true
+      }
+    }
+  ]
+}

@@ -17,7 +17,8 @@ BEGIN
     'campaigns', 'gifts_catalog', 'members', 'attendance_sessions',
     'session_attendees', 'member_wallets', 'coin_transactions', 'member_gifts',
     'tasks', 'submissions', 'documents', 'quizzes', 'quiz_results',
-    'absence_requests', 'realtime_quiz_rooms', 'realtime_quiz_answers', 'system_configs'
+    'absence_requests', 'realtime_quiz_rooms', 'realtime_quiz_answers', 'system_configs',
+    'lab_problems', 'lab_submissions', 'vlab_lesson_progress'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
     EXECUTE format('DROP POLICY IF EXISTS "Dev anon access %s" ON public.%I', tbl, tbl);

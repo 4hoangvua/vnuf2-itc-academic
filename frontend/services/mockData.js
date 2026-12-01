@@ -4047,6 +4047,113 @@ export async function handleMockAction(action, payload) {
       return { success: true, data: state.member_notif_reads[mssv] };
     }
 
+    case 'getVisualLabProgress': {
+      const mssv = cleanMssv(data.mssv || data.MSSV);
+      const rows = Array.isArray(state.vlab_lesson_progress) ? state.vlab_lesson_progress : [];
+      const filtered = rows.filter((r) => cleanMssv(r.mssv) === mssv && (!data.lesson_id || r.lesson_id === data.lesson_id));
+      return { success: true, data: filtered };
+    }
+
+    case 'syncVisualLabProgress': {
+      const mssv = cleanMssv(data.mssv || data.MSSV || state.active_mssv || '2351120015');
+      const lessonId = String(data.lesson_id || '').trim();
+      const stepId = String(data.step_id || '').trim();
+      const awardCoins = Number(data.award_coins ?? data.newly_awarded_coins) || 0;
+      const incomingSteps = Array.isArray(data.completed_step_ids) ? data.completed_step_ids : [];
+      if (!Array.isArray(state.vlab_lesson_progress)) state.vlab_lesson_progress = [];
+      let row = state.vlab_lesson_progress.find((r) => cleanMssv(r.mssv) === mssv && r.lesson_id === lessonId);
+      if (!row) {
+        row = { id: state.vlab_lesson_progress.length + 1, mssv, lesson_id: lessonId, completed_step_ids: [], earned_coins: 0, updated_at: new Date().toISOString() };
+        state.vlab_lesson_progress.push(row);
+      }
+      row.completed_step_ids = Array.from(new Set([...(row.completed_step_ids || []), ...incomingSteps]));
+      row.updated_at = new Date().toISOString();
+
+      let awarded = 0;
+      let newBalance = null;
+      if (awardCoins > 0 && stepId) {
+        const refId = `VLAB:${lessonId}:${stepId}`;
+        if (!Array.isArray(state.coin_transactions)) state.coin_transactions = [];
+        const already = state.coin_transactions.some((t) => cleanMssv(t.mssv) === mssv && t.transaction_type === 'LAB_SOLVE' && t.reference_id === refId);
+        if (!already) {
+          awarded = awardCoins;
+          row.earned_coins = (Number(row.earned_coins) || 0) + awarded;
+          const member = (state.members || []).find((m) => cleanMssv(m.mssv) === mssv);
+          if (member) {
+            member.coins_balance = (Number(member.coins_balance) || 0) + awarded;
+            newBalance = member.coins_balance;
+          }
+          state.coin_transactions.unshift({
+            id: state.coin_transactions.length + 1,
+            mssv,
+            amount: awarded,
+            transaction_type: 'LAB_SOLVE',
+            reference_id: refId,
+            note: `Hoàn thành Lab ${lessonId} (${stepId})`,
+            created_at: new Date().toISOString()
+          });
+        }
+      }
+      saveLocalMockState(state);
+      return {
+        success: true,
+        data: {
+          lesson_id: lessonId,
+          completed_step_ids: row.completed_step_ids,
+          earned_coins: row.earned_coins,
+          newly_awarded_coins: awarded,
+          new_balance: newBalance
+        }
+      };
+    }
+
+    case 'getLabProblems': {
+      return { success: true, data: Array.isArray(state.lab_problems) ? state.lab_problems : [] };
+    }
+
+    case 'getLabSubmissions': {
+      const mssv = cleanMssv(data.mssv || data.MSSV);
+      const rows = Array.isArray(state.lab_submissions) ? state.lab_submissions : [];
+      return { success: true, data: mssv ? rows.filter((r) => cleanMssv(r.mssv) === mssv) : rows };
+    }
+
+    case 'submitLabSolution': {
+      const mssv = cleanMssv(data.mssv || data.MSSV || state.active_mssv || '2351120015');
+      if (!Array.isArray(state.lab_submissions)) state.lab_submissions = [];
+      const sub = {
+        id: state.lab_submissions.length + 1,
+        problem_id: Number(data.problem_id) || 1,
+        mssv,
+        code_json: data.code_json || {},
+        passed_count: Number(data.passed_count) || 0,
+        total_count: Number(data.total_count) || 0,
+        exec_time_ms: Number(data.exec_time_ms) || 0,
+        status: Number(data.total_count) > 0 && Number(data.passed_count) >= Number(data.total_count) ? 'passed' : 'failed',
+        submitted_at: new Date().toISOString()
+      };
+      state.lab_submissions.unshift(sub);
+      saveLocalMockState(state);
+      return { success: true, data: { submission_id: sub.id, status: sub.status, newly_awarded_coins: 0 } };
+    }
+
+    case 'saveLabProblem': {
+      if (!Array.isArray(state.lab_problems)) state.lab_problems = [];
+      const lessonCode = data.lesson_code ? String(data.lesson_code).trim() : '';
+      const existingIdx = lessonCode
+        ? state.lab_problems.findIndex((p) => String(p.lesson_code || '').trim() === lessonCode)
+        : (data.id ? state.lab_problems.findIndex((p) => Number(p.id) === Number(data.id)) : -1);
+      if (existingIdx >= 0) {
+        const updated = { ...state.lab_problems[existingIdx], ...data, updated_at: new Date().toISOString() };
+        state.lab_problems[existingIdx] = updated;
+        saveLocalMockState(state);
+        return { success: true, data: updated };
+      }
+      const item = { id: state.lab_problems.length + 1, ...data, created_at: new Date().toISOString() };
+      state.lab_problems.push(item);
+      saveLocalMockState(state);
+      return { success: true, data: item };
+    }
+
     default:
       return { success: false, message: `Hành động Mock "${action}" chưa được hỗ trợ!` };
   }

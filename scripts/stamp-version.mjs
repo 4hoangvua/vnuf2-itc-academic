@@ -53,9 +53,17 @@ indexSrc = indexSrc
   .replace(/(var TARGET_VER = ')[^']+(';)/, `$1${nextVersion}$2`)
   .replace(/(\|\|\s*')[0-9]{8}_[a-zA-Z0-9_-]+(')/, `$1${nextVersion}$2`)
   .replace(/(app\.js\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
-  .replace(/(css\/(?:tailwind|tokens|styles|campaigns|arena)\.css\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
+  .replace(/(css\/(?:tailwind|tokens|styles|campaigns|arena|visualLab)\.css\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`)
   .replace(/(assets\/images\/[^'"]+\?v=)[^'"]+(['"])/g, `$1${nextVersion}$2`);
 fs.writeFileSync(indexPath, indexSrc, 'utf-8');
+
+// 1b. Update frontend/lab-dev.html (if present)
+const labDevPath = path.join(ROOT, 'frontend', 'lab-dev.html');
+if (fs.existsSync(labDevPath)) {
+  let labDevSrc = fs.readFileSync(labDevPath, 'utf-8');
+  labDevSrc = labDevSrc.replace(/(\?v=)[0-9]{8}_[a-zA-Z0-9_-]+/g, `$1${nextVersion}`);
+  fs.writeFileSync(labDevPath, labDevSrc, 'utf-8');
+}
 
 // 2. Update frontend/services/api/apiHelpers.js
 let helpersSrc = fs.readFileSync(apiHelpersPath, 'utf-8');

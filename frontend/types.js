@@ -251,4 +251,47 @@
  * @property {string} [errorCode] - Mã lỗi chuẩn nếu thất bại
  */
 
+/**
+ * @typedef {'follow' | 'local' | 'free'} VisualLabSyncMode
+ */
+
+/**
+ * @typedef {'predict' | 'investigate' | 'modify' | 'make'} PrimmStage
+ */
+
+/**
+ * @typedef {'concept' | 'flow_block' | 'visual_web' | 'puzzle_block' | 'try_it_html' | 'challenge'} VisualLabStepType
+ */
+
+/**
+ * @typedef {Object} VisualLabStep
+ * @property {string} id - Mã định danh bước (vd: 'step-1')
+ * @property {PrimmStage} primm_stage - Chặng CRA + PRIMM
+ * @property {VisualLabStepType} type - Loại Block tương tác
+ * @property {VisualLabSyncMode} default_sync_mode - Chế độ đồng bộ mặc định của bước
+ * @property {string} title - Tiêu đề bước
+ * @property {string} prompt - Hướng dẫn thao tác ngắn gọn
+ * @property {number} [coins] - Số Xu thưởng khi hoàn thành bước
+ * @property {Record<string, any>} config - Cấu hình dữ liệu riêng cho từng Block
+ */
+
+/**
+ * @typedef {Object} VisualLabLesson
+ * @property {string} lesson_id - Mã bài học duy nhất (vd: 'html-01-co-ban')
+ * @property {string} title - Tiêu đề bài học
+ * @property {string} topic - Chủ đề bài học ('html' | 'css' | 'sql' | ...)
+ * @property {number} total_coins - Tổng số Xu tối đa của bài học
+ * @property {VisualLabStep[]} steps - Danh sách các bước học tương tác
+ */
+
+/**
+ * @typedef {Object} VisualLabProgress
+ * @property {string} lesson_id - Mã bài học
+ * @property {number} current_step_index - Chỉ số bước đang học
+ * @property {string[]} completed_step_ids - Danh sách ID các bước đã hoàn thành
+ * @property {number} earned_coins - Tổng Xu đã đạt trong bài học
+ * @property {Record<string, any>} drafts - Bản nháp code / đáp án cục bộ theo step_id
+ * @property {string} updated_at - Thời điểm cập nhật (ISO 8601)
+ */
+
 export {};

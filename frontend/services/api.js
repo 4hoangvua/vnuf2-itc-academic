@@ -97,11 +97,12 @@ import {
   setLocalCache
 } from './api/apiCache.js';
 
-// Import 4 Domain Handlers
+// Import 5 Domain Handlers
 import { handleAttendanceSupabase } from './api/domains/attendanceApi.js';
 import { handleTasksDocsSupabase } from './api/domains/tasksDocsApi.js';
 import { handleQuizzesSupabase } from './api/domains/quizzesApi.js';
 import { handleMembersGamificationSupabase } from './api/domains/membersGamificationApi.js';
+import { handleCodeLabSupabase } from './api/domains/codeLabApi.js';
 
 /**
  * Thực hiện truy vấn / ghi dữ liệu trực tiếp trên Supabase PostgreSQL (Single Source of Truth)
@@ -137,6 +138,10 @@ export async function tryQuerySupabase(action, payload) {
     // 4. Phân hệ Thành viên, Gamification & Chiến dịch
     const mgRes = await handleMembersGamificationSupabase(action, payload, client);
     if (mgRes !== null) return mgRes;
+
+    // 5. Phân hệ Phòng Lab Trực Quan & Code Lab
+    const labRes = await handleCodeLabSupabase(action, payload, client);
+    if (labRes !== null) return labRes;
 
     return null;
   } catch (err) {

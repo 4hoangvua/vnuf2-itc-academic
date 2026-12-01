@@ -488,8 +488,9 @@
       </div>
 
       <!-- TAB 1: BÀI GIẢNG & SLIDE (RỘNG RÃI) -->
-      <div id="admin-subtab-info-content" class="space-y-4">
-        <div class="bht-card p-5 bg-surface border border-hairline space-y-4">
+      <!-- TAB 1: NỘI DUNG & SLIDE BÀI GIẢNG (2 KHUNG TRÊN 1 DÒNG) -->
+      <div id="admin-subtab-info-content" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div id="admin-info-intro-col" class="lg:col-span-8 bht-card p-5 bg-surface border border-hairline space-y-4">
           <div>
             <label class="bht-label">Link Slide bài giảng / Tài liệu Google Drive</label>
             <div class="flex items-center gap-2">
@@ -513,6 +514,9 @@
             </button>
           </div>
         </div>
+
+        <!-- Khối Phòng Lab Trình Chiếu gắn riêng cho buổi học -->
+        <div id="admin-session-lab-panel" class="lg:col-span-4 hidden"></div>
       </div>
 
       <!-- TAB 2: DANH SÁCH ĐIỂM DANH (FULL WIDTH RỘNG RÃI) -->

@@ -9,6 +9,7 @@
 | **Phase 3: Giảng đường 2.5D VNUF2** | Full-viewport `100vw×100vh`, Camera Pan/Zoom/Fit (`arenaCamera.js`), 3 dãy bàn + 2 lối đi + cây xanh VNUF2, MC Thầy Gấu & 5 linh vật đồng phục VNUF2, Màn chiếu mộc mạc không cắt chữ, Bục Podium 3 bậc có animation, Sidebar BXH tự mở 12s (0 re-render, ghim hạng > 50 SV). |
 | **Phase 4: Wi-Fi Yếu & Supabase Free** | Member tự `upsert` `realtime_quiz_answers` kèm hàng đợi `localStorage` + retry, trigger `+2s` grace period, F5/reconnect nhảy đúng câu, RPC nguyên tử `finalize_arena_room`, throttle reaction `3.5s` & gộp broadcast chống vượt 100 msg/s. |
 | **Phase 5: Gia Cố Bảo Mật & Kiến Trúc Modular** | Khóa RPC `SECURITY DEFINER` + ẩn `pin_code` + trigger `submissions`/`quiz_results` (`supabase/migrations/20261126_phase1_security_hardening.sql`), chuẩn hóa Cloudflare Pages (`_headers`, `stamp-version.mjs`), tách CSS 4 tầng + `memberArenaClient.js` + `memberNotifications.js` + `modules/actions/`. |
+| **Phase 6: Phòng Lab Trực Quan (Visual Lab P1)** | Nhúng 2 cột theo buổi học (không đổi DB), Studio full-screen 3 mode (`Học trực quan · Thực hành · Thử nghiệm`), Persistent Isometric Engine (`scene_canvas` 1/2 chiều, song song, PK–FK), bài mẫu Web + SQL, Realtime Broadcast & vá `JwtSignerError` (`docs/VISUAL_LAB_GUIDE_AND_PROGRESS.md`). |
 
 ## 2. Bài Học Kỹ Thuật Cốt Lõi (Cấm Tái Phạm)
 - **Không re-render toàn sân khấu theo timer 1 giây:** Đếm ngược đồng hồ câu hỏi và đếm ngược Sidebar BXH chỉ cập nhật `.textContent` cục bộ trên DOM.

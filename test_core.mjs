@@ -2810,7 +2810,7 @@ console.log('\n--- 37. Testing Supabase UUID Architecture, Dev Bypass OTP & Fore
 
   // 37.4 Cache-Busting version in index.html is updated
   const currentHtml = fs.readFileSync('./frontend/index.html', 'utf8');
-  assert('index.html uses updated cache-busting version ?v=20261124_v20 or higher', /\?v=2026112[4-9]_v([2-9]\d|\d{3,})/.test(currentHtml));
+  assert('index.html uses updated cache-busting version ?v=20261124_v20 or higher', /\?v=(2026112[4-9]|2026113\d|202612\d\d|202[7-9]\d{4})_v([2-9]\d|\d{3,})/.test(currentHtml));
 
   // 37.4b Stage 5 Supabase JWT & Zero-Backdoor Auth Verification
   const apiHelpersSrc = fs.readFileSync('./frontend/services/api/apiHelpers.js', 'utf8');
@@ -3137,7 +3137,7 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
   const { CACHE_SCHEMA_VERSION, APP_VERSION: curAppVer } = await import('./frontend/services/api/apiHelpers.js');
   const { getLocalCache: readCacheShield, setLocalCache: writeCacheShield, ramApiCache } = await import('./frontend/services/api/apiCache.js');
 
-  assert('APP_VERSION is synced to 20261128_v92', curAppVer === '20261128_v92');
+  assert('APP_VERSION is synced to 20261201_v194', curAppVer === '20261201_v194');
 
   writeCacheShield('bht_cache_test_valid', { success: true, data: [{ id: 1 }] });
   const validEntry = readCacheShield('bht_cache_test_valid');
@@ -3234,6 +3234,80 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
     fs.existsSync('./supabase/migrations/20261124_arena_resilience.sql') &&
     fs.existsSync('./supabase/migrations/20261125_fast_login_lookup.sql') &&
     fs.existsSync('./supabase/migrations/20261126_phase1_security_hardening.sql'));
+
+  // Visual Lab Phase 1 checks
+  const vlabLessonsMod = await import('./frontend/services/visualLabLessons.js');
+  const vlabRegistryMod = await import('./frontend/modules/visualLab/blockRegistry.js');
+  const vlabPlayerMod = await import('./frontend/modules/visualLab/lessonPlayer.js');
+  const html01 = await vlabLessonsMod.ensureVisualLabLessonLoaded('html-01-co-ban');
+  const html01Check = vlabLessonsMod.validateVisualLabLesson(html01);
+  const regTypes = vlabRegistryMod.getRegisteredBlockTypes();
+
+  assert('Visual Lab CSS exists and html-01-co-ban validates with 3-mode schema (6 Learn, 4 Practice, 1 Design Lab)',
+    fs.existsSync('./frontend/css/visualLab.css') &&
+    html01Check.valid &&
+    html01 &&
+    vlabLessonsMod.getLessonModeSteps(html01, 'learn').length === 6 &&
+    vlabLessonsMod.getLessonModeSteps(html01, 'practice').length === 4 &&
+    vlabLessonsMod.getLessonModeSteps(html01, 'design_lab').length === 1 &&
+    html01.total_coins === 40);
+  assert('Block Registry registers all Phase 1 blocks including scene_canvas cleanly',
+    ['concept', 'flow_block', 'scene_canvas', 'visual_web', 'puzzle_block', 'try_it_html', 'challenge'].every(t => regTypes.includes(t)));
+  const sql01 = await vlabLessonsMod.ensureVisualLabLessonLoaded('sql-01-select-join');
+  assert('sql-01-select-join validates with 5 Learn steps and 1 Practice step',
+    sql01 && vlabLessonsMod.validateVisualLabLesson(sql01).valid &&
+    vlabLessonsMod.getLessonModeSteps(sql01, 'learn').length === 5 &&
+    vlabLessonsMod.getLessonModeSteps(sql01, 'practice').length === 1);
+  const web00 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-00-request-lifecycle');
+  const web01 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-01-html-css-github-pages');
+  const web03 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-03-flexbox-responsive');
+  assert('web-00, web-01 & web-03 (Buoi 5) lazy-load and validate cleanly with 3-mode schema',
+    vlabLessonsMod.validateVisualLabLesson(web00).valid &&
+    vlabLessonsMod.validateVisualLabLesson(web01).valid &&
+    vlabLessonsMod.validateVisualLabLesson(web03).valid &&
+    vlabLessonsMod.getLessonModeSteps(web00, 'learn').length === 6 &&
+    vlabLessonsMod.getLessonModeSteps(web01, 'learn').length === 5 &&
+    vlabLessonsMod.getLessonModeSteps(web03, 'learn').length === 5);
+  assert('getLessonsForSession scopes strictly to session topic and hides unrelated sessions',
+    vlabLessonsMod.getLessonsForSession({ title: 'Bí Kíp Làm Chủ AI' }).lessons.length === 0 &&
+    vlabLessonsMod.getLessonsForSession({ title: 'Thực hành HTML & Web' }).lessons.length >= 3 &&
+    vlabLessonsMod.getLessonsForSession({ title: 'Thực hành HTML & Web' }).lessons.every(l => l.topic !== 'sql') &&
+    vlabLessonsMod.getLessonsForSession({ title: 'Truy vấn SQL CSDL' }).lessons.length === 1);
+  assert('getRelatedLessonsForTopic separates Web and SQL trees cleanly',
+    vlabLessonsMod.getRelatedLessonsForTopic(html01).every(l => l.topic !== 'sql') &&
+    vlabLessonsMod.getRelatedLessonsForTopic(sql01).every(l => l.topic === 'sql'));
+  assert('LessonPlayer and Visual Lab actions are registered in Modular Action Registry',
+    typeof vlabPlayerMod.createLessonPlayer === 'function' &&
+    typeof actionRegMod.CENTRAL_ACTION_MAP['select-member-lab-lesson'] === 'function' &&
+    typeof actionRegMod.CENTRAL_ACTION_MAP['select-admin-lab-lesson'] === 'function');
+
+  // Visual Lab MCP & Buổi 5 Flexbox Lab checks
+  const vlabMcpTools = await import('./tools/visual-lab-mcp/labTools.mjs');
+  const mcpCaps = await vlabMcpTools.listLabCapabilities();
+  assert('vnuf2-visual-lab-mcp listLabCapabilities returns registered blocks (incl. request_lab, flexbox_lab) and SVG variants',
+    mcpCaps.registered_blocks.includes('request_lab') &&
+    mcpCaps.registered_blocks.includes('flexbox_lab') &&
+    mcpCaps.svg_variants.includes('screen') &&
+    mcpCaps.required_node_detail_fields.length === 7);
+
+  const web03Draft = JSON.parse(fs.readFileSync('./tools/visual-lab-mcp/output/web-03-flexbox-responsive.json', 'utf-8'));
+  const web03Check = await vlabMcpTools.validateLabLesson(web03Draft);
+  assert('Exported Buổi 5 web-03-flexbox-responsive.json passes MCP validateLabLesson with 0 errors',
+    web03Check.valid && web03Check.missing_capabilities.missing_blocks.length === 0);
+
+  const gapCheck = await vlabMcpTools.validateLabLesson({
+    lesson_id: 'test-gap',
+    title: 'Test Gap',
+    modes: {
+      learn: { scene: { nodes: [{ id: 'n1', label: 'A', variant: 'fake_icon', x: 100, y: 100, detail: { en_term: 'a', concept: 'b', purpose: 'c', input: 'd', output: 'e', snippet: 'f', key_note: 'g' } }], edges: [] }, steps: [] },
+      practice: { steps: [{ id: 'p1', title: 'P1', type: 'fake_block', config: {} }] },
+      design_lab: { steps: [] }
+    }
+  });
+  assert('MCP validateLabLesson accurately detects missing_blocks and missing_svg_variants',
+    !gapCheck.valid &&
+    gapCheck.missing_capabilities.missing_blocks.includes('fake_block') &&
+    gapCheck.missing_capabilities.missing_svg_variants.includes('fake_icon'));
 
 }
 

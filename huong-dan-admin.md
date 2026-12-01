@@ -9,6 +9,7 @@
 - **Tạo buổi học:** Vào **Buổi học & Điểm danh** → **Tạo buổi mới** (nhập tiêu đề, ngày giờ, phòng học, thẻ chuyên đề, link slide).
 - **Điểm danh PIN:** Bật trạng thái **Đang mở** → bấm **Phóng to mã PIN** để chiếu lên hội trường → **Khóa điểm danh** ngay khi hết giờ.
 - **Điểm danh thủ công & Đơn xin vắng:** Bấm vào buổi học → tab **Danh sách Điểm danh** (tích chọn SV) hoặc duyệt **Đơn xin vắng** (Duyệt / Từ chối).
+- **Phòng Lab Trình Chiếu & Dẫn Lớp:** Mở buổi học chuyên đề Web/SQL → tab **Nội dung & Slide** → bấm **Mở Phòng Lab Dẫn Lớp** (cột phải) để trình chiếu toàn màn hình và điều khiển đồng bộ SV (`Dẫn lớp` / `Tự vọc tại bước` / `Tự do`).
 
 ## 3. Bài Tập, Chấm Bài & Kho Học Liệu
 - **Giao bài tập:** Mở chi tiết buổi học → tab **Bài tập & Chấm bài** → tạo nhiệm vụ + hạn nộp.
