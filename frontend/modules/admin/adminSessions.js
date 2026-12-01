@@ -583,6 +583,11 @@ export function openAdminSessionDetail(sessionId, updateHash = true) {
   const driveUrl = buildDriveFolderUrl(session.drive_folder_id);
   if (linkInput) linkInput.value = driveUrl || '';
   if (descInput) descInput.value = session.description || '';
+
+  // Khối Phòng Lab Trình Chiếu gắn ngay trong tab Nội dung & Slide bài giảng (info)
+  import('./adminVisualLab.js')
+    .then((a) => a.renderAdminSessionLabPanel(session))
+    .catch((err) => console.warn('[AdminSessions] Lỗi render Lab panel:', err));
   if (slideExtBtn) {
     if (driveUrl) {
       slideExtBtn.href = driveUrl;

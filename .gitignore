@@ -24,6 +24,13 @@ desktop.ini
 .env.local
 frontend/env.local.js
 
+# Dev playground & generated previews (không đẩy lên production)
+frontend/lab-dev.html
+tools/visual-lab-mcp/output/preview_*.html
+.playwright-mcp/
+*.tmp
+*.bak
+
 # Document generation scripts & artifacts
 create_diagrams.py
 build_full_document.py

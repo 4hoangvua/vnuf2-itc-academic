@@ -1,0 +1,2077 @@
+{
+  "lesson_id": "sql-01-select-join",
+  "chapter_title": "02. CSDL & SQL",
+  "title": "Bài 2: Truy vấn SQL, Khóa ngoại & Ghép bảng JOIN",
+  "subtitle": "Trực quan hóa giao tiếp 2 chiều Hỏi ↔ Đáp, liên kết PK–FK và ghép bảng song song.",
+  "topic": "sql",
+  "duration_label": "12 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "learn_outcomes": [
+    "Phân biệt luồng Hỏi–Đáp 2 chiều giữa App và CSDL",
+    "Hiểu vai trò Khóa chính (PK) và Khóa ngoại (FK)",
+    "Hình dung cách INNER JOIN ghép dữ liệu từ 2 bảng song song"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "app",
+            "label": "Web / App",
+            "sub": "Gửi câu truy vấn",
+            "badge": "APP",
+            "variant": "file",
+            "x": 110,
+            "y": 220,
+            "detail": {
+              "en_term": "Client Application / Backend API",
+              "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+              "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+              "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+              "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+              "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+              "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+            }
+          },
+          {
+            "id": "sv",
+            "label": "Bảng SinhVien",
+            "sub": "PK: mssv",
+            "badge": "TBL",
+            "variant": "table",
+            "labelPos": "top",
+            "x": 270,
+            "y": 115,
+            "detail": {
+              "en_term": "Relational Table (Primary Key)",
+              "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+              "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+              "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+              "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+              "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+              "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+            }
+          },
+          {
+            "id": "diem",
+            "label": "Bảng Diem",
+            "sub": "FK: mssv",
+            "badge": "TBL",
+            "variant": "table",
+            "labelPos": "top",
+            "x": 470,
+            "y": 115,
+            "detail": {
+              "en_term": "Relational Table (Foreign Key)",
+              "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+              "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+              "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+              "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+              "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+              "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+            }
+          },
+          {
+            "id": "result",
+            "label": "Bảng Kết Quả",
+            "sub": "Sau INNER JOIN",
+            "badge": "DB",
+            "variant": "db",
+            "x": 565,
+            "y": 225,
+            "detail": {
+              "en_term": "Query Result Set (INNER JOIN)",
+              "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+              "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+              "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+              "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+              "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+              "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_req",
+            "from": "app",
+            "to": "sv",
+            "direction": "two_way",
+            "label_go": "SELECT * FROM SinhVien",
+            "label_back": "Trả 5 dòng SV",
+            "labelOffset": [
+              -28,
+              -14
+            ]
+          },
+          {
+            "id": "e_fk",
+            "from": "sv",
+            "to": "diem",
+            "direction": "none",
+            "style": "dashed",
+            "label": "PK–FK: mssv",
+            "labelOffset": [
+              0,
+              24
+            ]
+          },
+          {
+            "id": "e_j1",
+            "from": "sv",
+            "to": "result",
+            "direction": "one_way",
+            "label": "Ghép họ tên",
+            "labelOffset": [
+              -28,
+              12
+            ]
+          },
+          {
+            "id": "e_j2",
+            "from": "diem",
+            "to": "result",
+            "direction": "one_way",
+            "label": "Ghép điểm số",
+            "labelOffset": [
+              42,
+              -8
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-parser",
+            "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+          },
+          {
+            "cls": "is-request",
+            "label": "Luồng ghép JOIN song song"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Liên kết tham chiếu PK–FK"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "sql-learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Vấn đề",
+          "badge_tone": "problem",
+          "short_label": "Gửi yêu cầu",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Ứng dụng cần lấy thông tin sinh viên",
+          "prompt": "Web CLB không tự lưu điểm mà phải hỏi Cơ sở dữ liệu. Giao tiếp giữa App và Database diễn ra như thế nào?",
+          "key_idea": "Khác với HTML chạy 1 chiều ra màn hình, giao tiếp với CSDL luôn là Hỏi – Đáp 2 chiều (Request ↔ Result Set).",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "app",
+                  "label": "Web / App",
+                  "sub": "Gửi câu truy vấn",
+                  "badge": "APP",
+                  "variant": "file",
+                  "x": 110,
+                  "y": 220,
+                  "detail": {
+                    "en_term": "Client Application / Backend API",
+                    "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                    "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                    "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                    "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                    "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                    "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+                  }
+                },
+                {
+                  "id": "sv",
+                  "label": "Bảng SinhVien",
+                  "sub": "PK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 270,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Primary Key)",
+                    "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                    "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                    "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                    "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                    "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                    "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+                  }
+                },
+                {
+                  "id": "diem",
+                  "label": "Bảng Diem",
+                  "sub": "FK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 470,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Foreign Key)",
+                    "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                    "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                    "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                    "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                    "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                    "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+                  }
+                },
+                {
+                  "id": "result",
+                  "label": "Bảng Kết Quả",
+                  "sub": "Sau INNER JOIN",
+                  "badge": "DB",
+                  "variant": "db",
+                  "x": 565,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Query Result Set (INNER JOIN)",
+                    "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                    "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                    "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                    "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                    "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                    "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_req",
+                  "from": "app",
+                  "to": "sv",
+                  "direction": "two_way",
+                  "label_go": "SELECT * FROM SinhVien",
+                  "label_back": "Trả 5 dòng SV",
+                  "labelOffset": [
+                    -28,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_fk",
+                  "from": "sv",
+                  "to": "diem",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "PK–FK: mssv",
+                  "labelOffset": [
+                    0,
+                    24
+                  ]
+                },
+                {
+                  "id": "e_j1",
+                  "from": "sv",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép họ tên",
+                  "labelOffset": [
+                    -28,
+                    12
+                  ]
+                },
+                {
+                  "id": "e_j2",
+                  "from": "diem",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép điểm số",
+                  "labelOffset": [
+                    42,
+                    -8
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-parser",
+                  "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+                },
+                {
+                  "cls": "is-request",
+                  "label": "Luồng ghép JOIN song song"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Liên kết tham chiếu PK–FK"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "app"
+            ],
+            "visible_edges": [],
+            "active_edges": [],
+            "metrics": [
+              {
+                "k": "Lệnh SQL",
+                "v": "Chờ gửi"
+              },
+              {
+                "k": "Số bảng",
+                "v": "–"
+              },
+              {
+                "k": "Kết quả",
+                "v": "–"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql-learn-2",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "2 chiều",
+          "badge_tone": "concept",
+          "short_label": "Hỏi & Đáp",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Truy vấn 1 bảng: Gửi SELECT & nhận dữ liệu về",
+          "prompt": "Quan sát hạt màu cam (câu hỏi SELECT) đi tới Bảng SinhVien, rồi hạt màu xanh mang danh sách 5 sinh viên quay ngược về App.",
+          "what_changed": "Dây nối 2 chiều chạy lượt đi (SELECT) và lượt về (Trả 5 dòng SV).",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "app",
+                  "label": "Web / App",
+                  "sub": "Gửi câu truy vấn",
+                  "badge": "APP",
+                  "variant": "file",
+                  "x": 110,
+                  "y": 220,
+                  "detail": {
+                    "en_term": "Client Application / Backend API",
+                    "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                    "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                    "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                    "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                    "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                    "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+                  }
+                },
+                {
+                  "id": "sv",
+                  "label": "Bảng SinhVien",
+                  "sub": "PK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 270,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Primary Key)",
+                    "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                    "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                    "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                    "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                    "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                    "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+                  }
+                },
+                {
+                  "id": "diem",
+                  "label": "Bảng Diem",
+                  "sub": "FK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 470,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Foreign Key)",
+                    "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                    "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                    "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                    "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                    "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                    "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+                  }
+                },
+                {
+                  "id": "result",
+                  "label": "Bảng Kết Quả",
+                  "sub": "Sau INNER JOIN",
+                  "badge": "DB",
+                  "variant": "db",
+                  "x": 565,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Query Result Set (INNER JOIN)",
+                    "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                    "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                    "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                    "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                    "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                    "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_req",
+                  "from": "app",
+                  "to": "sv",
+                  "direction": "two_way",
+                  "label_go": "SELECT * FROM SinhVien",
+                  "label_back": "Trả 5 dòng SV",
+                  "labelOffset": [
+                    -28,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_fk",
+                  "from": "sv",
+                  "to": "diem",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "PK–FK: mssv",
+                  "labelOffset": [
+                    0,
+                    24
+                  ]
+                },
+                {
+                  "id": "e_j1",
+                  "from": "sv",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép họ tên",
+                  "labelOffset": [
+                    -28,
+                    12
+                  ]
+                },
+                {
+                  "id": "e_j2",
+                  "from": "diem",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép điểm số",
+                  "labelOffset": [
+                    42,
+                    -8
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-parser",
+                  "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+                },
+                {
+                  "cls": "is-request",
+                  "label": "Luồng ghép JOIN song song"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Liên kết tham chiếu PK–FK"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "app",
+              "sv"
+            ],
+            "visible_edges": [
+              "e_req"
+            ],
+            "active_edges": [
+              "e_req"
+            ],
+            "metrics": [
+              {
+                "k": "Lệnh SQL",
+                "v": "SELECT *"
+              },
+              {
+                "k": "Số bảng",
+                "v": "1 bảng"
+              },
+              {
+                "k": "Kết quả",
+                "v": "5 dòng"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql-learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Tham chiếu",
+          "badge_tone": "technique",
+          "short_label": "Khóa ngoại",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Mối liên hệ PK–FK giữa 2 bảng",
+          "prompt": "Bảng SinhVien giữ họ tên, Bảng Diem giữ điểm số. Đường nét đứt ở giữa thể hiện liên kết Khóa chính – Khóa ngoại qua cột mssv.",
+          "what_changed": "Thêm Bảng Diem và dây tham chiếu tĩnh (không có luồng chạy) đánh dấu cột chung mssv.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "app",
+                  "label": "Web / App",
+                  "sub": "Gửi câu truy vấn",
+                  "badge": "APP",
+                  "variant": "file",
+                  "x": 110,
+                  "y": 220,
+                  "detail": {
+                    "en_term": "Client Application / Backend API",
+                    "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                    "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                    "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                    "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                    "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                    "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+                  }
+                },
+                {
+                  "id": "sv",
+                  "label": "Bảng SinhVien",
+                  "sub": "PK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 270,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Primary Key)",
+                    "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                    "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                    "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                    "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                    "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                    "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+                  }
+                },
+                {
+                  "id": "diem",
+                  "label": "Bảng Diem",
+                  "sub": "FK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 470,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Foreign Key)",
+                    "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                    "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                    "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                    "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                    "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                    "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+                  }
+                },
+                {
+                  "id": "result",
+                  "label": "Bảng Kết Quả",
+                  "sub": "Sau INNER JOIN",
+                  "badge": "DB",
+                  "variant": "db",
+                  "x": 565,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Query Result Set (INNER JOIN)",
+                    "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                    "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                    "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                    "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                    "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                    "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_req",
+                  "from": "app",
+                  "to": "sv",
+                  "direction": "two_way",
+                  "label_go": "SELECT * FROM SinhVien",
+                  "label_back": "Trả 5 dòng SV",
+                  "labelOffset": [
+                    -28,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_fk",
+                  "from": "sv",
+                  "to": "diem",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "PK–FK: mssv",
+                  "labelOffset": [
+                    0,
+                    24
+                  ]
+                },
+                {
+                  "id": "e_j1",
+                  "from": "sv",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép họ tên",
+                  "labelOffset": [
+                    -28,
+                    12
+                  ]
+                },
+                {
+                  "id": "e_j2",
+                  "from": "diem",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép điểm số",
+                  "labelOffset": [
+                    42,
+                    -8
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-parser",
+                  "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+                },
+                {
+                  "cls": "is-request",
+                  "label": "Luồng ghép JOIN song song"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Liên kết tham chiếu PK–FK"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "app",
+              "sv",
+              "diem"
+            ],
+            "visible_edges": [
+              "e_req",
+              "e_fk"
+            ],
+            "active_edges": [
+              "e_fk"
+            ],
+            "metrics": [
+              {
+                "k": "Liên kết",
+                "v": "PK = FK"
+              },
+              {
+                "k": "Cột khớp",
+                "v": "mssv"
+              },
+              {
+                "k": "Số bảng",
+                "v": "2 bảng"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql-learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Đa nhiệm",
+          "badge_tone": "technique",
+          "short_label": "Ghép JOIN",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. INNER JOIN: Kéo dữ liệu song song từ 2 bảng",
+          "prompt": "Khi chạy JOIN, cả Bảng SinhVien và Bảng Diem cùng gửi cột tương ứng hội tụ vào Bảng Kết Quả.",
+          "what_changed": "Hai luồng chạy song song (e_j1 + e_j2) ghép họ tên và điểm số thành 1 bảng mới.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "app",
+                  "label": "Web / App",
+                  "sub": "Gửi câu truy vấn",
+                  "badge": "APP",
+                  "variant": "file",
+                  "x": 110,
+                  "y": 220,
+                  "detail": {
+                    "en_term": "Client Application / Backend API",
+                    "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                    "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                    "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                    "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                    "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                    "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+                  }
+                },
+                {
+                  "id": "sv",
+                  "label": "Bảng SinhVien",
+                  "sub": "PK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 270,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Primary Key)",
+                    "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                    "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                    "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                    "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                    "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                    "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+                  }
+                },
+                {
+                  "id": "diem",
+                  "label": "Bảng Diem",
+                  "sub": "FK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 470,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Foreign Key)",
+                    "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                    "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                    "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                    "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                    "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                    "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+                  }
+                },
+                {
+                  "id": "result",
+                  "label": "Bảng Kết Quả",
+                  "sub": "Sau INNER JOIN",
+                  "badge": "DB",
+                  "variant": "db",
+                  "x": 565,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Query Result Set (INNER JOIN)",
+                    "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                    "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                    "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                    "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                    "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                    "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_req",
+                  "from": "app",
+                  "to": "sv",
+                  "direction": "two_way",
+                  "label_go": "SELECT * FROM SinhVien",
+                  "label_back": "Trả 5 dòng SV",
+                  "labelOffset": [
+                    -28,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_fk",
+                  "from": "sv",
+                  "to": "diem",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "PK–FK: mssv",
+                  "labelOffset": [
+                    0,
+                    24
+                  ]
+                },
+                {
+                  "id": "e_j1",
+                  "from": "sv",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép họ tên",
+                  "labelOffset": [
+                    -28,
+                    12
+                  ]
+                },
+                {
+                  "id": "e_j2",
+                  "from": "diem",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép điểm số",
+                  "labelOffset": [
+                    42,
+                    -8
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-parser",
+                  "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+                },
+                {
+                  "cls": "is-request",
+                  "label": "Luồng ghép JOIN song song"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Liên kết tham chiếu PK–FK"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "app",
+              "sv",
+              "diem",
+              "result"
+            ],
+            "visible_edges": [
+              "e_req",
+              "e_fk",
+              "e_j1",
+              "e_j2"
+            ],
+            "active_edges": [
+              "e_j1",
+              "e_j2"
+            ],
+            "result_preview": "mssv | ho_ten | diem (đã ghép khớp)",
+            "metrics": [
+              {
+                "k": "Lệnh SQL",
+                "v": "INNER JOIN"
+              },
+              {
+                "k": "Luồng",
+                "v": "2 bảng → 1"
+              },
+              {
+                "k": "Kết quả",
+                "v": "5 dòng"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql-learn-5",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Tổng kết",
+          "badge_tone": "recap",
+          "short_label": "Tổng kết",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Tổng kết 3 kiểu tương tác trong CSDL",
+          "prompt": "CSDL kết hợp cả 3 loại đường đi: 2 chiều (Hỏi ↔ Đáp), tham chiếu tĩnh (PK–FK) và hội tụ song song (JOIN).",
+          "key_idea": "Hiểu đúng chiều đi và cột chung (PK–FK) giúp bạn viết mọi câu JOIN chính xác mà không bị nhân bản dòng.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "app",
+                  "label": "Web / App",
+                  "sub": "Gửi câu truy vấn",
+                  "badge": "APP",
+                  "variant": "file",
+                  "x": 110,
+                  "y": 220,
+                  "detail": {
+                    "en_term": "Client Application / Backend API",
+                    "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                    "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                    "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                    "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                    "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                    "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+                  }
+                },
+                {
+                  "id": "sv",
+                  "label": "Bảng SinhVien",
+                  "sub": "PK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 270,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Primary Key)",
+                    "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                    "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                    "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                    "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                    "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                    "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+                  }
+                },
+                {
+                  "id": "diem",
+                  "label": "Bảng Diem",
+                  "sub": "FK: mssv",
+                  "badge": "TBL",
+                  "variant": "table",
+                  "labelPos": "top",
+                  "x": 470,
+                  "y": 115,
+                  "detail": {
+                    "en_term": "Relational Table (Foreign Key)",
+                    "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                    "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                    "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                    "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                    "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                    "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+                  }
+                },
+                {
+                  "id": "result",
+                  "label": "Bảng Kết Quả",
+                  "sub": "Sau INNER JOIN",
+                  "badge": "DB",
+                  "variant": "db",
+                  "x": 565,
+                  "y": 225,
+                  "detail": {
+                    "en_term": "Query Result Set (INNER JOIN)",
+                    "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                    "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                    "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                    "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                    "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                    "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e_req",
+                  "from": "app",
+                  "to": "sv",
+                  "direction": "two_way",
+                  "label_go": "SELECT * FROM SinhVien",
+                  "label_back": "Trả 5 dòng SV",
+                  "labelOffset": [
+                    -28,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e_fk",
+                  "from": "sv",
+                  "to": "diem",
+                  "direction": "none",
+                  "style": "dashed",
+                  "label": "PK–FK: mssv",
+                  "labelOffset": [
+                    0,
+                    24
+                  ]
+                },
+                {
+                  "id": "e_j1",
+                  "from": "sv",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép họ tên",
+                  "labelOffset": [
+                    -28,
+                    12
+                  ]
+                },
+                {
+                  "id": "e_j2",
+                  "from": "diem",
+                  "to": "result",
+                  "direction": "one_way",
+                  "label": "Ghép điểm số",
+                  "labelOffset": [
+                    42,
+                    -8
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-parser",
+                  "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+                },
+                {
+                  "cls": "is-request",
+                  "label": "Luồng ghép JOIN song song"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Liên kết tham chiếu PK–FK"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "app",
+              "sv",
+              "diem",
+              "result"
+            ],
+            "visible_edges": [
+              "e_req",
+              "e_fk",
+              "e_j1",
+              "e_j2"
+            ],
+            "active_edges": [
+              "e_j1",
+              "e_j2"
+            ],
+            "result_preview": "ho_ten: Lê Hoàng Minh | diem: 9.5",
+            "metrics": [
+              {
+                "k": "Kiểu 1",
+                "v": "2 chiều"
+              },
+              {
+                "k": "Kiểu 2",
+                "v": "PK–FK"
+              },
+              {
+                "k": "Kiểu 3",
+                "v": "JOIN"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "sql-prac-1",
+          "primm_stage": "investigate",
+          "mode_group": "practice",
+          "badge": "Ghép lệnh",
+          "badge_tone": "practice",
+          "short_label": "Ghép SQL",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Ghép câu truy vấn lọc sinh viên điểm cao",
+          "prompt": "Chạm các mảnh theo đúng thứ tự chuẩn SQL để lấy họ tên từ bảng SinhVien có điểm >= 8.",
+          "what_changed": "Thứ tự chuẩn trong SQL: SELECT (cột) → FROM (bảng) → WHERE (điều kiện).",
+          "coins": 30,
+          "config": {
+            "tokens": [
+              "SELECT",
+              "ho_ten",
+              "FROM SinhVien",
+              "WHERE diem >= 8",
+              "JOIN"
+            ],
+            "expected": [
+              "SELECT",
+              "ho_ten",
+              "FROM SinhVien",
+              "WHERE diem >= 8"
+            ],
+            "hintWrong": "Thứ tự đúng là: SELECT → tên cột → FROM tên bảng → WHERE điều kiện.",
+            "previewHtml": "<div style='font-family:monospace;font-size:13px;'><strong>Kết quả mẫu:</strong> Lê Hoàng Minh (9.5), Nguyễn Thu Trang (8.8)</div>"
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "sql-dlab-1",
+          "primm_stage": "investigate",
+          "mode_group": "design_lab",
+          "badge": "Phase 2",
+          "badge_tone": "concept",
+          "short_label": "SQL Sandbox",
+          "type": "concept",
+          "default_sync_mode": "free",
+          "title": "Trình chạy SQL trực tiếp trên trình duyệt (sql.js)",
+          "prompt": "Chế độ Design Lab cho chuyên đề CSDL sẽ chạy SQLite Web Worker (không tốn server) ở giai đoạn tiếp theo.",
+          "what_changed": "Bạn đã nắm xong mô hình trực quan 2 chiều & JOIN ở phần Learn và ghép lệnh ở Practice.",
+          "config": {
+            "body": "Ở giai đoạn tiếp theo, bạn có thể gõ tự do SELECT, WHERE, GROUP BY, INNER JOIN ngay tại đây trên dữ liệu mẫu của CLB."
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "sql-learn-1",
+      "primm_stage": "predict",
+      "mode_group": "learn",
+      "badge": "Vấn đề",
+      "badge_tone": "problem",
+      "short_label": "Gửi yêu cầu",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "1. Ứng dụng cần lấy thông tin sinh viên",
+      "prompt": "Web CLB không tự lưu điểm mà phải hỏi Cơ sở dữ liệu. Giao tiếp giữa App và Database diễn ra như thế nào?",
+      "key_idea": "Khác với HTML chạy 1 chiều ra màn hình, giao tiếp với CSDL luôn là Hỏi – Đáp 2 chiều (Request ↔ Result Set).",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "app",
+              "label": "Web / App",
+              "sub": "Gửi câu truy vấn",
+              "badge": "APP",
+              "variant": "file",
+              "x": 110,
+              "y": 220,
+              "detail": {
+                "en_term": "Client Application / Backend API",
+                "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+              }
+            },
+            {
+              "id": "sv",
+              "label": "Bảng SinhVien",
+              "sub": "PK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 270,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Primary Key)",
+                "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+              }
+            },
+            {
+              "id": "diem",
+              "label": "Bảng Diem",
+              "sub": "FK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 470,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Foreign Key)",
+                "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+              }
+            },
+            {
+              "id": "result",
+              "label": "Bảng Kết Quả",
+              "sub": "Sau INNER JOIN",
+              "badge": "DB",
+              "variant": "db",
+              "x": 565,
+              "y": 225,
+              "detail": {
+                "en_term": "Query Result Set (INNER JOIN)",
+                "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_req",
+              "from": "app",
+              "to": "sv",
+              "direction": "two_way",
+              "label_go": "SELECT * FROM SinhVien",
+              "label_back": "Trả 5 dòng SV",
+              "labelOffset": [
+                -28,
+                -14
+              ]
+            },
+            {
+              "id": "e_fk",
+              "from": "sv",
+              "to": "diem",
+              "direction": "none",
+              "style": "dashed",
+              "label": "PK–FK: mssv",
+              "labelOffset": [
+                0,
+                24
+              ]
+            },
+            {
+              "id": "e_j1",
+              "from": "sv",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép họ tên",
+              "labelOffset": [
+                -28,
+                12
+              ]
+            },
+            {
+              "id": "e_j2",
+              "from": "diem",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép điểm số",
+              "labelOffset": [
+                42,
+                -8
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-parser",
+              "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+            },
+            {
+              "cls": "is-request",
+              "label": "Luồng ghép JOIN song song"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Liên kết tham chiếu PK–FK"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "app"
+        ],
+        "visible_edges": [],
+        "active_edges": [],
+        "metrics": [
+          {
+            "k": "Lệnh SQL",
+            "v": "Chờ gửi"
+          },
+          {
+            "k": "Số bảng",
+            "v": "–"
+          },
+          {
+            "k": "Kết quả",
+            "v": "–"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sql-learn-2",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "2 chiều",
+      "badge_tone": "concept",
+      "short_label": "Hỏi & Đáp",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "2. Truy vấn 1 bảng: Gửi SELECT & nhận dữ liệu về",
+      "prompt": "Quan sát hạt màu cam (câu hỏi SELECT) đi tới Bảng SinhVien, rồi hạt màu xanh mang danh sách 5 sinh viên quay ngược về App.",
+      "what_changed": "Dây nối 2 chiều chạy lượt đi (SELECT) và lượt về (Trả 5 dòng SV).",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "app",
+              "label": "Web / App",
+              "sub": "Gửi câu truy vấn",
+              "badge": "APP",
+              "variant": "file",
+              "x": 110,
+              "y": 220,
+              "detail": {
+                "en_term": "Client Application / Backend API",
+                "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+              }
+            },
+            {
+              "id": "sv",
+              "label": "Bảng SinhVien",
+              "sub": "PK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 270,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Primary Key)",
+                "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+              }
+            },
+            {
+              "id": "diem",
+              "label": "Bảng Diem",
+              "sub": "FK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 470,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Foreign Key)",
+                "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+              }
+            },
+            {
+              "id": "result",
+              "label": "Bảng Kết Quả",
+              "sub": "Sau INNER JOIN",
+              "badge": "DB",
+              "variant": "db",
+              "x": 565,
+              "y": 225,
+              "detail": {
+                "en_term": "Query Result Set (INNER JOIN)",
+                "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_req",
+              "from": "app",
+              "to": "sv",
+              "direction": "two_way",
+              "label_go": "SELECT * FROM SinhVien",
+              "label_back": "Trả 5 dòng SV",
+              "labelOffset": [
+                -28,
+                -14
+              ]
+            },
+            {
+              "id": "e_fk",
+              "from": "sv",
+              "to": "diem",
+              "direction": "none",
+              "style": "dashed",
+              "label": "PK–FK: mssv",
+              "labelOffset": [
+                0,
+                24
+              ]
+            },
+            {
+              "id": "e_j1",
+              "from": "sv",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép họ tên",
+              "labelOffset": [
+                -28,
+                12
+              ]
+            },
+            {
+              "id": "e_j2",
+              "from": "diem",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép điểm số",
+              "labelOffset": [
+                42,
+                -8
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-parser",
+              "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+            },
+            {
+              "cls": "is-request",
+              "label": "Luồng ghép JOIN song song"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Liên kết tham chiếu PK–FK"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "app",
+          "sv"
+        ],
+        "visible_edges": [
+          "e_req"
+        ],
+        "active_edges": [
+          "e_req"
+        ],
+        "metrics": [
+          {
+            "k": "Lệnh SQL",
+            "v": "SELECT *"
+          },
+          {
+            "k": "Số bảng",
+            "v": "1 bảng"
+          },
+          {
+            "k": "Kết quả",
+            "v": "5 dòng"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sql-learn-3",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Tham chiếu",
+      "badge_tone": "technique",
+      "short_label": "Khóa ngoại",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "3. Mối liên hệ PK–FK giữa 2 bảng",
+      "prompt": "Bảng SinhVien giữ họ tên, Bảng Diem giữ điểm số. Đường nét đứt ở giữa thể hiện liên kết Khóa chính – Khóa ngoại qua cột mssv.",
+      "what_changed": "Thêm Bảng Diem và dây tham chiếu tĩnh (không có luồng chạy) đánh dấu cột chung mssv.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "app",
+              "label": "Web / App",
+              "sub": "Gửi câu truy vấn",
+              "badge": "APP",
+              "variant": "file",
+              "x": 110,
+              "y": 220,
+              "detail": {
+                "en_term": "Client Application / Backend API",
+                "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+              }
+            },
+            {
+              "id": "sv",
+              "label": "Bảng SinhVien",
+              "sub": "PK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 270,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Primary Key)",
+                "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+              }
+            },
+            {
+              "id": "diem",
+              "label": "Bảng Diem",
+              "sub": "FK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 470,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Foreign Key)",
+                "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+              }
+            },
+            {
+              "id": "result",
+              "label": "Bảng Kết Quả",
+              "sub": "Sau INNER JOIN",
+              "badge": "DB",
+              "variant": "db",
+              "x": 565,
+              "y": 225,
+              "detail": {
+                "en_term": "Query Result Set (INNER JOIN)",
+                "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_req",
+              "from": "app",
+              "to": "sv",
+              "direction": "two_way",
+              "label_go": "SELECT * FROM SinhVien",
+              "label_back": "Trả 5 dòng SV",
+              "labelOffset": [
+                -28,
+                -14
+              ]
+            },
+            {
+              "id": "e_fk",
+              "from": "sv",
+              "to": "diem",
+              "direction": "none",
+              "style": "dashed",
+              "label": "PK–FK: mssv",
+              "labelOffset": [
+                0,
+                24
+              ]
+            },
+            {
+              "id": "e_j1",
+              "from": "sv",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép họ tên",
+              "labelOffset": [
+                -28,
+                12
+              ]
+            },
+            {
+              "id": "e_j2",
+              "from": "diem",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép điểm số",
+              "labelOffset": [
+                42,
+                -8
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-parser",
+              "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+            },
+            {
+              "cls": "is-request",
+              "label": "Luồng ghép JOIN song song"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Liên kết tham chiếu PK–FK"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "app",
+          "sv",
+          "diem"
+        ],
+        "visible_edges": [
+          "e_req",
+          "e_fk"
+        ],
+        "active_edges": [
+          "e_fk"
+        ],
+        "metrics": [
+          {
+            "k": "Liên kết",
+            "v": "PK = FK"
+          },
+          {
+            "k": "Cột khớp",
+            "v": "mssv"
+          },
+          {
+            "k": "Số bảng",
+            "v": "2 bảng"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sql-learn-4",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Đa nhiệm",
+      "badge_tone": "technique",
+      "short_label": "Ghép JOIN",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "4. INNER JOIN: Kéo dữ liệu song song từ 2 bảng",
+      "prompt": "Khi chạy JOIN, cả Bảng SinhVien và Bảng Diem cùng gửi cột tương ứng hội tụ vào Bảng Kết Quả.",
+      "what_changed": "Hai luồng chạy song song (e_j1 + e_j2) ghép họ tên và điểm số thành 1 bảng mới.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "app",
+              "label": "Web / App",
+              "sub": "Gửi câu truy vấn",
+              "badge": "APP",
+              "variant": "file",
+              "x": 110,
+              "y": 220,
+              "detail": {
+                "en_term": "Client Application / Backend API",
+                "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+              }
+            },
+            {
+              "id": "sv",
+              "label": "Bảng SinhVien",
+              "sub": "PK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 270,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Primary Key)",
+                "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+              }
+            },
+            {
+              "id": "diem",
+              "label": "Bảng Diem",
+              "sub": "FK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 470,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Foreign Key)",
+                "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+              }
+            },
+            {
+              "id": "result",
+              "label": "Bảng Kết Quả",
+              "sub": "Sau INNER JOIN",
+              "badge": "DB",
+              "variant": "db",
+              "x": 565,
+              "y": 225,
+              "detail": {
+                "en_term": "Query Result Set (INNER JOIN)",
+                "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_req",
+              "from": "app",
+              "to": "sv",
+              "direction": "two_way",
+              "label_go": "SELECT * FROM SinhVien",
+              "label_back": "Trả 5 dòng SV",
+              "labelOffset": [
+                -28,
+                -14
+              ]
+            },
+            {
+              "id": "e_fk",
+              "from": "sv",
+              "to": "diem",
+              "direction": "none",
+              "style": "dashed",
+              "label": "PK–FK: mssv",
+              "labelOffset": [
+                0,
+                24
+              ]
+            },
+            {
+              "id": "e_j1",
+              "from": "sv",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép họ tên",
+              "labelOffset": [
+                -28,
+                12
+              ]
+            },
+            {
+              "id": "e_j2",
+              "from": "diem",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép điểm số",
+              "labelOffset": [
+                42,
+                -8
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-parser",
+              "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+            },
+            {
+              "cls": "is-request",
+              "label": "Luồng ghép JOIN song song"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Liên kết tham chiếu PK–FK"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "app",
+          "sv",
+          "diem",
+          "result"
+        ],
+        "visible_edges": [
+          "e_req",
+          "e_fk",
+          "e_j1",
+          "e_j2"
+        ],
+        "active_edges": [
+          "e_j1",
+          "e_j2"
+        ],
+        "result_preview": "mssv | ho_ten | diem (đã ghép khớp)",
+        "metrics": [
+          {
+            "k": "Lệnh SQL",
+            "v": "INNER JOIN"
+          },
+          {
+            "k": "Luồng",
+            "v": "2 bảng → 1"
+          },
+          {
+            "k": "Kết quả",
+            "v": "5 dòng"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sql-learn-5",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Tổng kết",
+      "badge_tone": "recap",
+      "short_label": "Tổng kết",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "5. Tổng kết 3 kiểu tương tác trong CSDL",
+      "prompt": "CSDL kết hợp cả 3 loại đường đi: 2 chiều (Hỏi ↔ Đáp), tham chiếu tĩnh (PK–FK) và hội tụ song song (JOIN).",
+      "key_idea": "Hiểu đúng chiều đi và cột chung (PK–FK) giúp bạn viết mọi câu JOIN chính xác mà không bị nhân bản dòng.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "app",
+              "label": "Web / App",
+              "sub": "Gửi câu truy vấn",
+              "badge": "APP",
+              "variant": "file",
+              "x": 110,
+              "y": 220,
+              "detail": {
+                "en_term": "Client Application / Backend API",
+                "concept": "Ứng dụng web hoặc phần mềm cần đọc/ghi dữ liệu từ Cơ sở dữ liệu.",
+                "purpose": "Đóng gói câu lệnh SQL và gửi yêu cầu qua kết nối mạng tới Database.",
+                "input": "Thao tác người dùng (bấm tìm kiếm, mở bảng điểm).",
+                "output": "Câu truy vấn SQL gửi đi & nhận lại tập dữ liệu trả về.",
+                "snippet": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nJOIN Diem d ON sv.mssv = d.mssv;",
+                "key_note": "App không tự lưu dữ liệu lâu dài; mọi truy vấn đều giao tiếp 2 chiều với CSDL."
+              }
+            },
+            {
+              "id": "sv",
+              "label": "Bảng SinhVien",
+              "sub": "PK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 270,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Primary Key)",
+                "concept": "Bảng lưu hồ sơ gốc của từng sinh viên, mỗi dòng là một sinh viên.",
+                "purpose": "Cung cấp thông tin định danh duy nhất (mssv) và họ tên để các bảng khác tham chiếu.",
+                "input": "Điều kiện lọc hoặc yêu cầu đọc danh sách từ App.",
+                "output": "Các dòng hồ sơ sinh viên (mssv, ho_ten).",
+                "snippet": "mssv       | ho_ten\n2351120015 | Lê Hoàng Minh",
+                "key_note": "Khóa chính (PK: mssv) không bao giờ được trùng lặp hoặc để trống (NULL)."
+              }
+            },
+            {
+              "id": "diem",
+              "label": "Bảng Diem",
+              "sub": "FK: mssv",
+              "badge": "TBL",
+              "variant": "table",
+              "labelPos": "top",
+              "x": 470,
+              "y": 115,
+              "detail": {
+                "en_term": "Relational Table (Foreign Key)",
+                "concept": "Bảng lưu điểm số gắn với mã sinh viên thông qua Khóa ngoại.",
+                "purpose": "Tách riêng dữ liệu điểm khỏi bảng hồ sơ để tránh lặp lại họ tên nhiều lần.",
+                "input": "Mã mssv khớp từ bảng SinhVien qua liên kết PK–FK.",
+                "output": "Các dòng điểm số tương ứng của sinh viên đó.",
+                "snippet": "mssv       | mon | diem\n2351120015 | SQL | 9.5",
+                "key_note": "Khóa ngoại (FK: mssv) đảm bảo không thể nhập điểm cho một MSSV chưa tồn tại."
+              }
+            },
+            {
+              "id": "result",
+              "label": "Bảng Kết Quả",
+              "sub": "Sau INNER JOIN",
+              "badge": "DB",
+              "variant": "db",
+              "x": 565,
+              "y": 225,
+              "detail": {
+                "en_term": "Query Result Set (INNER JOIN)",
+                "concept": "Bảng dữ liệu tạm thời được tạo ra sau khi ghép 2 bảng lại với nhau.",
+                "purpose": "Hiển thị đầy đủ cả họ tên lẫn điểm số trên cùng 1 dòng báo cáo.",
+                "input": "Dòng khớp từ Bảng SinhVien + Bảng Diem (sv.mssv = d.mssv).",
+                "output": "Tập kết quả sạch trả ngược về cho Web/App hiển thị.",
+                "snippet": "ho_ten        | diem\nLê Hoàng Minh | 9.5",
+                "key_note": "INNER JOIN chỉ giữ lại những dòng có mssv xuất hiện ở cả hai bảng."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_req",
+              "from": "app",
+              "to": "sv",
+              "direction": "two_way",
+              "label_go": "SELECT * FROM SinhVien",
+              "label_back": "Trả 5 dòng SV",
+              "labelOffset": [
+                -28,
+                -14
+              ]
+            },
+            {
+              "id": "e_fk",
+              "from": "sv",
+              "to": "diem",
+              "direction": "none",
+              "style": "dashed",
+              "label": "PK–FK: mssv",
+              "labelOffset": [
+                0,
+                24
+              ]
+            },
+            {
+              "id": "e_j1",
+              "from": "sv",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép họ tên",
+              "labelOffset": [
+                -28,
+                12
+              ]
+            },
+            {
+              "id": "e_j2",
+              "from": "diem",
+              "to": "result",
+              "direction": "one_way",
+              "label": "Ghép điểm số",
+              "labelOffset": [
+                42,
+                -8
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-parser",
+              "label": "Truy vấn 2 chiều (Hỏi ↔ Đáp)"
+            },
+            {
+              "cls": "is-request",
+              "label": "Luồng ghép JOIN song song"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Liên kết tham chiếu PK–FK"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "app",
+          "sv",
+          "diem",
+          "result"
+        ],
+        "visible_edges": [
+          "e_req",
+          "e_fk",
+          "e_j1",
+          "e_j2"
+        ],
+        "active_edges": [
+          "e_j1",
+          "e_j2"
+        ],
+        "result_preview": "ho_ten: Lê Hoàng Minh | diem: 9.5",
+        "metrics": [
+          {
+            "k": "Kiểu 1",
+            "v": "2 chiều"
+          },
+          {
+            "k": "Kiểu 2",
+            "v": "PK–FK"
+          },
+          {
+            "k": "Kiểu 3",
+            "v": "JOIN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sql-prac-1",
+      "primm_stage": "investigate",
+      "mode_group": "practice",
+      "badge": "Ghép lệnh",
+      "badge_tone": "practice",
+      "short_label": "Ghép SQL",
+      "type": "puzzle_block",
+      "default_sync_mode": "local",
+      "title": "1. Ghép câu truy vấn lọc sinh viên điểm cao",
+      "prompt": "Chạm các mảnh theo đúng thứ tự chuẩn SQL để lấy họ tên từ bảng SinhVien có điểm >= 8.",
+      "what_changed": "Thứ tự chuẩn trong SQL: SELECT (cột) → FROM (bảng) → WHERE (điều kiện).",
+      "coins": 30,
+      "config": {
+        "tokens": [
+          "SELECT",
+          "ho_ten",
+          "FROM SinhVien",
+          "WHERE diem >= 8",
+          "JOIN"
+        ],
+        "expected": [
+          "SELECT",
+          "ho_ten",
+          "FROM SinhVien",
+          "WHERE diem >= 8"
+        ],
+        "hintWrong": "Thứ tự đúng là: SELECT → tên cột → FROM tên bảng → WHERE điều kiện.",
+        "previewHtml": "<div style='font-family:monospace;font-size:13px;'><strong>Kết quả mẫu:</strong> Lê Hoàng Minh (9.5), Nguyễn Thu Trang (8.8)</div>"
+      }
+    },
+    {
+      "id": "sql-dlab-1",
+      "primm_stage": "investigate",
+      "mode_group": "design_lab",
+      "badge": "Phase 2",
+      "badge_tone": "concept",
+      "short_label": "SQL Sandbox",
+      "type": "concept",
+      "default_sync_mode": "free",
+      "title": "Trình chạy SQL trực tiếp trên trình duyệt (sql.js)",
+      "prompt": "Chế độ Design Lab cho chuyên đề CSDL sẽ chạy SQLite Web Worker (không tốn server) ở giai đoạn tiếp theo.",
+      "what_changed": "Bạn đã nắm xong mô hình trực quan 2 chiều & JOIN ở phần Learn và ghép lệnh ở Practice.",
+      "config": {
+        "body": "Ở giai đoạn tiếp theo, bạn có thể gõ tự do SELECT, WHERE, GROUP BY, INNER JOIN ngay tại đây trên dữ liệu mẫu của CLB."
+      }
+    }
+  ]
+}

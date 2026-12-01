@@ -104,7 +104,8 @@ export function handleMutationInvalidation(action) {
       action !== 'submitArenaAnswer' &&
       action !== 'syncArenaRoomState' &&
       action !== 'toggleQuestionBookmark' &&
-      action !== 'saveMemberGift'
+      action !== 'saveMemberGift' &&
+      action !== 'syncVisualLabProgress'
     ) {
       broadcastDataSync(action);
     }

@@ -403,6 +403,9 @@
         </div>
       </div>
 
+      <!-- 2b. Mini Sân Khấu Phòng Lab Trực Quan (Thu hút khi vừa vào Tổng quan) -->
+      <div id="member-overview-lab-showcase"></div>
+
       <!-- 3. Hàng 2 (12 cột) - Bảng Nhật Ký Tham Gia Học Vụ & Điểm Danh (High-Density Stream) -->
       <div class="bht-card p-0 overflow-hidden border border-hairline bg-surface">
         <!-- Header bảng rút gọn & Filter Tabs nhỏ gọn bên phải -->
@@ -631,18 +634,22 @@
       </div>
 
       <!-- TAB 1: BÀI HỌC & HỌC LIỆU -->
-      <div id="member-subtab-info-content" class="space-y-4">
-        <div class="bht-card p-5 bg-surface border border-hairline space-y-3.5">
+      <!-- TAB 1: NỘI DUNG BÀI HỌC & PHÒNG LAB (2 KHUNG TRÊN 1 DÒNG) -->
+      <div id="member-subtab-info-content" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div id="member-info-intro-col" class="lg:col-span-8 bht-card p-5 bg-surface border border-hairline space-y-3.5">
           <div class="flex items-center justify-between pb-2 border-b border-hairline">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
               <i class="fa-solid fa-circle-info text-accent"></i>
-              <span>Tóm tắt nội dung bài học & Hướng dẫn</span>
+              <span>Tóm tắt nội dung bài học &amp; Hướng dẫn</span>
             </h4>
           </div>
           <div id="member-detail-desc" class="text-xs text-ink-muted leading-relaxed whitespace-pre-line py-1">
             <!-- Rendered via JS -->
           </div>
         </div>
+
+        <!-- Khối Phòng Lab Tương Tác gắn riêng cho buổi học -->
+        <div id="member-session-lab-panel" class="lg:col-span-4 hidden"></div>
       </div>
 
       <!-- TAB 3: BÀI TẬP THỰC HÀNH -->

@@ -474,8 +474,25 @@ export async function startRealtimeSync() {
     if (!client || typeof client.channel !== 'function') return;
 
     const jwt = getSupabaseJwt();
-    if (jwt && client.realtime && typeof client.realtime.setAuth === 'function') {
+    const activeUrl = String(client.supabaseUrl || '').replace(/\/+$/, '');
+    let isJwtForActiveProject = false;
+    if (jwt && activeUrl) {
+      try {
+        const parts = jwt.split('.');
+        if (parts.length === 3) {
+          const payloadJson = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          const iss = String((payloadJson && payloadJson.iss) || '');
+          isJwtForActiveProject = iss.startsWith(activeUrl);
+        }
+      } catch (_) {
+        isJwtForActiveProject = false;
+      }
+    }
+    if (isJwtForActiveProject && client.realtime && typeof client.realtime.setAuth === 'function') {
       client.realtime.setAuth(jwt);
+    } else if (client.realtime && typeof client.realtime.setAuth === 'function') {
+      // Tránh gửi JWT của project khác hoặc JWT lệch khóa gây JwtSignerError
+      client.realtime.setAuth(null);
     }
 
     activeClient = client;
@@ -495,12 +512,22 @@ export async function startRealtimeSync() {
       channelBuilder = channelBuilder.on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_results' }, handleQuizResultPostgresChange);
     }
 
+    let retriedAnonOnJwtErr = false;
     activeChannel = channelBuilder.subscribe((status, err) => {
         if (status === 'SUBSCRIBED') {
           isRealtimeSubscribed = true;
           console.log('[RealtimeSync] Đã kết nối kênh postgres_changes cho 8 bảng nóng.');
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isRealtimeSubscribed = false;
+          const errText = String((err && err.message) || err || '');
+          if (status === 'CHANNEL_ERROR' && !retriedAnonOnJwtErr && errText.includes('JwtSignerError')) {
+            retriedAnonOnJwtErr = true;
+            if (client.realtime && typeof client.realtime.setAuth === 'function') {
+              client.realtime.setAuth(null);
+            }
+            console.warn('[RealtimeSync] Phát hiện JwtSignerError, tự động chuyển Realtime về anon auth.');
+            return;
+          }
           if (status !== 'CLOSED') {
             console.warn('[RealtimeSync] Lỗi kết nối kênh Realtime:', status, err || '');
           }

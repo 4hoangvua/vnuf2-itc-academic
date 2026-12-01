@@ -1,0 +1,2691 @@
+{
+  "lesson_id": "html-01-co-ban",
+  "topic": "web",
+  "chapter_title": "01. Nền tảng Web",
+  "title": "Bài 2: Giải Mã HTML & Tạo Thẻ Profile Đầu Tiên",
+  "subtitle": "Hiểu cách trình duyệt đọc tệp HTML thành Cây DOM, giải mã các thông số khung trang và tự tay ghép 6 thẻ nền tảng thành tệp profile.html chạy được ngay trên máy.",
+  "total_coins": 40,
+  "duration_label": "20 phút",
+  "level_label": "Cơ bản",
+  "deliverable": {
+    "title": "Thẻ Giới Thiệu Cá Nhân (profile.html)",
+    "filename": "profile.html",
+    "mime_type": "text/html",
+    "description": "Tệp profile.html hoàn chỉnh gồm khung trang chuẩn (DOCTYPE, lang, charset, viewport, title) và 6 thẻ nền tảng (h1, p, img, ul/li, a, button)."
+  },
+  "learn_outcomes": [
+    "Hiểu cơ chế trình duyệt phân tích tệp văn bản HTML thành Cây DOM và vẽ lên màn hình.",
+    "Giải thích được các thông số khung trang (<!DOCTYPE html>, lang=\"vi\", charset=\"UTF-8\", viewport) và thuộc tính thẻ (src, alt, href, target).",
+    "Sử dụng thành thạo 6 thẻ nền tảng (h1/h2, p, img, ul/li, a, button) để dựng Thẻ giới thiệu cá nhân.",
+    "Biết cách lưu tệp .html chuẩn UTF-8 và chạy hiển thị trực tiếp trên trình duyệt (file:// hoặc máy chủ cục bộ)."
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "file",
+            "label": "Tệp HTML",
+            "sub": "profile.html (UTF-8)",
+            "badge": "HTML",
+            "variant": "document",
+            "x": 105,
+            "y": 222,
+            "detail": {
+              "en_term": "HTML Source File (profile.html)",
+              "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+              "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+              "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+              "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+              "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+              "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+              "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+            }
+          },
+          {
+            "id": "parser",
+            "label": "Trình duyệt",
+            "sub": "Đọc & tách thẻ",
+            "badge": "TÁCH",
+            "variant": "parser",
+            "x": 240,
+            "y": 105,
+            "detail": {
+              "en_term": "HTML Parser (Tokenizer)",
+              "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+              "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+              "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+              "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+              "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+              "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+              "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+            }
+          },
+          {
+            "id": "dom",
+            "label": "Cây DOM",
+            "sub": "Sơ đồ nhánh thẻ",
+            "badge": "DOM",
+            "variant": "dom_tree",
+            "x": 420,
+            "y": 105,
+            "detail": {
+              "en_term": "Document Object Model (DOM)",
+              "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+              "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+              "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+              "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+              "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+              "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+              "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+            }
+          },
+          {
+            "id": "screen",
+            "label": "Màn hình",
+            "sub": "Hiển thị giao diện",
+            "badge": "UI",
+            "variant": "monitor",
+            "x": 545,
+            "y": 222,
+            "detail": {
+              "en_term": "Viewport & Rendering Engine",
+              "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+              "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+              "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+              "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+              "snippet": "<button type=\"button\">Kết nối với mình</button>",
+              "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+              "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "file",
+            "to": "parser",
+            "direction": "one_way",
+            "label": "1. Đọc mã HTML",
+            "labelOffset": [
+              -52,
+              -16
+            ]
+          },
+          {
+            "id": "e2",
+            "from": "parser",
+            "to": "dom",
+            "direction": "one_way",
+            "label": "2. Dựng cây DOM",
+            "labelOffset": [
+              0,
+              68
+            ]
+          },
+          {
+            "id": "e3",
+            "from": "dom",
+            "to": "screen",
+            "direction": "one_way",
+            "label": "3. Vẽ giao diện",
+            "labelOffset": [
+              62,
+              -16
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Tệp & Đọc mã"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Phân tích & DOM"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Hiển thị giao diện"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Vấn đề",
+          "badge_tone": "problem",
+          "short_label": "Mở tệp",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Tệp HTML & Cách mở trên trình duyệt",
+          "prompt": "Mọi trang web đều bắt đầu từ một tệp văn bản đuôi .html (như profile.html) lưu chuẩn UTF-8. Để chạy hiển thị, bạn chỉ cần nhấp đúp vào tệp để mở bằng Chrome/Edge (thanh địa chỉ hiện file://) hoặc dùng máy chủ cục bộ trong VS Code (hiện http://).",
+          "what_changed": "Tệp profile.html được lưu trên ổ cứng và sẵn sàng để trình duyệt đọc.",
+          "key_idea": "file:// mở trực tiếp tệp từ ổ cứng (rất nhanh để thử nghiệm), còn máy chủ cục bộ tự tải lại trang mỗi khi bạn bấm Ctrl+S.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file"
+            ],
+            "visible_edges": [],
+            "active_edge": null,
+            "packet_text": "",
+            "metrics": [
+              {
+                "k": "Định dạng",
+                "v": ".html (UTF-8)"
+              },
+              {
+                "k": "Cách mở 1",
+                "v": "Nhấp đúp (file://)"
+              },
+              {
+                "k": "Cách mở 2",
+                "v": "Máy chủ cục bộ (http://)"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn-2",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Phân tích",
+          "badge_tone": "technique",
+          "short_label": "Thông số",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Trình duyệt đọc thông số khung trang",
+          "prompt": "Khi mở tệp, Trình duyệt đọc phần <head> trước để lấy các thông số cài đặt: <!DOCTYPE html> báo chuẩn HTML5, lang=\"vi\" khai báo tiếng Việt, charset=\"UTF-8\" chống lỗi font dấu và viewport giúp co giãn vừa màn hình điện thoại.",
+          "what_changed": "Trình duyệt tiếp nhận mã nguồn từ Tệp HTML và bóc tách các thông số cấu hình.",
+          "key_idea": "Phần <head> chứa thông số kỹ thuật cho trình duyệt, còn phần <body> mới chứa nội dung hiện ra mắt người dùng.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file",
+              "parser"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edge": "e1",
+            "packet_text": "Đọc <head>",
+            "metrics": [
+              {
+                "k": "Khai báo",
+                "v": "<!DOCTYPE html>"
+              },
+              {
+                "k": "Bảng mã",
+                "v": "UTF-8"
+              },
+              {
+                "k": "Co giãn",
+                "v": "viewport"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Cây DOM",
+          "badge_tone": "technique",
+          "short_label": "Cây DOM",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Dựng Cây DOM theo quan hệ cha–con",
+          "prompt": "Trình duyệt xếp các thẻ trong <body> thành Cây DOM. Thẻ <h1>, <p>, <img>, <ul>, <a>, <button> là con của <body>. Riêng danh sách <ul> lại làm cha chứa các thẻ mục <li> bên trong.",
+          "what_changed": "Các thẻ rời rạc được sắp xếp thành cấu trúc Cây DOM cha–con rõ ràng trong bộ nhớ.",
+          "key_idea": "Mở thẻ nào trước thì đóng thẻ đó sau (lồng nhau đúng tầng), giúp Cây DOM không bị gãy cấu trúc.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file",
+              "parser",
+              "dom"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edge": "e2",
+            "packet_text": "Nhánh <body>",
+            "metrics": [
+              {
+                "k": "Gốc cây",
+                "v": "<html>"
+              },
+              {
+                "k": "Cấu hình",
+                "v": "<head>"
+              },
+              {
+                "k": "Hiển thị",
+                "v": "<body> → <ul> → <li>"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Hiển thị",
+          "badge_tone": "result",
+          "short_label": "6 thẻ chính",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. Vẽ giao diện & Vai trò 6 thẻ nền tảng",
+          "prompt": "Từ Cây DOM, Màn hình vẽ ra 6 thành phần của Thẻ giới thiệu cá nhân: <h1>/<h2> tạo tiêu đề lớn/phụ, <p> viết đoạn giới thiệu, <img> chèn ảnh đại diện, <ul>/<li> liệt kê kỹ năng, <a> gắn link liên hệ và <button> tạo nút bấm.",
+          "what_changed": "Bộ máy vẽ giao diện chuyển Cây DOM thành hình ảnh, chữ viết và nút bấm trên Màn hình.",
+          "key_idea": "Chỉ với 6 nhóm thẻ này, bạn đã dựng được một trang Profile đầy đủ thông tin, hình ảnh và nút tương tác.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file",
+              "parser",
+              "dom",
+              "screen"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edge": "e3",
+            "packet_text": "Vẽ 6 thẻ nền tảng",
+            "metrics": [
+              {
+                "k": "Văn bản",
+                "v": "h1/h2, p"
+              },
+              {
+                "k": "Ảnh & DS",
+                "v": "img, ul/li"
+              },
+              {
+                "k": "Tương tác",
+                "v": "a, button"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn-5",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Thuộc tính",
+          "badge_tone": "technique",
+          "short_label": "Thuộc tính",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Giải mã thuộc tính quan trọng của thẻ",
+          "prompt": "Thẻ <img> cần src (đường dẫn ảnh) và alt (mô tả khi ảnh lỗi). Thẻ <a> cần href (địa chỉ đích) và có thể thêm target=\"_blank\" để mở tab mới. Thẻ <button> nên ghi type=\"button\" để tránh tải lại trang ngoài ý muốn.",
+          "what_changed": "Trình duyệt đọc các cặp thuộc tính tên=\"giá_trị\" để nạp ảnh và gắn liên kết chính xác.",
+          "key_idea": "Thuộc tính luôn nằm trong thẻ mở, viết chuẩn theo cú pháp tên=\"giá_trị\" và cách nhau bởi dấu cách.",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file",
+              "parser",
+              "dom",
+              "screen"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edge": "e1",
+            "packet_text": "src, alt, href",
+            "metrics": [
+              {
+                "k": "Thẻ ảnh",
+                "v": "src + alt"
+              },
+              {
+                "k": "Liên kết",
+                "v": "href + target"
+              },
+              {
+                "k": "Nút bấm",
+                "v": "type=\"button\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn-6",
+          "primm_stage": "modify",
+          "mode_group": "learn",
+          "badge": "Tổng kết",
+          "badge_tone": "summary",
+          "short_label": "Tổng kết",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "6. Tổng kết hành trình tạo & chạy profile.html",
+          "prompt": "Quy trình chuẩn: Viết code HTML chuẩn khung và 6 thẻ → Lưu tệp profile.html (UTF-8) → Mở bằng trình duyệt (file:// hoặc Live Server) để Trình duyệt phân tích thành Cây DOM và vẽ ra màn hình.",
+          "what_changed": "Hoàn tất toàn bộ luồng từ Tệp HTML đến Màn hình hiển thị, sẵn sàng thực hành.",
+          "key_idea": "Hãy chuyển sang tab Thực hành để lắp ráp từng phần của tệp profile.html và tải về chạy thử trên máy bạn!",
+          "config": {
+            "scene": {
+              "nodes": [
+                {
+                  "id": "file",
+                  "label": "Tệp HTML",
+                  "sub": "profile.html (UTF-8)",
+                  "badge": "HTML",
+                  "variant": "document",
+                  "x": 105,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "HTML Source File (profile.html)",
+                    "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                    "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                    "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                    "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                    "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                    "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                    "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+                  }
+                },
+                {
+                  "id": "parser",
+                  "label": "Trình duyệt",
+                  "sub": "Đọc & tách thẻ",
+                  "badge": "TÁCH",
+                  "variant": "parser",
+                  "x": 240,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "HTML Parser (Tokenizer)",
+                    "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                    "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                    "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                    "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                    "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                    "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                    "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+                  }
+                },
+                {
+                  "id": "dom",
+                  "label": "Cây DOM",
+                  "sub": "Sơ đồ nhánh thẻ",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 420,
+                  "y": 105,
+                  "detail": {
+                    "en_term": "Document Object Model (DOM)",
+                    "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                    "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                    "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                    "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                    "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                    "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                    "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+                  }
+                },
+                {
+                  "id": "screen",
+                  "label": "Màn hình",
+                  "sub": "Hiển thị giao diện",
+                  "badge": "UI",
+                  "variant": "monitor",
+                  "x": 545,
+                  "y": 222,
+                  "detail": {
+                    "en_term": "Viewport & Rendering Engine",
+                    "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                    "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                    "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                    "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                    "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                    "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                    "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "file",
+                  "to": "parser",
+                  "direction": "one_way",
+                  "label": "1. Đọc mã HTML",
+                  "labelOffset": [
+                    -52,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "parser",
+                  "to": "dom",
+                  "direction": "one_way",
+                  "label": "2. Dựng cây DOM",
+                  "labelOffset": [
+                    0,
+                    68
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "dom",
+                  "to": "screen",
+                  "direction": "one_way",
+                  "label": "3. Vẽ giao diện",
+                  "labelOffset": [
+                    62,
+                    -16
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Tệp & Đọc mã"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Phân tích & DOM"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Hiển thị giao diện"
+                }
+              ]
+            },
+            "visible_nodes": [
+              "file",
+              "parser",
+              "dom",
+              "screen"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edge": "e3",
+            "packet_text": "Hoàn chỉnh profile.html",
+            "metrics": [
+              {
+                "k": "Khung trang",
+                "v": "5 thông số"
+              },
+              {
+                "k": "Nội dung",
+                "v": "6 thẻ nền tảng"
+              },
+              {
+                "k": "Đầu ra",
+                "v": "profile.html"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "prac-1",
+          "primm_stage": "investigate",
+          "mode_group": "practice",
+          "badge": "Ghép thẻ",
+          "badge_tone": "practice",
+          "short_label": "Ghép thẻ",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Ghép nhanh thẻ tiêu đề Profile",
+          "prompt": "Chạm vào các mảnh bên dưới theo đúng thứ tự để tạo tiêu đề giới thiệu: Xin chào, mình là Minh Anh (bỏ qua 2 mảnh nhiễu).",
+          "what_changed": "Lắp ghép thẻ mở <h1>, nội dung tên và thẻ đóng </h1> theo đúng thứ tự.",
+          "coins": 5,
+          "config": {
+            "tokens": [
+              "<h1>",
+              "Xin chào, mình là Minh Anh",
+              "</h1>",
+              "<h1/>",
+              "<p>"
+            ],
+            "expected": [
+              "<h1>",
+              "Xin chào, mình là Minh Anh",
+              "</h1>"
+            ],
+            "hintWrong": "Kiểm tra lại thẻ đóng nhé! Thẻ đóng phải có dấu gạch chéo đặt TRƯỚC tên thẻ: </h1>.",
+            "previewHtml": "<h1 style='margin:0;font-size:22px;'>Xin chào, mình là Minh Anh</h1>"
+          }
+        },
+        {
+          "id": "prac-2",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Khung trang",
+          "badge_tone": "practice",
+          "short_label": "Khung & h1/p",
+          "type": "try_it_html",
+          "default_sync_mode": "free",
+          "title": "2. Điền vào chỗ trống: Khung trang & Tiêu đề, Giới thiệu",
+          "prompt": "Quan sát các dòng chú thích giải thích thông số khung trang (<!DOCTYPE html>, lang=\"vi\", charset=\"UTF-8\", viewport). Hãy thay 2 chỗ trống [ĐIỀN TÊN CỦA BẠN] và [ĐIỀN NGÀNH HỌC / KHÓA] bằng thông tin của bạn rồi bấm Chạy thử.",
+          "what_changed": "Khởi tạo khung trang HTML5 chuẩn tiếng Việt và lưu bản nháp đầu tiên.",
+          "coins": 10,
+          "config": {
+            "artifact_key": "bai2_buoc2",
+            "starterCode": "<!DOCTYPE html>\n<!-- Khai báo chuẩn HTML5 & ngôn ngữ tiếng Việt -->\n<html lang=\"vi\">\n<head>\n  <!-- UTF-8 giúp hiển thị đúng tiếng Việt có dấu -->\n  <meta charset=\"UTF-8\">\n  <!-- Giúp trang co giãn vừa màn hình điện thoại -->\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <!-- CHỖ TRỐNG 1: Sửa tên của bạn bên trong cặp thẻ <h1> -->\n  <h1>[ĐIỀN TÊN CỦA BẠN]</h1>\n  <!-- CHỖ TRỐNG 2: Sửa ngành học và khóa của bạn bên trong <p> -->\n  <p>Sinh viên [ĐIỀN NGÀNH HỌC / KHÓA] — Thành viên CLB Tin Học VNUF2.</p>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "+ Tiêu đề phụ <h2>",
+                "insert": "\n  <h2>Kỹ năng & Mục tiêu</h2>"
+              },
+              {
+                "label": "+ Đoạn giới thiệu <p>",
+                "insert": "\n  <p>Đam mê thiết kế web và lập trình ứng dụng.</p>"
+              }
+            ],
+            "previewNote": "Sau khi điền đủ 2 chỗ trống và bấm Chạy thử, mã của bạn tự động lưu để chuyển sang Bước 3."
+          }
+        },
+        {
+          "id": "prac-3",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Ảnh & DS",
+          "badge_tone": "practice",
+          "short_label": "img & ul/li",
+          "type": "try_it_html",
+          "default_sync_mode": "free",
+          "title": "3. Thêm ảnh đại diện (<img>) & Danh sách (<ul>/<li>)",
+          "prompt": "Kế thừa code từ Bước 2: hãy đặt con trỏ trước </body>, bấm 2 nút Chèn nhanh để thêm thẻ ảnh <img src=\"...\" alt=\"...\"> và danh sách kỹ năng <ul>/<li>, rồi bấm Chạy thử.",
+          "what_changed": "Bổ sung hình ảnh và danh sách gạch đầu dòng vào Thẻ giới thiệu cá nhân.",
+          "coins": 10,
+          "config": {
+            "inherits_from": "bai2_buoc2",
+            "artifact_key": "bai2_buoc3",
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <h1>Nguyễn Minh Anh</h1>\n  <p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "+ Ảnh đại diện <img>",
+                "insert": "\n  <!-- src: link ảnh | alt: chữ thay thế khi ảnh lỗi -->\n  <img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"96\">"
+              },
+              {
+                "label": "+ Danh sách <ul>/<li>",
+                "insert": "\n  <h2>Kỹ năng đang học</h2>\n  <ul>\n    <li>Cấu trúc HTML cơ bản</li>\n    <li>Mạng Web &amp; Cây DOM</li>\n    <li>Làm việc nhóm GitHub</li>\n  </ul>"
+              }
+            ],
+            "previewNote": "Bạn có thể sửa nội dung trong các thẻ <li> thành kỹ năng thật của mình rồi bấm Chạy thử."
+          }
+        },
+        {
+          "id": "prac-4",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thử thách",
+          "badge_tone": "practice",
+          "short_label": "Hoàn thiện",
+          "type": "challenge",
+          "default_sync_mode": "free",
+          "title": "4. Thử thách: Hoàn thiện profile.html (<a> & <button>)",
+          "prompt": "Kế thừa bài làm ở Bước 3, hãy bổ sung thêm liên kết <a href=\"...\" target=\"_blank\"> và nút bấm <button type=\"button\"> vào trong <body>, rồi bấm Kiểm tra kết quả.",
+          "what_changed": "Hoàn thiện đủ khung trang chuẩn và 6 thẻ nền tảng cho tệp profile.html.",
+          "coins": 10,
+          "config": {
+            "inherits_from": "bai2_buoc3",
+            "artifact_key": "bai2_hoanthanh",
+            "exportable": true,
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <h1>Nguyễn Minh Anh</h1>\n  <p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>\n  <img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"96\">\n  <h2>Kỹ năng đang học</h2>\n  <ul>\n    <li>Cấu trúc HTML cơ bản</li>\n    <li>Mạng Web &amp; Cây DOM</li>\n  </ul>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "+ Liên kết <a>",
+                "insert": "\n  <p><a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang chủ VNUF2</a></p>"
+              },
+              {
+                "label": "+ Nút bấm <button>",
+                "insert": "\n  <button type=\"button\">Kết nối với mình</button>"
+              }
+            ],
+            "testCases": [
+              {
+                "selector": "html[lang]",
+                "exists": true,
+                "description": "Khung trang có khai báo <html lang=\"vi\">"
+              },
+              {
+                "selector": "title",
+                "exists": true,
+                "description": "Có thẻ <title> đặt tên tab trình duyệt"
+              },
+              {
+                "selector": "h1",
+                "exists": true,
+                "description": "Có thẻ tiêu đề chính <h1>"
+              },
+              {
+                "selector": "p",
+                "exists": true,
+                "description": "Có thẻ đoạn giới thiệu <p>"
+              },
+              {
+                "selector": "img[src][alt]",
+                "exists": true,
+                "description": "Có thẻ <img> đủ 2 thuộc tính src và alt"
+              },
+              {
+                "selector": "ul li",
+                "exists": true,
+                "description": "Có danh sách <ul> chứa ít nhất 1 thẻ <li>"
+              },
+              {
+                "selector": "a[href]",
+                "exists": true,
+                "description": "Có thẻ liên kết <a href=\"...\"> hợp lệ"
+              },
+              {
+                "selector": "button",
+                "exists": true,
+                "description": "Có thẻ nút bấm <button>"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "dlab-1",
+          "primm_stage": "make",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm",
+          "badge_tone": "practice",
+          "short_label": "profile.html",
+          "title": "Phòng thí nghiệm & Xuất tệp profile.html",
+          "type": "visual_web",
+          "default_sync_mode": "free",
+          "coins": 5,
+          "key_idea": "Kiểm tra lại sản phẩm profile.html bạn vừa hoàn thiện (hoặc bật/tắt 4 khối mẫu để xem cấu trúc thẻ), sau đó tải tệp về và chạy thử trực tiếp trên trình duyệt máy tính.",
+          "config": {
+            "mode": "html_anatomy",
+            "filename": "profile.html",
+            "documentTitle": "Thẻ Giới Thiệu Cá Nhân",
+            "baseCss": "    body { font-family: system-ui, sans-serif; padding: 24px; color: #0f172a; background: #f8fafc; }\n    h1 { margin: 0 0 6px; font-size: 22px; }\n    p { margin: 0 0 10px; color: #475569; }\n    img { border-radius: 12px; border: 2px solid #0f6256; margin-bottom: 10px; display: block; }\n    ul { margin: 0 0 12px; padding-left: 20px; }\n    button { background: #0f6256; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }",
+            "inherits_from": "bai2_hoanthanh",
+            "exportable": true,
+            "run_guide": [
+              "Cách 1 (Nhanh nhất): Bấm Tải profile.html, sau đó nhấp đúp trực tiếp vào tệp vừa tải (hoặc kéo thả vào Chrome/Edge) — thanh địa chỉ sẽ hiện file:///.../profile.html.",
+              "Cách 2 (VS Code Live Server): Mở thư mục chứa profile.html bằng VS Code, chuột phải vào tệp rồi chọn Open with Live Server (chạy tại http://127.0.0.1:5500/profile.html).",
+              "Mẹo kiểm tra: Nếu bị lỗi dấu tiếng Việt khi mở tệp, hãy kiểm tra lại dòng <meta charset=\"UTF-8\"> trong thẻ <head>."
+            ],
+            "toggles": [
+              {
+                "key": "showHeader",
+                "label": "Tiêu đề & Giới thiệu (<h1>, <p>)",
+                "default": true,
+                "codeSnippet": "<h1>Nguyễn Minh Anh</h1>\n<p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>",
+                "renderHtml": "<h1 style='margin:0 0 6px;font-size:20px;color:#0f172a;'>Nguyễn Minh Anh</h1><p style='margin:0 0 10px;color:#475569;font-size:13px;'>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>"
+              },
+              {
+                "key": "showAvatar",
+                "label": "Ảnh đại diện (<img src alt>)",
+                "default": true,
+                "codeSnippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"84\">",
+                "renderHtml": "<img src='https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2' alt='Ảnh đại diện cá nhân' width='72' height='72' style='border-radius:12px;border:2px solid #0f6256;margin-bottom:10px;display:block;'>"
+              },
+              {
+                "key": "showSkills",
+                "label": "Danh sách kỹ năng (<ul> / <li>)",
+                "default": true,
+                "codeSnippet": "<h2>Kỹ năng đang học</h2>\n<ul>\n  <li>Cấu trúc HTML cơ bản</li>\n  <li>Mạng Web &amp; Cây DOM</li>\n</ul>",
+                "renderHtml": "<h2 style='margin:0 0 4px;font-size:15px;color:#0f6256;'>Kỹ năng đang học</h2><ul style='margin:0 0 10px;padding-left:18px;font-size:13px;color:#334155;'><li>Cấu trúc HTML cơ bản</li><li>Mạng Web &amp; Cây DOM</li></ul>"
+              },
+              {
+                "key": "showAction",
+                "label": "Liên kết & Nút bấm (<a>, <button>)",
+                "default": false,
+                "codeSnippet": "<p><a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang chủ VNUF2</a></p>\n<button type=\"button\">Kết nối với mình</button>",
+                "renderHtml": "<p style='margin:0 0 8px;font-size:13px;'><a href='https://vnuf2.edu.vn' target='_blank' style='color:#0f6256;text-decoration:underline;'>Trang chủ VNUF2</a></p><button type='button' style='background:#0f6256;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;'>Kết nối với mình</button>"
+              }
+            ],
+            "highlightRule": "Tệp profile.html hoàn chỉnh gồm đủ khung trang chuẩn (<head> với charset, viewport, title) và 6 thẻ nền tảng trong <body>, sẵn sàng nâng cấp giao diện CSS3 ở Bài 3."
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "learn-1",
+      "primm_stage": "predict",
+      "mode_group": "learn",
+      "badge": "Vấn đề",
+      "badge_tone": "problem",
+      "short_label": "Mở tệp",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "1. Tệp HTML & Cách mở trên trình duyệt",
+      "prompt": "Mọi trang web đều bắt đầu từ một tệp văn bản đuôi .html (như profile.html) lưu chuẩn UTF-8. Để chạy hiển thị, bạn chỉ cần nhấp đúp vào tệp để mở bằng Chrome/Edge (thanh địa chỉ hiện file://) hoặc dùng máy chủ cục bộ trong VS Code (hiện http://).",
+      "what_changed": "Tệp profile.html được lưu trên ổ cứng và sẵn sàng để trình duyệt đọc.",
+      "key_idea": "file:// mở trực tiếp tệp từ ổ cứng (rất nhanh để thử nghiệm), còn máy chủ cục bộ tự tải lại trang mỗi khi bạn bấm Ctrl+S.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file"
+        ],
+        "visible_edges": [],
+        "active_edge": null,
+        "packet_text": "",
+        "metrics": [
+          {
+            "k": "Định dạng",
+            "v": ".html (UTF-8)"
+          },
+          {
+            "k": "Cách mở 1",
+            "v": "Nhấp đúp (file://)"
+          },
+          {
+            "k": "Cách mở 2",
+            "v": "Máy chủ cục bộ (http://)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "learn-2",
+      "primm_stage": "predict",
+      "mode_group": "learn",
+      "badge": "Phân tích",
+      "badge_tone": "technique",
+      "short_label": "Thông số",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "2. Trình duyệt đọc thông số khung trang",
+      "prompt": "Khi mở tệp, Trình duyệt đọc phần <head> trước để lấy các thông số cài đặt: <!DOCTYPE html> báo chuẩn HTML5, lang=\"vi\" khai báo tiếng Việt, charset=\"UTF-8\" chống lỗi font dấu và viewport giúp co giãn vừa màn hình điện thoại.",
+      "what_changed": "Trình duyệt tiếp nhận mã nguồn từ Tệp HTML và bóc tách các thông số cấu hình.",
+      "key_idea": "Phần <head> chứa thông số kỹ thuật cho trình duyệt, còn phần <body> mới chứa nội dung hiện ra mắt người dùng.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file",
+          "parser"
+        ],
+        "visible_edges": [
+          "e1"
+        ],
+        "active_edge": "e1",
+        "packet_text": "Đọc <head>",
+        "metrics": [
+          {
+            "k": "Khai báo",
+            "v": "<!DOCTYPE html>"
+          },
+          {
+            "k": "Bảng mã",
+            "v": "UTF-8"
+          },
+          {
+            "k": "Co giãn",
+            "v": "viewport"
+          }
+        ]
+      }
+    },
+    {
+      "id": "learn-3",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Cây DOM",
+      "badge_tone": "technique",
+      "short_label": "Cây DOM",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "3. Dựng Cây DOM theo quan hệ cha–con",
+      "prompt": "Trình duyệt xếp các thẻ trong <body> thành Cây DOM. Thẻ <h1>, <p>, <img>, <ul>, <a>, <button> là con của <body>. Riêng danh sách <ul> lại làm cha chứa các thẻ mục <li> bên trong.",
+      "what_changed": "Các thẻ rời rạc được sắp xếp thành cấu trúc Cây DOM cha–con rõ ràng trong bộ nhớ.",
+      "key_idea": "Mở thẻ nào trước thì đóng thẻ đó sau (lồng nhau đúng tầng), giúp Cây DOM không bị gãy cấu trúc.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file",
+          "parser",
+          "dom"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2"
+        ],
+        "active_edge": "e2",
+        "packet_text": "Nhánh <body>",
+        "metrics": [
+          {
+            "k": "Gốc cây",
+            "v": "<html>"
+          },
+          {
+            "k": "Cấu hình",
+            "v": "<head>"
+          },
+          {
+            "k": "Hiển thị",
+            "v": "<body> → <ul> → <li>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "learn-4",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Hiển thị",
+      "badge_tone": "result",
+      "short_label": "6 thẻ chính",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "4. Vẽ giao diện & Vai trò 6 thẻ nền tảng",
+      "prompt": "Từ Cây DOM, Màn hình vẽ ra 6 thành phần của Thẻ giới thiệu cá nhân: <h1>/<h2> tạo tiêu đề lớn/phụ, <p> viết đoạn giới thiệu, <img> chèn ảnh đại diện, <ul>/<li> liệt kê kỹ năng, <a> gắn link liên hệ và <button> tạo nút bấm.",
+      "what_changed": "Bộ máy vẽ giao diện chuyển Cây DOM thành hình ảnh, chữ viết và nút bấm trên Màn hình.",
+      "key_idea": "Chỉ với 6 nhóm thẻ này, bạn đã dựng được một trang Profile đầy đủ thông tin, hình ảnh và nút tương tác.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file",
+          "parser",
+          "dom",
+          "screen"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3"
+        ],
+        "active_edge": "e3",
+        "packet_text": "Vẽ 6 thẻ nền tảng",
+        "metrics": [
+          {
+            "k": "Văn bản",
+            "v": "h1/h2, p"
+          },
+          {
+            "k": "Ảnh & DS",
+            "v": "img, ul/li"
+          },
+          {
+            "k": "Tương tác",
+            "v": "a, button"
+          }
+        ]
+      }
+    },
+    {
+      "id": "learn-5",
+      "primm_stage": "investigate",
+      "mode_group": "learn",
+      "badge": "Thuộc tính",
+      "badge_tone": "technique",
+      "short_label": "Thuộc tính",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "5. Giải mã thuộc tính quan trọng của thẻ",
+      "prompt": "Thẻ <img> cần src (đường dẫn ảnh) và alt (mô tả khi ảnh lỗi). Thẻ <a> cần href (địa chỉ đích) và có thể thêm target=\"_blank\" để mở tab mới. Thẻ <button> nên ghi type=\"button\" để tránh tải lại trang ngoài ý muốn.",
+      "what_changed": "Trình duyệt đọc các cặp thuộc tính tên=\"giá_trị\" để nạp ảnh và gắn liên kết chính xác.",
+      "key_idea": "Thuộc tính luôn nằm trong thẻ mở, viết chuẩn theo cú pháp tên=\"giá_trị\" và cách nhau bởi dấu cách.",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file",
+          "parser",
+          "dom",
+          "screen"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2"
+        ],
+        "active_edge": "e1",
+        "packet_text": "src, alt, href",
+        "metrics": [
+          {
+            "k": "Thẻ ảnh",
+            "v": "src + alt"
+          },
+          {
+            "k": "Liên kết",
+            "v": "href + target"
+          },
+          {
+            "k": "Nút bấm",
+            "v": "type=\"button\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "learn-6",
+      "primm_stage": "modify",
+      "mode_group": "learn",
+      "badge": "Tổng kết",
+      "badge_tone": "summary",
+      "short_label": "Tổng kết",
+      "type": "scene_canvas",
+      "default_sync_mode": "follow",
+      "title": "6. Tổng kết hành trình tạo & chạy profile.html",
+      "prompt": "Quy trình chuẩn: Viết code HTML chuẩn khung và 6 thẻ → Lưu tệp profile.html (UTF-8) → Mở bằng trình duyệt (file:// hoặc Live Server) để Trình duyệt phân tích thành Cây DOM và vẽ ra màn hình.",
+      "what_changed": "Hoàn tất toàn bộ luồng từ Tệp HTML đến Màn hình hiển thị, sẵn sàng thực hành.",
+      "key_idea": "Hãy chuyển sang tab Thực hành để lắp ráp từng phần của tệp profile.html và tải về chạy thử trên máy bạn!",
+      "config": {
+        "scene": {
+          "nodes": [
+            {
+              "id": "file",
+              "label": "Tệp HTML",
+              "sub": "profile.html (UTF-8)",
+              "badge": "HTML",
+              "variant": "document",
+              "x": 105,
+              "y": 222,
+              "detail": {
+                "en_term": "HTML Source File (profile.html)",
+                "concept": "Tệp văn bản thuần có phần mở rộng .html, lưu bằng bảng mã UTF-8 để hiển thị đúng tiếng Việt có dấu.",
+                "purpose": "Chứa cấu trúc khung trang (<!DOCTYPE html>, <head>, <body>) và các thẻ nội dung để trình duyệt đọc hiểu.",
+                "input": "Mã nguồn HTML do bạn gõ trong trình soạn thảo (VS Code, Notepad...) rồi nhấn Ctrl+S.",
+                "output": "Tệp profile.html trên máy tính — có thể nhấp đúp để mở ngay bằng Chrome/Edge (giao thức file://) hoặc chạy qua máy chủ cục bộ (http://).",
+                "snippet": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Hồ Sơ Cá Nhân</title>\n</head>\n<body>\n  <h1>Xin chào, mình là Minh Anh</h1>\n</body>\n</html>",
+                "key_note": "Cách chạy nhanh nhất: nhấp đúp vào profile.html hoặc kéo thả vào cửa sổ trình duyệt. Nếu dùng VS Code, bật tiện ích máy chủ cục bộ để tự tải lại mỗi khi sửa code.",
+                "common_mistake": "Lưu tệp dưới dạng profile.html.txt (ẩn đuôi .txt trên Windows) hoặc thiếu meta charset=\"UTF-8\" khiến chữ tiếng Việt bị lỗi font."
+              }
+            },
+            {
+              "id": "parser",
+              "label": "Trình duyệt",
+              "sub": "Đọc & tách thẻ",
+              "badge": "TÁCH",
+              "variant": "parser",
+              "x": 240,
+              "y": 105,
+              "detail": {
+                "en_term": "HTML Parser (Tokenizer)",
+                "concept": "Bộ máy bên trong trình duyệt (Chrome, Edge, Safari) đọc mã HTML từ trên xuống dưới, nhận diện cặp thẻ mở–đóng và các thuộc tính.",
+                "purpose": "Đọc các thông số cài đặt trong <head> (charset, viewport, title) trước, sau đó bóc tách từng thẻ trong <body>.",
+                "input": "Chuỗi ký tự thô từ Tệp HTML (profile.html).",
+                "output": "Danh sách các nút thẻ (Token) và thuộc tính (như src, alt, href) chuẩn bị dựng cây.",
+                "snippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện\">\n<a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang trường VNUF2</a>",
+                "key_note": "Thông số trong thẻ gọi là Thuộc tính (Attribute), viết dạng tên=\"giá_trị\" bên trong thẻ mở. Ví dụ: target=\"_blank\" giúp mở liên kết ở tab mới.",
+                "common_mistake": "Quên đóng dấu nháy kép \"...\" ở thuộc tính hoặc quên thẻ đóng </h1>, </a> làm các thẻ phía sau bị hiểu nhầm lồng vào nhau."
+              }
+            },
+            {
+              "id": "dom",
+              "label": "Cây DOM",
+              "sub": "Sơ đồ nhánh thẻ",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 420,
+              "y": 105,
+              "detail": {
+                "en_term": "Document Object Model (DOM)",
+                "concept": "Cấu trúc cây phân cấp cha–con được trình duyệt dựng trong bộ nhớ RAM từ các thẻ HTML.",
+                "purpose": "Giúp trình duyệt quản lý thứ tự hiển thị, biết thẻ nào nằm trong thẻ nào (ví dụ <li> luôn nằm trong <ul>).",
+                "input": "Các thẻ và thuộc tính do Bộ phân tích thẻ bóc tách.",
+                "output": "Cây đối tượng có gốc là <html>, nhánh <head> (cấu hình) và nhánh <body> (nội dung hiển thị).",
+                "snippet": "body\n ├── h1 (\"Minh Anh\")\n ├── p (\"Sinh viên CNTT K70\")\n ├── img [src, alt]\n ├── ul\n │    ├── li (\"HTML cơ bản\")\n │    └── li (\"CSS & Git\")\n ├── a [href, target]\n └── button (\"Kết nối ngay\")",
+                "key_note": "Thẻ <ul> (danh sách không thứ tự) là thẻ cha, bên trong chứa nhiều thẻ con <li> (từng gạch đầu dòng).",
+                "common_mistake": "Đặt thẻ nội dung (<h1>, <p>) lên trên hoặc ra ngoài <body>, hoặc viết <li> đứng một mình không có <ul> bọc ngoài."
+              }
+            },
+            {
+              "id": "screen",
+              "label": "Màn hình",
+              "sub": "Hiển thị giao diện",
+              "badge": "UI",
+              "variant": "monitor",
+              "x": 545,
+              "y": 222,
+              "detail": {
+                "en_term": "Viewport & Rendering Engine",
+                "concept": "Bước cuối cùng khi trình duyệt chuyển Cây DOM thành hình ảnh, chữ viết, ảnh đại diện và nút bấm trên màn hình.",
+                "purpose": "Biến mã nguồn khô khan thành Thẻ giới thiệu cá nhân trực quan mà người dùng đọc và bấm tương tác được.",
+                "input": "Cây DOM hoàn chỉnh kết hợp thông số viewport để căn tỷ lệ màn hình.",
+                "output": "Giao diện trang profile.html hiển thị rõ tiêu đề <h1>, ảnh <img>, danh sách <ul>/<li>, liên kết <a> và nút <button>.",
+                "snippet": "<button type=\"button\">Kết nối với mình</button>",
+                "key_note": "Nếu ảnh <img> bị sai đường dẫn src, trình duyệt sẽ hiện nội dung chữ trong thuộc tính alt để người xem vẫn biết ảnh đó nói về gì.",
+                "common_mistake": "Không khai báo thẻ <meta name=\"viewport\"> khiến trang web bị thu nhỏ chữ li ti khi mở trên điện thoại."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "file",
+              "to": "parser",
+              "direction": "one_way",
+              "label": "1. Đọc mã HTML",
+              "labelOffset": [
+                -52,
+                -16
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "parser",
+              "to": "dom",
+              "direction": "one_way",
+              "label": "2. Dựng cây DOM",
+              "labelOffset": [
+                0,
+                68
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "dom",
+              "to": "screen",
+              "direction": "one_way",
+              "label": "3. Vẽ giao diện",
+              "labelOffset": [
+                62,
+                -16
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Tệp & Đọc mã"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Phân tích & DOM"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Hiển thị giao diện"
+            }
+          ]
+        },
+        "visible_nodes": [
+          "file",
+          "parser",
+          "dom",
+          "screen"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3"
+        ],
+        "active_edge": "e3",
+        "packet_text": "Hoàn chỉnh profile.html",
+        "metrics": [
+          {
+            "k": "Khung trang",
+            "v": "5 thông số"
+          },
+          {
+            "k": "Nội dung",
+            "v": "6 thẻ nền tảng"
+          },
+          {
+            "k": "Đầu ra",
+            "v": "profile.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prac-1",
+      "primm_stage": "investigate",
+      "mode_group": "practice",
+      "badge": "Ghép thẻ",
+      "badge_tone": "practice",
+      "short_label": "Ghép thẻ",
+      "type": "puzzle_block",
+      "default_sync_mode": "local",
+      "title": "1. Ghép nhanh thẻ tiêu đề Profile",
+      "prompt": "Chạm vào các mảnh bên dưới theo đúng thứ tự để tạo tiêu đề giới thiệu: Xin chào, mình là Minh Anh (bỏ qua 2 mảnh nhiễu).",
+      "what_changed": "Lắp ghép thẻ mở <h1>, nội dung tên và thẻ đóng </h1> theo đúng thứ tự.",
+      "coins": 5,
+      "config": {
+        "tokens": [
+          "<h1>",
+          "Xin chào, mình là Minh Anh",
+          "</h1>",
+          "<h1/>",
+          "<p>"
+        ],
+        "expected": [
+          "<h1>",
+          "Xin chào, mình là Minh Anh",
+          "</h1>"
+        ],
+        "hintWrong": "Kiểm tra lại thẻ đóng nhé! Thẻ đóng phải có dấu gạch chéo đặt TRƯỚC tên thẻ: </h1>.",
+        "previewHtml": "<h1 style='margin:0;font-size:22px;'>Xin chào, mình là Minh Anh</h1>"
+      }
+    },
+    {
+      "id": "prac-2",
+      "primm_stage": "modify",
+      "mode_group": "practice",
+      "badge": "Khung trang",
+      "badge_tone": "practice",
+      "short_label": "Khung & h1/p",
+      "type": "try_it_html",
+      "default_sync_mode": "free",
+      "title": "2. Điền vào chỗ trống: Khung trang & Tiêu đề, Giới thiệu",
+      "prompt": "Quan sát các dòng chú thích giải thích thông số khung trang (<!DOCTYPE html>, lang=\"vi\", charset=\"UTF-8\", viewport). Hãy thay 2 chỗ trống [ĐIỀN TÊN CỦA BẠN] và [ĐIỀN NGÀNH HỌC / KHÓA] bằng thông tin của bạn rồi bấm Chạy thử.",
+      "what_changed": "Khởi tạo khung trang HTML5 chuẩn tiếng Việt và lưu bản nháp đầu tiên.",
+      "coins": 10,
+      "config": {
+        "artifact_key": "bai2_buoc2",
+        "starterCode": "<!DOCTYPE html>\n<!-- Khai báo chuẩn HTML5 & ngôn ngữ tiếng Việt -->\n<html lang=\"vi\">\n<head>\n  <!-- UTF-8 giúp hiển thị đúng tiếng Việt có dấu -->\n  <meta charset=\"UTF-8\">\n  <!-- Giúp trang co giãn vừa màn hình điện thoại -->\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <!-- CHỖ TRỐNG 1: Sửa tên của bạn bên trong cặp thẻ <h1> -->\n  <h1>[ĐIỀN TÊN CỦA BẠN]</h1>\n  <!-- CHỖ TRỐNG 2: Sửa ngành học và khóa của bạn bên trong <p> -->\n  <p>Sinh viên [ĐIỀN NGÀNH HỌC / KHÓA] — Thành viên CLB Tin Học VNUF2.</p>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "+ Tiêu đề phụ <h2>",
+            "insert": "\n  <h2>Kỹ năng & Mục tiêu</h2>"
+          },
+          {
+            "label": "+ Đoạn giới thiệu <p>",
+            "insert": "\n  <p>Đam mê thiết kế web và lập trình ứng dụng.</p>"
+          }
+        ],
+        "previewNote": "Sau khi điền đủ 2 chỗ trống và bấm Chạy thử, mã của bạn tự động lưu để chuyển sang Bước 3."
+      }
+    },
+    {
+      "id": "prac-3",
+      "primm_stage": "modify",
+      "mode_group": "practice",
+      "badge": "Ảnh & DS",
+      "badge_tone": "practice",
+      "short_label": "img & ul/li",
+      "type": "try_it_html",
+      "default_sync_mode": "free",
+      "title": "3. Thêm ảnh đại diện (<img>) & Danh sách (<ul>/<li>)",
+      "prompt": "Kế thừa code từ Bước 2: hãy đặt con trỏ trước </body>, bấm 2 nút Chèn nhanh để thêm thẻ ảnh <img src=\"...\" alt=\"...\"> và danh sách kỹ năng <ul>/<li>, rồi bấm Chạy thử.",
+      "what_changed": "Bổ sung hình ảnh và danh sách gạch đầu dòng vào Thẻ giới thiệu cá nhân.",
+      "coins": 10,
+      "config": {
+        "inherits_from": "bai2_buoc2",
+        "artifact_key": "bai2_buoc3",
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <h1>Nguyễn Minh Anh</h1>\n  <p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "+ Ảnh đại diện <img>",
+            "insert": "\n  <!-- src: link ảnh | alt: chữ thay thế khi ảnh lỗi -->\n  <img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"96\">"
+          },
+          {
+            "label": "+ Danh sách <ul>/<li>",
+            "insert": "\n  <h2>Kỹ năng đang học</h2>\n  <ul>\n    <li>Cấu trúc HTML cơ bản</li>\n    <li>Mạng Web &amp; Cây DOM</li>\n    <li>Làm việc nhóm GitHub</li>\n  </ul>"
+          }
+        ],
+        "previewNote": "Bạn có thể sửa nội dung trong các thẻ <li> thành kỹ năng thật của mình rồi bấm Chạy thử."
+      }
+    },
+    {
+      "id": "prac-4",
+      "primm_stage": "make",
+      "mode_group": "practice",
+      "badge": "Thử thách",
+      "badge_tone": "practice",
+      "short_label": "Hoàn thiện",
+      "type": "challenge",
+      "default_sync_mode": "free",
+      "title": "4. Thử thách: Hoàn thiện profile.html (<a> & <button>)",
+      "prompt": "Kế thừa bài làm ở Bước 3, hãy bổ sung thêm liên kết <a href=\"...\" target=\"_blank\"> và nút bấm <button type=\"button\"> vào trong <body>, rồi bấm Kiểm tra kết quả.",
+      "what_changed": "Hoàn thiện đủ khung trang chuẩn và 6 thẻ nền tảng cho tệp profile.html.",
+      "coins": 10,
+      "config": {
+        "inherits_from": "bai2_buoc3",
+        "artifact_key": "bai2_hoanthanh",
+        "exportable": true,
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Thẻ Giới Thiệu Cá Nhân</title>\n</head>\n<body>\n  <h1>Nguyễn Minh Anh</h1>\n  <p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>\n  <img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"96\">\n  <h2>Kỹ năng đang học</h2>\n  <ul>\n    <li>Cấu trúc HTML cơ bản</li>\n    <li>Mạng Web &amp; Cây DOM</li>\n  </ul>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "+ Liên kết <a>",
+            "insert": "\n  <p><a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang chủ VNUF2</a></p>"
+          },
+          {
+            "label": "+ Nút bấm <button>",
+            "insert": "\n  <button type=\"button\">Kết nối với mình</button>"
+          }
+        ],
+        "testCases": [
+          {
+            "selector": "html[lang]",
+            "exists": true,
+            "description": "Khung trang có khai báo <html lang=\"vi\">"
+          },
+          {
+            "selector": "title",
+            "exists": true,
+            "description": "Có thẻ <title> đặt tên tab trình duyệt"
+          },
+          {
+            "selector": "h1",
+            "exists": true,
+            "description": "Có thẻ tiêu đề chính <h1>"
+          },
+          {
+            "selector": "p",
+            "exists": true,
+            "description": "Có thẻ đoạn giới thiệu <p>"
+          },
+          {
+            "selector": "img[src][alt]",
+            "exists": true,
+            "description": "Có thẻ <img> đủ 2 thuộc tính src và alt"
+          },
+          {
+            "selector": "ul li",
+            "exists": true,
+            "description": "Có danh sách <ul> chứa ít nhất 1 thẻ <li>"
+          },
+          {
+            "selector": "a[href]",
+            "exists": true,
+            "description": "Có thẻ liên kết <a href=\"...\"> hợp lệ"
+          },
+          {
+            "selector": "button",
+            "exists": true,
+            "description": "Có thẻ nút bấm <button>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dlab-1",
+      "primm_stage": "make",
+      "mode_group": "design_lab",
+      "badge": "Thử nghiệm",
+      "badge_tone": "practice",
+      "short_label": "profile.html",
+      "title": "Phòng thí nghiệm & Xuất tệp profile.html",
+      "type": "visual_web",
+      "default_sync_mode": "free",
+      "coins": 5,
+      "key_idea": "Kiểm tra lại sản phẩm profile.html bạn vừa hoàn thiện (hoặc bật/tắt 4 khối mẫu để xem cấu trúc thẻ), sau đó tải tệp về và chạy thử trực tiếp trên trình duyệt máy tính.",
+      "config": {
+        "mode": "html_anatomy",
+        "filename": "profile.html",
+        "documentTitle": "Thẻ Giới Thiệu Cá Nhân",
+        "baseCss": "    body { font-family: system-ui, sans-serif; padding: 24px; color: #0f172a; background: #f8fafc; }\n    h1 { margin: 0 0 6px; font-size: 22px; }\n    p { margin: 0 0 10px; color: #475569; }\n    img { border-radius: 12px; border: 2px solid #0f6256; margin-bottom: 10px; display: block; }\n    ul { margin: 0 0 12px; padding-left: 20px; }\n    button { background: #0f6256; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }",
+        "inherits_from": "bai2_hoanthanh",
+        "exportable": true,
+        "run_guide": [
+          "Cách 1 (Nhanh nhất): Bấm Tải profile.html, sau đó nhấp đúp trực tiếp vào tệp vừa tải (hoặc kéo thả vào Chrome/Edge) — thanh địa chỉ sẽ hiện file:///.../profile.html.",
+          "Cách 2 (VS Code Live Server): Mở thư mục chứa profile.html bằng VS Code, chuột phải vào tệp rồi chọn Open with Live Server (chạy tại http://127.0.0.1:5500/profile.html).",
+          "Mẹo kiểm tra: Nếu bị lỗi dấu tiếng Việt khi mở tệp, hãy kiểm tra lại dòng <meta charset=\"UTF-8\"> trong thẻ <head>."
+        ],
+        "toggles": [
+          {
+            "key": "showHeader",
+            "label": "Tiêu đề & Giới thiệu (<h1>, <p>)",
+            "default": true,
+            "codeSnippet": "<h1>Nguyễn Minh Anh</h1>\n<p>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>",
+            "renderHtml": "<h1 style='margin:0 0 6px;font-size:20px;color:#0f172a;'>Nguyễn Minh Anh</h1><p style='margin:0 0 10px;color:#475569;font-size:13px;'>Sinh viên CNTT K70 — Thành viên CLB Tin Học VNUF2.</p>"
+          },
+          {
+            "key": "showAvatar",
+            "label": "Ảnh đại diện (<img src alt>)",
+            "default": true,
+            "codeSnippet": "<img src=\"https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2\" alt=\"Ảnh đại diện cá nhân\" width=\"84\">",
+            "renderHtml": "<img src='https://api.dicebear.com/7.x/avataaars/svg?seed=VNUF2' alt='Ảnh đại diện cá nhân' width='72' height='72' style='border-radius:12px;border:2px solid #0f6256;margin-bottom:10px;display:block;'>"
+          },
+          {
+            "key": "showSkills",
+            "label": "Danh sách kỹ năng (<ul> / <li>)",
+            "default": true,
+            "codeSnippet": "<h2>Kỹ năng đang học</h2>\n<ul>\n  <li>Cấu trúc HTML cơ bản</li>\n  <li>Mạng Web &amp; Cây DOM</li>\n</ul>",
+            "renderHtml": "<h2 style='margin:0 0 4px;font-size:15px;color:#0f6256;'>Kỹ năng đang học</h2><ul style='margin:0 0 10px;padding-left:18px;font-size:13px;color:#334155;'><li>Cấu trúc HTML cơ bản</li><li>Mạng Web &amp; Cây DOM</li></ul>"
+          },
+          {
+            "key": "showAction",
+            "label": "Liên kết & Nút bấm (<a>, <button>)",
+            "default": false,
+            "codeSnippet": "<p><a href=\"https://vnuf2.edu.vn\" target=\"_blank\">Trang chủ VNUF2</a></p>\n<button type=\"button\">Kết nối với mình</button>",
+            "renderHtml": "<p style='margin:0 0 8px;font-size:13px;'><a href='https://vnuf2.edu.vn' target='_blank' style='color:#0f6256;text-decoration:underline;'>Trang chủ VNUF2</a></p><button type='button' style='background:#0f6256;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;'>Kết nối với mình</button>"
+          }
+        ],
+        "highlightRule": "Tệp profile.html hoàn chỉnh gồm đủ khung trang chuẩn (<head> với charset, viewport, title) và 6 thẻ nền tảng trong <body>, sẵn sàng nâng cấp giao diện CSS3 ở Bài 3."
+      }
+    }
+  ],
+  "audio_tour": {
+    "url": "./assets/audio/html-01-co-ban-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Mở tệp HTML — Khung xương trang web",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 9.47,
+        "caption": "Trình duyệt đọc hiểu cú pháp HTML",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 16.85,
+        "caption": "Hình thành Cây DOM phân cấp",
+        "mode": "learn",
+        "step_index": 2
+      },
+      {
+        "time_sec": 24.17,
+        "caption": "Mở Sổ tay chi tiết khối Cây DOM",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "dom",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 30.58,
+        "caption": "Xem tab Dòng chảy & Ví dụ trong Sổ tay",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "dom",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 37.41,
+        "caption": "6 thẻ cơ bản & Thuộc tính thẻ",
+        "mode": "learn",
+        "step_index": 3,
+        "detail_open": false
+      },
+      {
+        "time_sec": 46.53,
+        "caption": "Tổng kết & Sang Thực hành / Thử nghiệm",
+        "mode": "learn",
+        "step_index": 5
+      }
+    ]
+  }
+}

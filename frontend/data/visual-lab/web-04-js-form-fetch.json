@@ -1,0 +1,2555 @@
+{
+  "lesson_id": "web-04-js-form-fetch",
+  "topic": "web",
+  "chapter_title": "01. Nền tảng Web",
+  "title": "Bài 5: JavaScript DOM, Kiểm Tra Form & JSON Fetch",
+  "subtitle": "Biến Trang Web Cá Nhân thành trang tương tác: bắt sự kiện Form bằng JS DOM, kiểm tra dữ liệu đầu vào và mô phỏng gửi JSON qua Fetch.",
+  "total_coins": 40,
+  "duration_label": "20 phút",
+  "level_label": "Cơ bản",
+  "deliverable": {
+    "title": "Biểu Mẫu Liên Hệ & Gửi Tin Nhắn (index.html)",
+    "filename": "index.html",
+    "mime_type": "text/html",
+    "description": "Một tệp index.html hoàn chỉnh gồm giao diện thiệp, biểu mẫu gửi lời chúc (tên, MSSV, lời chúc), hàm kiểm tra JS DOM và hàm mockFetch gửi JSON sẵn sàng nối API GAS ở Buổi 7."
+  },
+  "learn_outcomes": [
+    "Hiểu cách gắn trình lắng nghe sự kiện submit trên cây DOM và chặn tải lại trang bằng e.preventDefault()",
+    "Viết hàm kiểm tra dữ liệu Form bằng .value.trim() và báo lỗi thân thiện ra giao diện",
+    "Biết đóng gói đối tượng thành chuỗi bằng JSON.stringify() và gửi POST qua Fetch API"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "form_html",
+            "label": "Biểu mẫu HTML",
+            "sub": "#wishForm (index.html)",
+            "badge": "HTML5",
+            "variant": "document",
+            "x": 96,
+            "y": 228,
+            "detail": {
+              "en_term": "HTML Form Element (<form>, <input>)",
+              "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+              "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+              "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+              "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+              "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+              "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+              "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+            }
+          },
+          {
+            "id": "dom_event",
+            "label": "Sự kiện DOM",
+            "sub": "submit + preventDefault",
+            "badge": "DOM",
+            "variant": "dom_tree",
+            "x": 204,
+            "y": 100,
+            "detail": {
+              "en_term": "DOM Event Listener & preventDefault()",
+              "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+              "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+              "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+              "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+              "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+              "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+              "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+            }
+          },
+          {
+            "id": "js_validate",
+            "label": "Kiểm tra dữ liệu",
+            "sub": "trim() & độ dài hợp lệ",
+            "badge": "JS",
+            "variant": "screen",
+            "x": 324,
+            "y": 228,
+            "detail": {
+              "en_term": "Client-side Form Validation",
+              "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+              "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+              "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+              "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+              "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+              "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+              "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+            }
+          },
+          {
+            "id": "json_payload",
+            "label": "Đóng gói JSON",
+            "sub": "JSON.stringify(data)",
+            "badge": "JSON",
+            "variant": "parser",
+            "x": 440,
+            "y": 100,
+            "detail": {
+              "en_term": "JSON Payload Serialization",
+              "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+              "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+              "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+              "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+              "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+              "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+              "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+            }
+          },
+          {
+            "id": "fetch_api",
+            "label": "Cổng Fetch API",
+            "sub": "POST & nhận phản hồi",
+            "badge": "FETCH",
+            "variant": "globe",
+            "x": 556,
+            "y": 228,
+            "detail": {
+              "en_term": "Fetch API (Asynchronous POST Request)",
+              "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+              "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+              "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+              "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+              "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+              "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+              "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "form_html",
+            "to": "dom_event",
+            "direction": "one_way",
+            "label": "1. Gửi biểu mẫu",
+            "labelOffset": [
+              -40,
+              20
+            ]
+          },
+          {
+            "id": "e2",
+            "from": "dom_event",
+            "to": "js_validate",
+            "direction": "one_way",
+            "label": "2. Kiểm tra",
+            "labelOffset": [
+              40,
+              -16
+            ]
+          },
+          {
+            "id": "e3",
+            "from": "js_validate",
+            "to": "json_payload",
+            "direction": "one_way",
+            "label": "3. Đóng gói",
+            "labelOffset": [
+              -40,
+              20
+            ]
+          },
+          {
+            "id": "e4",
+            "from": "json_payload",
+            "to": "fetch_api",
+            "direction": "two_way",
+            "label_go": "4. Gửi JSON",
+            "label_back": "200 OK",
+            "labelOffset": [
+              40,
+              -20
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Biểu mẫu & sự kiện DOM"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Kiểm tra & đóng gói JSON"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Gửi Fetch & phản hồi"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "learn-1",
+          "title": "1. Biểu mẫu HTML trên Trang Web",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Thẻ <form> gom các ô nhập liệu thành một khối thống nhất để JavaScript dễ theo dõi.",
+          "prompt": "Nối tiếp Trang Web Cá Nhân ở Buổi 4, ta thêm biểu mẫu #wishForm gồm Họ tên, MSSV và Lời chúc.",
+          "what_changed": "Xuất hiện khối Biểu mẫu HTML (#wishForm) làm điểm khởi đầu dữ liệu.",
+          "config": {
+            "visible_nodes": [
+              "form_html"
+            ],
+            "visible_edges": [],
+            "active_edges": [],
+            "metrics": [
+              {
+                "k": "Tệp gốc",
+                "v": "index.html"
+              },
+              {
+                "k": "Biểu mẫu",
+                "v": "#wishForm"
+              },
+              {
+                "k": "Số ô nhập",
+                "v": "3 trường dữ liệu"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "form_html",
+                  "label": "Biểu mẫu HTML",
+                  "sub": "#wishForm (index.html)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 96,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "HTML Form Element (<form>, <input>)",
+                    "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                    "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                    "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                    "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                    "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                    "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                    "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+                  }
+                },
+                {
+                  "id": "dom_event",
+                  "label": "Sự kiện DOM",
+                  "sub": "submit + preventDefault",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 204,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "DOM Event Listener & preventDefault()",
+                    "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                    "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                    "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                    "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                    "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                    "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                    "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+                  }
+                },
+                {
+                  "id": "js_validate",
+                  "label": "Kiểm tra dữ liệu",
+                  "sub": "trim() & độ dài hợp lệ",
+                  "badge": "JS",
+                  "variant": "screen",
+                  "x": 324,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Client-side Form Validation",
+                    "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                    "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                    "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                    "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                    "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                    "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                    "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+                  }
+                },
+                {
+                  "id": "json_payload",
+                  "label": "Đóng gói JSON",
+                  "sub": "JSON.stringify(data)",
+                  "badge": "JSON",
+                  "variant": "parser",
+                  "x": 440,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "JSON Payload Serialization",
+                    "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                    "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                    "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                    "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                    "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                    "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                    "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+                  }
+                },
+                {
+                  "id": "fetch_api",
+                  "label": "Cổng Fetch API",
+                  "sub": "POST & nhận phản hồi",
+                  "badge": "FETCH",
+                  "variant": "globe",
+                  "x": 556,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Fetch API (Asynchronous POST Request)",
+                    "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                    "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                    "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                    "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                    "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                    "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                    "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "form_html",
+                  "to": "dom_event",
+                  "direction": "one_way",
+                  "label": "1. Gửi biểu mẫu",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "dom_event",
+                  "to": "js_validate",
+                  "direction": "one_way",
+                  "label": "2. Kiểm tra",
+                  "labelOffset": [
+                    40,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "js_validate",
+                  "to": "json_payload",
+                  "direction": "one_way",
+                  "label": "3. Đóng gói",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "json_payload",
+                  "to": "fetch_api",
+                  "direction": "two_way",
+                  "label_go": "4. Gửi JSON",
+                  "label_back": "200 OK",
+                  "labelOffset": [
+                    40,
+                    -20
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Biểu mẫu & sự kiện DOM"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kiểm tra & đóng gói JSON"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Gửi Fetch & phản hồi"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "learn-2",
+          "title": "2. Bắt sự kiện DOM & Chặn tải lại trang",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "addEventListener(\"submit\") kết hợp e.preventDefault() giúp giữ nguyên trang để JS tự xử lý.",
+          "prompt": "Mặc định khi bấm Gửi, trình duyệt sẽ tải lại toàn bộ trang. Ta gắn trình lắng nghe DOM và gọi e.preventDefault() để chặn hành vi này.",
+          "what_changed": "Biểu mẫu truyền sự kiện submit lên khối Sự kiện DOM.",
+          "config": {
+            "visible_nodes": [
+              "form_html",
+              "dom_event"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
+            "metrics": [
+              {
+                "k": "Sự kiện",
+                "v": "submit"
+              },
+              {
+                "k": "Lệnh chặn",
+                "v": "e.preventDefault()"
+              },
+              {
+                "k": "Trạng thái",
+                "v": "Không tải lại trang"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "form_html",
+                  "label": "Biểu mẫu HTML",
+                  "sub": "#wishForm (index.html)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 96,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "HTML Form Element (<form>, <input>)",
+                    "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                    "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                    "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                    "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                    "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                    "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                    "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+                  }
+                },
+                {
+                  "id": "dom_event",
+                  "label": "Sự kiện DOM",
+                  "sub": "submit + preventDefault",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 204,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "DOM Event Listener & preventDefault()",
+                    "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                    "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                    "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                    "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                    "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                    "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                    "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+                  }
+                },
+                {
+                  "id": "js_validate",
+                  "label": "Kiểm tra dữ liệu",
+                  "sub": "trim() & độ dài hợp lệ",
+                  "badge": "JS",
+                  "variant": "screen",
+                  "x": 324,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Client-side Form Validation",
+                    "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                    "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                    "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                    "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                    "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                    "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                    "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+                  }
+                },
+                {
+                  "id": "json_payload",
+                  "label": "Đóng gói JSON",
+                  "sub": "JSON.stringify(data)",
+                  "badge": "JSON",
+                  "variant": "parser",
+                  "x": 440,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "JSON Payload Serialization",
+                    "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                    "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                    "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                    "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                    "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                    "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                    "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+                  }
+                },
+                {
+                  "id": "fetch_api",
+                  "label": "Cổng Fetch API",
+                  "sub": "POST & nhận phản hồi",
+                  "badge": "FETCH",
+                  "variant": "globe",
+                  "x": 556,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Fetch API (Asynchronous POST Request)",
+                    "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                    "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                    "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                    "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                    "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                    "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                    "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "form_html",
+                  "to": "dom_event",
+                  "direction": "one_way",
+                  "label": "1. Gửi biểu mẫu",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "dom_event",
+                  "to": "js_validate",
+                  "direction": "one_way",
+                  "label": "2. Kiểm tra",
+                  "labelOffset": [
+                    40,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "js_validate",
+                  "to": "json_payload",
+                  "direction": "one_way",
+                  "label": "3. Đóng gói",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "json_payload",
+                  "to": "fetch_api",
+                  "direction": "two_way",
+                  "label_go": "4. Gửi JSON",
+                  "label_back": "200 OK",
+                  "labelOffset": [
+                    40,
+                    -20
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Biểu mẫu & sự kiện DOM"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kiểm tra & đóng gói JSON"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Gửi Fetch & phản hồi"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "learn-3",
+          "title": "3. Kiểm tra dữ liệu đầu vào bằng JS",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Luôn lọc khoảng trắng bằng .trim() và kiểm tra độ dài trước khi cho phép đóng gói dữ liệu.",
+          "prompt": "JavaScript đọc giá trị từng ô, cắt khoảng trắng thừa và kiểm tra họ tên không rỗng, MSSV tối thiểu 6 ký tự.",
+          "what_changed": "Luồng dữ liệu đi tiếp sang khối Kiểm tra dữ liệu để lọc lỗi nhập thiếu.",
+          "config": {
+            "visible_nodes": [
+              "form_html",
+              "dom_event",
+              "js_validate"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
+            "metrics": [
+              {
+                "k": "Làm sạch",
+                "v": ".value.trim()"
+              },
+              {
+                "k": "Điều kiện",
+                "v": "Tên + MSSV hợp lệ"
+              },
+              {
+                "k": "Báo lỗi",
+                "v": "#formStatus"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "form_html",
+                  "label": "Biểu mẫu HTML",
+                  "sub": "#wishForm (index.html)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 96,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "HTML Form Element (<form>, <input>)",
+                    "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                    "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                    "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                    "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                    "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                    "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                    "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+                  }
+                },
+                {
+                  "id": "dom_event",
+                  "label": "Sự kiện DOM",
+                  "sub": "submit + preventDefault",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 204,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "DOM Event Listener & preventDefault()",
+                    "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                    "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                    "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                    "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                    "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                    "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                    "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+                  }
+                },
+                {
+                  "id": "js_validate",
+                  "label": "Kiểm tra dữ liệu",
+                  "sub": "trim() & độ dài hợp lệ",
+                  "badge": "JS",
+                  "variant": "screen",
+                  "x": 324,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Client-side Form Validation",
+                    "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                    "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                    "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                    "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                    "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                    "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                    "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+                  }
+                },
+                {
+                  "id": "json_payload",
+                  "label": "Đóng gói JSON",
+                  "sub": "JSON.stringify(data)",
+                  "badge": "JSON",
+                  "variant": "parser",
+                  "x": 440,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "JSON Payload Serialization",
+                    "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                    "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                    "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                    "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                    "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                    "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                    "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+                  }
+                },
+                {
+                  "id": "fetch_api",
+                  "label": "Cổng Fetch API",
+                  "sub": "POST & nhận phản hồi",
+                  "badge": "FETCH",
+                  "variant": "globe",
+                  "x": 556,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Fetch API (Asynchronous POST Request)",
+                    "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                    "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                    "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                    "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                    "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                    "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                    "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "form_html",
+                  "to": "dom_event",
+                  "direction": "one_way",
+                  "label": "1. Gửi biểu mẫu",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "dom_event",
+                  "to": "js_validate",
+                  "direction": "one_way",
+                  "label": "2. Kiểm tra",
+                  "labelOffset": [
+                    40,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "js_validate",
+                  "to": "json_payload",
+                  "direction": "one_way",
+                  "label": "3. Đóng gói",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "json_payload",
+                  "to": "fetch_api",
+                  "direction": "two_way",
+                  "label_go": "4. Gửi JSON",
+                  "label_back": "200 OK",
+                  "labelOffset": [
+                    40,
+                    -20
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Biểu mẫu & sự kiện DOM"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kiểm tra & đóng gói JSON"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Gửi Fetch & phản hồi"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "learn-4",
+          "title": "4. Đóng gói dữ liệu sang chuỗi JSON",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "JSON.stringify() biến đối tượng JavaScript thành chuỗi văn bản chuẩn để truyền qua mạng.",
+          "prompt": "Khi dữ liệu đã hợp lệ, ta gom thành một đối tượng JS rồi chuyển thành chuỗi JSON gọn nhẹ.",
+          "what_changed": "Dữ liệu sạch được chuyển xuống khối Đóng gói JSON.",
+          "config": {
+            "visible_nodes": [
+              "form_html",
+              "dom_event",
+              "js_validate",
+              "json_payload"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
+            "metrics": [
+              {
+                "k": "Hàm chuẩn",
+                "v": "JSON.stringify()"
+              },
+              {
+                "k": "Định dạng",
+                "v": "application/json"
+              },
+              {
+                "k": "Trường gửi",
+                "v": "name, mssv, wish"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "form_html",
+                  "label": "Biểu mẫu HTML",
+                  "sub": "#wishForm (index.html)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 96,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "HTML Form Element (<form>, <input>)",
+                    "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                    "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                    "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                    "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                    "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                    "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                    "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+                  }
+                },
+                {
+                  "id": "dom_event",
+                  "label": "Sự kiện DOM",
+                  "sub": "submit + preventDefault",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 204,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "DOM Event Listener & preventDefault()",
+                    "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                    "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                    "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                    "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                    "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                    "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                    "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+                  }
+                },
+                {
+                  "id": "js_validate",
+                  "label": "Kiểm tra dữ liệu",
+                  "sub": "trim() & độ dài hợp lệ",
+                  "badge": "JS",
+                  "variant": "screen",
+                  "x": 324,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Client-side Form Validation",
+                    "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                    "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                    "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                    "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                    "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                    "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                    "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+                  }
+                },
+                {
+                  "id": "json_payload",
+                  "label": "Đóng gói JSON",
+                  "sub": "JSON.stringify(data)",
+                  "badge": "JSON",
+                  "variant": "parser",
+                  "x": 440,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "JSON Payload Serialization",
+                    "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                    "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                    "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                    "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                    "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                    "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                    "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+                  }
+                },
+                {
+                  "id": "fetch_api",
+                  "label": "Cổng Fetch API",
+                  "sub": "POST & nhận phản hồi",
+                  "badge": "FETCH",
+                  "variant": "globe",
+                  "x": 556,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Fetch API (Asynchronous POST Request)",
+                    "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                    "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                    "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                    "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                    "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                    "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                    "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "form_html",
+                  "to": "dom_event",
+                  "direction": "one_way",
+                  "label": "1. Gửi biểu mẫu",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "dom_event",
+                  "to": "js_validate",
+                  "direction": "one_way",
+                  "label": "2. Kiểm tra",
+                  "labelOffset": [
+                    40,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "js_validate",
+                  "to": "json_payload",
+                  "direction": "one_way",
+                  "label": "3. Đóng gói",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "json_payload",
+                  "to": "fetch_api",
+                  "direction": "two_way",
+                  "label_go": "4. Gửi JSON",
+                  "label_back": "200 OK",
+                  "labelOffset": [
+                    40,
+                    -20
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Biểu mẫu & sự kiện DOM"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kiểm tra & đóng gói JSON"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Gửi Fetch & phản hồi"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "learn-5",
+          "title": "5. Gửi gói tin Fetch & Nhận phản hồi",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Fetch API gửi chuỗi JSON bằng phương thức POST và nhận lại kết quả xác nhận 200 OK.",
+          "prompt": "Chuỗi JSON được gửi tới cổng Fetch API (mô phỏng nội bộ ở Buổi 5, sẵn sàng thay bằng GAS ở Buổi 7) và trả về thông báo thành công.",
+          "what_changed": "Hoàn tất vòng gửi–nhận 2 chiều giữa Đóng gói JSON và Cổng Fetch API.",
+          "config": {
+            "visible_nodes": [
+              "form_html",
+              "dom_event",
+              "js_validate",
+              "json_payload",
+              "fetch_api"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
+            "metrics": [
+              {
+                "k": "Phương thức",
+                "v": "POST"
+              },
+              {
+                "k": "Phản hồi",
+                "v": "200 OK (JSON)"
+              },
+              {
+                "k": "Bước kế",
+                "v": "Nối GAS ở Buổi 7"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "form_html",
+                  "label": "Biểu mẫu HTML",
+                  "sub": "#wishForm (index.html)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 96,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "HTML Form Element (<form>, <input>)",
+                    "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                    "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                    "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                    "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                    "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                    "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                    "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+                  }
+                },
+                {
+                  "id": "dom_event",
+                  "label": "Sự kiện DOM",
+                  "sub": "submit + preventDefault",
+                  "badge": "DOM",
+                  "variant": "dom_tree",
+                  "x": 204,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "DOM Event Listener & preventDefault()",
+                    "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                    "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                    "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                    "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                    "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                    "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                    "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+                  }
+                },
+                {
+                  "id": "js_validate",
+                  "label": "Kiểm tra dữ liệu",
+                  "sub": "trim() & độ dài hợp lệ",
+                  "badge": "JS",
+                  "variant": "screen",
+                  "x": 324,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Client-side Form Validation",
+                    "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                    "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                    "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                    "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                    "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                    "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                    "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+                  }
+                },
+                {
+                  "id": "json_payload",
+                  "label": "Đóng gói JSON",
+                  "sub": "JSON.stringify(data)",
+                  "badge": "JSON",
+                  "variant": "parser",
+                  "x": 440,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "JSON Payload Serialization",
+                    "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                    "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                    "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                    "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                    "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                    "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                    "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+                  }
+                },
+                {
+                  "id": "fetch_api",
+                  "label": "Cổng Fetch API",
+                  "sub": "POST & nhận phản hồi",
+                  "badge": "FETCH",
+                  "variant": "globe",
+                  "x": 556,
+                  "y": 228,
+                  "detail": {
+                    "en_term": "Fetch API (Asynchronous POST Request)",
+                    "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                    "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                    "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                    "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                    "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                    "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                    "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "form_html",
+                  "to": "dom_event",
+                  "direction": "one_way",
+                  "label": "1. Gửi biểu mẫu",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "dom_event",
+                  "to": "js_validate",
+                  "direction": "one_way",
+                  "label": "2. Kiểm tra",
+                  "labelOffset": [
+                    40,
+                    -16
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "js_validate",
+                  "to": "json_payload",
+                  "direction": "one_way",
+                  "label": "3. Đóng gói",
+                  "labelOffset": [
+                    -40,
+                    20
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "json_payload",
+                  "to": "fetch_api",
+                  "direction": "two_way",
+                  "label_go": "4. Gửi JSON",
+                  "label_back": "200 OK",
+                  "labelOffset": [
+                    40,
+                    -20
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Biểu mẫu & sự kiện DOM"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kiểm tra & đóng gói JSON"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Gửi Fetch & phản hồi"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "prac-1",
+          "title": "1. Ghép thứ tự bắt sự kiện Form",
+          "type": "puzzle_block",
+          "coins": 5,
+          "key_idea": "Phải lắng nghe sự kiện submit và chặn tải lại trang trước khi đọc giá trị.",
+          "prompt": "Sắp xếp 4 bước xử lý biểu mẫu bằng JavaScript DOM theo đúng thứ tự thực thi (bỏ qua các thẻ gây nhiễu).",
+          "config": {
+            "tokens": [
+              "form.addEventListener(\"submit\", ...)",
+              "e.preventDefault()",
+              "đọc .value.trim() từ các ô",
+              "kiểm tra rỗng và độ dài",
+              "window.location.reload()",
+              "document.write(html)"
+            ],
+            "expected": [
+              "form.addEventListener(\"submit\", ...)",
+              "e.preventDefault()",
+              "đọc .value.trim() từ các ô",
+              "kiểm tra rỗng và độ dài"
+            ],
+            "hintWrong": "Gợi ý: Lắng nghe submit -> gọi e.preventDefault() -> đọc .value.trim() -> kiểm tra hợp lệ. Không dùng lệnh tải lại trang.",
+            "previewHtml": "<div style=\"padding:10px;border:1px solid #0f6256;border-radius:8px\"><strong>Luồng chuẩn:</strong> Lắng nghe submit → Chặn tải lại → Đọc chuỗi sạch → Kiểm tra hợp lệ</div>"
+          }
+        },
+        {
+          "id": "prac-2",
+          "title": "2. Viết hàm kiểm tra dữ liệu Form",
+          "type": "try_it_html",
+          "coins": 10,
+          "key_idea": "Dùng addEventListener(\"submit\") và .trim() để chặn người dùng bỏ trống thông tin.",
+          "prompt": "Chèn đoạn mã JS vào thẻ <script> để khi bấm Gửi lời chúc mà bỏ trống tên hoặc MSSV < 6 ký tự thì báo lỗi vào #formStatus.",
+          "config": {
+            "artifact_key": "buoi5_wish_form",
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Biểu Mẫu Liên Hệ &amp; Gửi Tin Nhắn</title>\n  <style>\n    * { box-sizing: border-box; }\n    body { margin: 0; padding: 20px; font-family: sans-serif; background: #f3f7f6; color: #1f2937; }\n    .wish-card { max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }\n    .wish-form { display: flex; flex-direction: column; gap: 12px; }\n    .wish-form input, .wish-form textarea { padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; }\n    .wish-form button { padding: 10px 16px; border: none; border-radius: 8px; background: #0f6256; color: #ffffff; font-weight: 600; cursor: pointer; }\n    #formStatus { margin-top: 12px; font-size: 14px; font-weight: 600; color: #0f6256; }\n    .status-ok { color: #0f6256; font-weight: 600; }\n    .status-err { color: #b91c1c; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <main class=\"wish-card\">\n    <h1>Biểu Mẫu Liên Hệ Thành Viên</h1>\n    <form id=\"wishForm\" class=\"wish-form\">\n      <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n      <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (tối thiểu 6 ký tự)\" />\n      <textarea id=\"wishText\" rows=\"3\" placeholder=\"Nội dung tin nhắn liên hệ\"></textarea>\n      <button type=\"submit\">Gửi lời chúc</button>\n    </form>\n    <p id=\"formStatus\">Hãy điền thông tin và bấm gửi.</p>\n  </main>\n  <script>\n    // Thêm code xử lý DOM và kiểm tra Form tại đây\n  </script>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "Bắt sự kiện submit",
+                "insert": "document.getElementById(\"wishForm\").addEventListener(\"submit\", function(e) {\n  e.preventDefault();\n  const name = document.getElementById(\"guestName\").value.trim();\n  const mssv = document.getElementById(\"guestMssv\").value.trim();\n  const st = document.getElementById(\"formStatus\");\n  if (!name || mssv.length < 6) { st.textContent = \"Thiếu tên hoặc MSSV chưa đủ 6 ký tự\"; return; }\n  st.textContent = \"Dữ liệu hợp lệ!\";\n});"
+              },
+              {
+                "label": "Điền lời chúc mẫu",
+                "insert": "document.getElementById(\"wishText\").value = \"Xin chào Ban Học Thuật!\";"
+              }
+            ],
+            "previewNote": "Hãy thử bấm Gửi lời chúc khi ô còn trống và khi đã nhập đủ để thấy #formStatus thay đổi."
+          }
+        },
+        {
+          "id": "prac-3",
+          "title": "3. Hoàn thiện Form & Mock Fetch JSON",
+          "type": "challenge",
+          "coins": 15,
+          "key_idea": "Kết hợp kiểm tra Form, JSON.stringify() và hàm mockFetch để hoàn tất trang index.html.",
+          "prompt": "Kiểm tra lại toàn bộ trang index.html có đủ biểu mẫu #wishForm, 3 ô nhập, vùng trạng thái #formStatus và đoạn mã JS xử lý gửi JSON.",
+          "config": {
+            "inherits_from": "buoi5_wish_form",
+            "artifact_key": "buoi5_wish_form_js",
+            "exportable": true,
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Biểu Mẫu Liên Hệ &amp; Gửi Tin Nhắn</title>\n  <style>\n    * { box-sizing: border-box; }\n    body { margin: 0; padding: 20px; font-family: sans-serif; background: #f3f7f6; color: #1f2937; }\n    .wish-card { max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }\n    .wish-form { display: flex; flex-direction: column; gap: 12px; }\n    .wish-form input, .wish-form textarea { padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; }\n    .wish-form button { padding: 10px 16px; border: none; border-radius: 8px; background: #0f6256; color: #ffffff; font-weight: 600; cursor: pointer; }\n    #formStatus { margin-top: 12px; font-size: 14px; font-weight: 600; color: #0f6256; }\n    .status-ok { color: #0f6256; font-weight: 600; }\n    .status-err { color: #b91c1c; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <main class=\"wish-card\">\n    <h1>Biểu Mẫu Liên Hệ Thành Viên</h1>\n    <form id=\"wishForm\" class=\"wish-form\">\n      <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n      <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (tối thiểu 6 ký tự)\" />\n      <textarea id=\"wishText\" rows=\"3\" placeholder=\"Nội dung tin nhắn liên hệ\"></textarea>\n      <button type=\"submit\">Gửi lời chúc</button>\n    </form>\n    <p id=\"formStatus\">Chưa gửi lời chúc.</p>\n  </main>\n  <script>\n    function mockFetch(url, options) {\n      const data = JSON.parse(options.body || \"{}\");\n      return Promise.resolve({\n        ok: true,\n        status: 200,\n        json: function () {\n          return Promise.resolve({ message: \"Đã nhận lời chúc của \" + data.name + \"!\" });\n        }\n      });\n    }\n    const form = document.getElementById(\"wishForm\");\n    const statusEl = document.getElementById(\"formStatus\");\n    form.addEventListener(\"submit\", async function (e) {\n      e.preventDefault();\n      const name = document.getElementById(\"guestName\").value.trim();\n      const mssv = document.getElementById(\"guestMssv\").value.trim();\n      const wish = document.getElementById(\"wishText\").value.trim();\n      if (!name || mssv.length < 6 || wish.length < 5) {\n        statusEl.textContent = \"Vui lòng nhập đủ tên, MSSV và lời chúc.\";\n        return;\n      }\n      const res = await mockFetch(\"/api/wish\", {\n        method: \"POST\",\n        body: JSON.stringify({ name: name, mssv: mssv, wish: wish })\n      });\n      const result = await res.json();\n      statusEl.textContent = result.message;\n    });\n  </script>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "Gắn mockFetch JSON",
+                "insert": "mockFetch(\"/api/wish\", { method: \"POST\", body: JSON.stringify({ name: \"An\", mssv: \"240101\", wish: \"Xin chào Ban Học Thuật!\" }) })"
+              }
+            ],
+            "testCases": [
+              {
+                "selector": "main.wish-card",
+                "description": "Có khung thẻ .wish-card"
+              },
+              {
+                "selector": "form#wishForm.wish-form",
+                "description": "Có biểu mẫu #wishForm dùng class .wish-form"
+              },
+              {
+                "selector": "input#guestName",
+                "description": "Có ô nhập Họ tên #guestName"
+              },
+              {
+                "selector": "input#guestMssv",
+                "description": "Có ô nhập MSSV #guestMssv"
+              },
+              {
+                "selector": "textarea#wishText",
+                "description": "Có ô nhập Lời chúc #wishText"
+              },
+              {
+                "selector": "#formStatus",
+                "requireText": true,
+                "description": "Có vùng hiển thị trạng thái #formStatus"
+              },
+              {
+                "selector": "script",
+                "textIncludes": "JSON.stringify",
+                "description": "Có mã JavaScript đóng gói JSON.stringify"
+              }
+            ]
+          }
+        },
+        {
+          "id": "prac-4",
+          "title": "4. Ghép cấu trúc lệnh Fetch POST",
+          "type": "puzzle_block",
+          "coins": 5,
+          "key_idea": "Gửi dữ liệu Form lên máy chủ dùng phương thức POST và chuyển đối tượng qua JSON.stringify.",
+          "prompt": "Sắp xếp đúng các thành phần của một lời gọi Fetch API gửi dữ liệu JSON (loại bỏ thẻ sai).",
+          "config": {
+            "tokens": [
+              "fetch(url, {",
+              "method: \"POST\",",
+              "headers: { \"Content-Type\": \"application/json\" },",
+              "body: JSON.stringify(payload)",
+              "method: \"GET\",",
+              "body: JSON.parse(payload)"
+            ],
+            "expected": [
+              "fetch(url, {",
+              "method: \"POST\",",
+              "headers: { \"Content-Type\": \"application/json\" },",
+              "body: JSON.stringify(payload)"
+            ],
+            "hintWrong": "Gợi ý: Gửi dữ liệu mới cần method: \"POST\" và biến đối tượng thành chuỗi bằng JSON.stringify(payload).",
+            "previewHtml": "<div style=\"padding:10px;border:1px solid #0f6256;border-radius:8px\"><code>fetch(url, { method: \"POST\", headers: ..., body: JSON.stringify(payload) })</code></div>"
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "dlab-1",
+          "title": "Thử nghiệm trạng thái Form & Xuất tệp",
+          "type": "visual_web",
+          "coins": 5,
+          "key_idea": "Quan sát giao diện Form ở 3 trạng thái: sẵn sàng nhập, báo lỗi thiếu dữ liệu và nhận phản hồi JSON 200 OK.",
+          "prompt": "Bật/tắt các công tắc trạng thái bên trái để kiểm tra giao diện Form, sau đó tải tệp index.html về máy.",
+          "config": {
+            "mode": "html_toggle",
+            "filename": "index.html",
+            "documentTitle": "Biểu Mẫu Liên Hệ & Gửi Tin Nhắn",
+            "wrapperClass": "wish-card",
+            "inherits_from": "buoi5_wish_form_js",
+            "exportable": true,
+            "run_guide": [
+              "Mở tệp index.html bằng trình duyệt (Chrome hoặc Edge).",
+              "Thử bấm Gửi lời chúc khi bỏ trống MSSV để xem thông báo kiểm tra lỗi.",
+              "Nhập đủ Họ tên, MSSV (>= 6 ký tự) và Lời chúc để xem phản hồi JSON 200 OK."
+            ],
+            "ai_prompt": "Hãy giúp mình bổ sung thêm bộ đếm ký tự trực tiếp (ví dụ 25/200 ký tự) bên dưới ô #wishText trong tệp index.html mà vẫn giữ nguyên cấu trúc #wishForm và mockFetch.",
+            "baseCss": ".wish-card { max-width: 520px; margin: 0 auto; padding: 20px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; font-family: sans-serif; } .wish-form { display: flex; flex-direction: column; gap: 10px; } .wish-form input, .wish-form textarea { padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 8px; } .wish-form button { padding: 10px; border: none; border-radius: 8px; background: #0f6256; color: #fff; font-weight: 600; } .status-ok { color: #0f6256; font-weight: 600; } .status-err { color: #b91c1c; font-weight: 600; }",
+            "toggles": [
+              {
+                "key": "tg-form",
+                "label": "Hiện khung Form nhập lời chúc",
+                "default": true,
+                "codeSnippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "renderHtml": "<form class=\"wish-form\"><input type=\"text\" placeholder=\"Họ và tên\" /><input type=\"text\" placeholder=\"MSSV\" /><textarea rows=\"2\" placeholder=\"Lời chúc CLB cá nhân\"></textarea><button type=\"button\">Gửi lời chúc</button></form>"
+              },
+              {
+                "key": "tg-err",
+                "label": "Trạng thái báo lỗi nhập thiếu",
+                "default": false,
+                "codeSnippet": "<p id=\"formStatus\" class=\"status-err\">Vui lòng nhập đủ tên, MSSV và lời chúc.</p>",
+                "renderHtml": "<p class=\"status-err\">Vui lòng nhập đủ tên, MSSV và lời chúc.</p>"
+              },
+              {
+                "key": "tg-ok",
+                "label": "Trạng thái phản hồi JSON 200 OK",
+                "default": true,
+                "codeSnippet": "<p id=\"formStatus\" class=\"status-ok\">Đã nhận lời chúc của Nguyễn An!</p>",
+                "renderHtml": "<p class=\"status-ok\">Đã nhận lời chúc của Nguyễn An!</p>"
+              }
+            ],
+            "highlightRule": "Luôn hiển thị rõ trạng thái lỗi hoặc thành công ngay dưới nút gửi để người dùng biết hệ thống đã phản hồi."
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "learn-1",
+      "title": "1. Biểu mẫu HTML trên Trang Web",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Thẻ <form> gom các ô nhập liệu thành một khối thống nhất để JavaScript dễ theo dõi.",
+      "prompt": "Nối tiếp Trang Web Cá Nhân ở Buổi 4, ta thêm biểu mẫu #wishForm gồm Họ tên, MSSV và Lời chúc.",
+      "what_changed": "Xuất hiện khối Biểu mẫu HTML (#wishForm) làm điểm khởi đầu dữ liệu.",
+      "config": {
+        "visible_nodes": [
+          "form_html"
+        ],
+        "visible_edges": [],
+        "active_edges": [],
+        "metrics": [
+          {
+            "k": "Tệp gốc",
+            "v": "index.html"
+          },
+          {
+            "k": "Biểu mẫu",
+            "v": "#wishForm"
+          },
+          {
+            "k": "Số ô nhập",
+            "v": "3 trường dữ liệu"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "form_html",
+              "label": "Biểu mẫu HTML",
+              "sub": "#wishForm (index.html)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 96,
+              "y": 228,
+              "detail": {
+                "en_term": "HTML Form Element (<form>, <input>)",
+                "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+              }
+            },
+            {
+              "id": "dom_event",
+              "label": "Sự kiện DOM",
+              "sub": "submit + preventDefault",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 204,
+              "y": 100,
+              "detail": {
+                "en_term": "DOM Event Listener & preventDefault()",
+                "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+              }
+            },
+            {
+              "id": "js_validate",
+              "label": "Kiểm tra dữ liệu",
+              "sub": "trim() & độ dài hợp lệ",
+              "badge": "JS",
+              "variant": "screen",
+              "x": 324,
+              "y": 228,
+              "detail": {
+                "en_term": "Client-side Form Validation",
+                "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+              }
+            },
+            {
+              "id": "json_payload",
+              "label": "Đóng gói JSON",
+              "sub": "JSON.stringify(data)",
+              "badge": "JSON",
+              "variant": "parser",
+              "x": 440,
+              "y": 100,
+              "detail": {
+                "en_term": "JSON Payload Serialization",
+                "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+              }
+            },
+            {
+              "id": "fetch_api",
+              "label": "Cổng Fetch API",
+              "sub": "POST & nhận phản hồi",
+              "badge": "FETCH",
+              "variant": "globe",
+              "x": 556,
+              "y": 228,
+              "detail": {
+                "en_term": "Fetch API (Asynchronous POST Request)",
+                "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "form_html",
+              "to": "dom_event",
+              "direction": "one_way",
+              "label": "1. Gửi biểu mẫu",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "dom_event",
+              "to": "js_validate",
+              "direction": "one_way",
+              "label": "2. Kiểm tra",
+              "labelOffset": [
+                40,
+                -16
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "js_validate",
+              "to": "json_payload",
+              "direction": "one_way",
+              "label": "3. Đóng gói",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "json_payload",
+              "to": "fetch_api",
+              "direction": "two_way",
+              "label_go": "4. Gửi JSON",
+              "label_back": "200 OK",
+              "labelOffset": [
+                40,
+                -20
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Biểu mẫu & sự kiện DOM"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kiểm tra & đóng gói JSON"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Gửi Fetch & phản hồi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "learn-2",
+      "title": "2. Bắt sự kiện DOM & Chặn tải lại trang",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "addEventListener(\"submit\") kết hợp e.preventDefault() giúp giữ nguyên trang để JS tự xử lý.",
+      "prompt": "Mặc định khi bấm Gửi, trình duyệt sẽ tải lại toàn bộ trang. Ta gắn trình lắng nghe DOM và gọi e.preventDefault() để chặn hành vi này.",
+      "what_changed": "Biểu mẫu truyền sự kiện submit lên khối Sự kiện DOM.",
+      "config": {
+        "visible_nodes": [
+          "form_html",
+          "dom_event"
+        ],
+        "visible_edges": [
+          "e1"
+        ],
+        "active_edges": [
+          "e1"
+        ],
+        "metrics": [
+          {
+            "k": "Sự kiện",
+            "v": "submit"
+          },
+          {
+            "k": "Lệnh chặn",
+            "v": "e.preventDefault()"
+          },
+          {
+            "k": "Trạng thái",
+            "v": "Không tải lại trang"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "form_html",
+              "label": "Biểu mẫu HTML",
+              "sub": "#wishForm (index.html)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 96,
+              "y": 228,
+              "detail": {
+                "en_term": "HTML Form Element (<form>, <input>)",
+                "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+              }
+            },
+            {
+              "id": "dom_event",
+              "label": "Sự kiện DOM",
+              "sub": "submit + preventDefault",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 204,
+              "y": 100,
+              "detail": {
+                "en_term": "DOM Event Listener & preventDefault()",
+                "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+              }
+            },
+            {
+              "id": "js_validate",
+              "label": "Kiểm tra dữ liệu",
+              "sub": "trim() & độ dài hợp lệ",
+              "badge": "JS",
+              "variant": "screen",
+              "x": 324,
+              "y": 228,
+              "detail": {
+                "en_term": "Client-side Form Validation",
+                "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+              }
+            },
+            {
+              "id": "json_payload",
+              "label": "Đóng gói JSON",
+              "sub": "JSON.stringify(data)",
+              "badge": "JSON",
+              "variant": "parser",
+              "x": 440,
+              "y": 100,
+              "detail": {
+                "en_term": "JSON Payload Serialization",
+                "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+              }
+            },
+            {
+              "id": "fetch_api",
+              "label": "Cổng Fetch API",
+              "sub": "POST & nhận phản hồi",
+              "badge": "FETCH",
+              "variant": "globe",
+              "x": 556,
+              "y": 228,
+              "detail": {
+                "en_term": "Fetch API (Asynchronous POST Request)",
+                "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "form_html",
+              "to": "dom_event",
+              "direction": "one_way",
+              "label": "1. Gửi biểu mẫu",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "dom_event",
+              "to": "js_validate",
+              "direction": "one_way",
+              "label": "2. Kiểm tra",
+              "labelOffset": [
+                40,
+                -16
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "js_validate",
+              "to": "json_payload",
+              "direction": "one_way",
+              "label": "3. Đóng gói",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "json_payload",
+              "to": "fetch_api",
+              "direction": "two_way",
+              "label_go": "4. Gửi JSON",
+              "label_back": "200 OK",
+              "labelOffset": [
+                40,
+                -20
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Biểu mẫu & sự kiện DOM"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kiểm tra & đóng gói JSON"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Gửi Fetch & phản hồi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "learn-3",
+      "title": "3. Kiểm tra dữ liệu đầu vào bằng JS",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Luôn lọc khoảng trắng bằng .trim() và kiểm tra độ dài trước khi cho phép đóng gói dữ liệu.",
+      "prompt": "JavaScript đọc giá trị từng ô, cắt khoảng trắng thừa và kiểm tra họ tên không rỗng, MSSV tối thiểu 6 ký tự.",
+      "what_changed": "Luồng dữ liệu đi tiếp sang khối Kiểm tra dữ liệu để lọc lỗi nhập thiếu.",
+      "config": {
+        "visible_nodes": [
+          "form_html",
+          "dom_event",
+          "js_validate"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2"
+        ],
+        "active_edges": [
+          "e2"
+        ],
+        "metrics": [
+          {
+            "k": "Làm sạch",
+            "v": ".value.trim()"
+          },
+          {
+            "k": "Điều kiện",
+            "v": "Tên + MSSV hợp lệ"
+          },
+          {
+            "k": "Báo lỗi",
+            "v": "#formStatus"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "form_html",
+              "label": "Biểu mẫu HTML",
+              "sub": "#wishForm (index.html)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 96,
+              "y": 228,
+              "detail": {
+                "en_term": "HTML Form Element (<form>, <input>)",
+                "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+              }
+            },
+            {
+              "id": "dom_event",
+              "label": "Sự kiện DOM",
+              "sub": "submit + preventDefault",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 204,
+              "y": 100,
+              "detail": {
+                "en_term": "DOM Event Listener & preventDefault()",
+                "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+              }
+            },
+            {
+              "id": "js_validate",
+              "label": "Kiểm tra dữ liệu",
+              "sub": "trim() & độ dài hợp lệ",
+              "badge": "JS",
+              "variant": "screen",
+              "x": 324,
+              "y": 228,
+              "detail": {
+                "en_term": "Client-side Form Validation",
+                "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+              }
+            },
+            {
+              "id": "json_payload",
+              "label": "Đóng gói JSON",
+              "sub": "JSON.stringify(data)",
+              "badge": "JSON",
+              "variant": "parser",
+              "x": 440,
+              "y": 100,
+              "detail": {
+                "en_term": "JSON Payload Serialization",
+                "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+              }
+            },
+            {
+              "id": "fetch_api",
+              "label": "Cổng Fetch API",
+              "sub": "POST & nhận phản hồi",
+              "badge": "FETCH",
+              "variant": "globe",
+              "x": 556,
+              "y": 228,
+              "detail": {
+                "en_term": "Fetch API (Asynchronous POST Request)",
+                "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "form_html",
+              "to": "dom_event",
+              "direction": "one_way",
+              "label": "1. Gửi biểu mẫu",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "dom_event",
+              "to": "js_validate",
+              "direction": "one_way",
+              "label": "2. Kiểm tra",
+              "labelOffset": [
+                40,
+                -16
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "js_validate",
+              "to": "json_payload",
+              "direction": "one_way",
+              "label": "3. Đóng gói",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "json_payload",
+              "to": "fetch_api",
+              "direction": "two_way",
+              "label_go": "4. Gửi JSON",
+              "label_back": "200 OK",
+              "labelOffset": [
+                40,
+                -20
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Biểu mẫu & sự kiện DOM"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kiểm tra & đóng gói JSON"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Gửi Fetch & phản hồi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "learn-4",
+      "title": "4. Đóng gói dữ liệu sang chuỗi JSON",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "JSON.stringify() biến đối tượng JavaScript thành chuỗi văn bản chuẩn để truyền qua mạng.",
+      "prompt": "Khi dữ liệu đã hợp lệ, ta gom thành một đối tượng JS rồi chuyển thành chuỗi JSON gọn nhẹ.",
+      "what_changed": "Dữ liệu sạch được chuyển xuống khối Đóng gói JSON.",
+      "config": {
+        "visible_nodes": [
+          "form_html",
+          "dom_event",
+          "js_validate",
+          "json_payload"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3"
+        ],
+        "active_edges": [
+          "e3"
+        ],
+        "metrics": [
+          {
+            "k": "Hàm chuẩn",
+            "v": "JSON.stringify()"
+          },
+          {
+            "k": "Định dạng",
+            "v": "application/json"
+          },
+          {
+            "k": "Trường gửi",
+            "v": "name, mssv, wish"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "form_html",
+              "label": "Biểu mẫu HTML",
+              "sub": "#wishForm (index.html)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 96,
+              "y": 228,
+              "detail": {
+                "en_term": "HTML Form Element (<form>, <input>)",
+                "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+              }
+            },
+            {
+              "id": "dom_event",
+              "label": "Sự kiện DOM",
+              "sub": "submit + preventDefault",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 204,
+              "y": 100,
+              "detail": {
+                "en_term": "DOM Event Listener & preventDefault()",
+                "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+              }
+            },
+            {
+              "id": "js_validate",
+              "label": "Kiểm tra dữ liệu",
+              "sub": "trim() & độ dài hợp lệ",
+              "badge": "JS",
+              "variant": "screen",
+              "x": 324,
+              "y": 228,
+              "detail": {
+                "en_term": "Client-side Form Validation",
+                "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+              }
+            },
+            {
+              "id": "json_payload",
+              "label": "Đóng gói JSON",
+              "sub": "JSON.stringify(data)",
+              "badge": "JSON",
+              "variant": "parser",
+              "x": 440,
+              "y": 100,
+              "detail": {
+                "en_term": "JSON Payload Serialization",
+                "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+              }
+            },
+            {
+              "id": "fetch_api",
+              "label": "Cổng Fetch API",
+              "sub": "POST & nhận phản hồi",
+              "badge": "FETCH",
+              "variant": "globe",
+              "x": 556,
+              "y": 228,
+              "detail": {
+                "en_term": "Fetch API (Asynchronous POST Request)",
+                "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "form_html",
+              "to": "dom_event",
+              "direction": "one_way",
+              "label": "1. Gửi biểu mẫu",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "dom_event",
+              "to": "js_validate",
+              "direction": "one_way",
+              "label": "2. Kiểm tra",
+              "labelOffset": [
+                40,
+                -16
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "js_validate",
+              "to": "json_payload",
+              "direction": "one_way",
+              "label": "3. Đóng gói",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "json_payload",
+              "to": "fetch_api",
+              "direction": "two_way",
+              "label_go": "4. Gửi JSON",
+              "label_back": "200 OK",
+              "labelOffset": [
+                40,
+                -20
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Biểu mẫu & sự kiện DOM"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kiểm tra & đóng gói JSON"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Gửi Fetch & phản hồi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "learn-5",
+      "title": "5. Gửi gói tin Fetch & Nhận phản hồi",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Fetch API gửi chuỗi JSON bằng phương thức POST và nhận lại kết quả xác nhận 200 OK.",
+      "prompt": "Chuỗi JSON được gửi tới cổng Fetch API (mô phỏng nội bộ ở Buổi 5, sẵn sàng thay bằng GAS ở Buổi 7) và trả về thông báo thành công.",
+      "what_changed": "Hoàn tất vòng gửi–nhận 2 chiều giữa Đóng gói JSON và Cổng Fetch API.",
+      "config": {
+        "visible_nodes": [
+          "form_html",
+          "dom_event",
+          "js_validate",
+          "json_payload",
+          "fetch_api"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3",
+          "e4"
+        ],
+        "active_edges": [
+          "e4"
+        ],
+        "metrics": [
+          {
+            "k": "Phương thức",
+            "v": "POST"
+          },
+          {
+            "k": "Phản hồi",
+            "v": "200 OK (JSON)"
+          },
+          {
+            "k": "Bước kế",
+            "v": "Nối GAS ở Buổi 7"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "form_html",
+              "label": "Biểu mẫu HTML",
+              "sub": "#wishForm (index.html)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 96,
+              "y": 228,
+              "detail": {
+                "en_term": "HTML Form Element (<form>, <input>)",
+                "concept": "Vùng nhập liệu trên trang index.html chứa các ô Họ tên, MSSV, Lời chúc sinh nhật CLB và nút gửi.",
+                "purpose": "Thu thập thông tin có cấu trúc từ người dùng thay vì để nội dung tĩnh một chiều.",
+                "input": "Thao tác gõ chữ và nhấn nút Gửi lời chúc của thành viên trên trình duyệt.",
+                "output": "Tập hợp giá trị chuỗi nằm trong thuộc tính .value của từng ô nhập liệu.",
+                "snippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (8 số)\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+                "key_note": "Mỗi ô nhập nên có id riêng biệt để JavaScript truy xuất nhanh qua document.getElementById().",
+                "common_mistake": "Quên đặt type=\"submit\" hoặc đặt nút bấm ngoài thẻ <form> khiến sự kiện submit không kích hoạt."
+              }
+            },
+            {
+              "id": "dom_event",
+              "label": "Sự kiện DOM",
+              "sub": "submit + preventDefault",
+              "badge": "DOM",
+              "variant": "dom_tree",
+              "x": 204,
+              "y": 100,
+              "detail": {
+                "en_term": "DOM Event Listener & preventDefault()",
+                "concept": "Cơ chế lắng nghe hành động người dùng trên cây DOM và chặn trình duyệt tự tải lại trang mặc định.",
+                "purpose": "Giữ nguyên giao diện hiện tại để JavaScript tự xử lý kiểm tra dữ liệu và gửi ngầm.",
+                "input": "Sự kiện submit phát sinh khi người dùng bấm nút gửi hoặc nhấn phím Enter.",
+                "output": "Luồng thực thi chuyển vào hàm xử lý của bạn mà trang web không bị chớp tải lại.",
+                "snippet": "const form = document.getElementById(\"wishForm\");\nform.addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  // Bắt đầu đọc và kiểm tra dữ liệu\n});",
+                "key_note": "Luôn gọi e.preventDefault() ở dòng đầu tiên trong hàm lắng nghe submit.",
+                "common_mistake": "Quên e.preventDefault() làm trang tự tải lại ngay lập tức và xóa sạch thông báo vừa hiện."
+              }
+            },
+            {
+              "id": "js_validate",
+              "label": "Kiểm tra dữ liệu",
+              "sub": "trim() & độ dài hợp lệ",
+              "badge": "JS",
+              "variant": "screen",
+              "x": 324,
+              "y": 228,
+              "detail": {
+                "en_term": "Client-side Form Validation",
+                "concept": "Bước lọc dữ liệu ngay trên trình duyệt bằng JavaScript trước khi đóng gói gửi đi.",
+                "purpose": "Ngăn dữ liệu rỗng, sai định dạng MSSV hoặc lời chúc quá ngắn, đồng thời báo lỗi rõ ràng.",
+                "input": "Chuỗi ký tự đọc từ .value.trim() của #guestName, #guestMssv và #wishText.",
+                "output": "Kết quả đạt chuẩn hoặc thông báo nhắc sửa hiển thị vào vùng #formStatus.",
+                "snippet": "const name = document.getElementById(\"guestName\").value.trim();\nconst mssv = document.getElementById(\"guestMssv\").value.trim();\nif (!name || mssv.length < 6) {\n  statusEl.textContent = \"Vui lòng nhập đủ họ tên và MSSV hợp lệ.\";\n  return;\n}",
+                "key_note": "Luôn dùng .trim() để loại bỏ khoảng trắng thừa trước khi kiểm tra độ dài.",
+                "common_mistake": "Chỉ kiểm tra !name mà không .trim(), khiến người dùng gõ vài dấu cách vẫn lọt qua."
+              }
+            },
+            {
+              "id": "json_payload",
+              "label": "Đóng gói JSON",
+              "sub": "JSON.stringify(data)",
+              "badge": "JSON",
+              "variant": "parser",
+              "x": 440,
+              "y": 100,
+              "detail": {
+                "en_term": "JSON Payload Serialization",
+                "concept": "Chuyển đối tượng JavaScript chứa thông tin lời chúc thành chuỗi văn bản chuẩn JSON.",
+                "purpose": "Chuẩn hóa dữ liệu thành định dạng chung mà mọi máy chủ (như Google Apps Script) đều đọc hiểu.",
+                "input": "Đối tượng JS gồm { name, mssv, wish, created_at } đã vượt qua bước kiểm tra.",
+                "output": "Chuỗi JSON gọn nhẹ sẵn sàng đặt vào phần thân (body) của yêu cầu gửi đi.",
+                "snippet": "const payload = {\n  name: name,\n  mssv: mssv,\n  wish: wish\n};\nconst bodyText = JSON.stringify(payload);",
+                "key_note": "Tên thuộc tính trong đối tượng JSON nên dùng tiếng Anh hoặc snake_case nhất quán với bảng lưu trữ.",
+                "common_mistake": "Truyền thẳng đối tượng JS vào body của fetch mà quên gọi JSON.stringify()."
+              }
+            },
+            {
+              "id": "fetch_api",
+              "label": "Cổng Fetch API",
+              "sub": "POST & nhận phản hồi",
+              "badge": "FETCH",
+              "variant": "globe",
+              "x": 556,
+              "y": 228,
+              "detail": {
+                "en_term": "Fetch API (Asynchronous POST Request)",
+                "concept": "Giao diện lập trình giúp trình duyệt gửi chuỗi JSON đi ngầm và chờ nhận kết quả phản hồi.",
+                "purpose": "Cập nhật trạng thái thành công lên giao diện ngay khi gửi xong, sẵn sàng nối vào GAS ở Buổi 7.",
+                "input": "Địa chỉ đích, phương thức POST, tiêu đề Content-Type và chuỗi body JSON.",
+                "output": "Đối tượng phản hồi chứa mã trạng thái (200 OK) và thông điệp xác nhận.",
+                "snippet": "const res = await mockFetch(\"/api/wish\", {\n  method: \"POST\",\n  body: JSON.stringify(payload)\n});\nconst result = await res.json();\nstatusEl.textContent = result.message;",
+                "key_note": "Trong Buổi 5 ta dùng hàm mockFetch mô phỏng phản hồi 200 OK; sang Buổi 7 chỉ cần thay bằng đường dẫn Web App GAS.",
+                "common_mistake": "Quên await hoặc .then() khiến biến kết quả chỉ là Promise chưa có dữ liệu thật."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "form_html",
+              "to": "dom_event",
+              "direction": "one_way",
+              "label": "1. Gửi biểu mẫu",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "dom_event",
+              "to": "js_validate",
+              "direction": "one_way",
+              "label": "2. Kiểm tra",
+              "labelOffset": [
+                40,
+                -16
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "js_validate",
+              "to": "json_payload",
+              "direction": "one_way",
+              "label": "3. Đóng gói",
+              "labelOffset": [
+                -40,
+                20
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "json_payload",
+              "to": "fetch_api",
+              "direction": "two_way",
+              "label_go": "4. Gửi JSON",
+              "label_back": "200 OK",
+              "labelOffset": [
+                40,
+                -20
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Biểu mẫu & sự kiện DOM"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kiểm tra & đóng gói JSON"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Gửi Fetch & phản hồi"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "prac-1",
+      "title": "1. Ghép thứ tự bắt sự kiện Form",
+      "type": "puzzle_block",
+      "coins": 5,
+      "key_idea": "Phải lắng nghe sự kiện submit và chặn tải lại trang trước khi đọc giá trị.",
+      "prompt": "Sắp xếp 4 bước xử lý biểu mẫu bằng JavaScript DOM theo đúng thứ tự thực thi (bỏ qua các thẻ gây nhiễu).",
+      "config": {
+        "tokens": [
+          "form.addEventListener(\"submit\", ...)",
+          "e.preventDefault()",
+          "đọc .value.trim() từ các ô",
+          "kiểm tra rỗng và độ dài",
+          "window.location.reload()",
+          "document.write(html)"
+        ],
+        "expected": [
+          "form.addEventListener(\"submit\", ...)",
+          "e.preventDefault()",
+          "đọc .value.trim() từ các ô",
+          "kiểm tra rỗng và độ dài"
+        ],
+        "hintWrong": "Gợi ý: Lắng nghe submit -> gọi e.preventDefault() -> đọc .value.trim() -> kiểm tra hợp lệ. Không dùng lệnh tải lại trang.",
+        "previewHtml": "<div style=\"padding:10px;border:1px solid #0f6256;border-radius:8px\"><strong>Luồng chuẩn:</strong> Lắng nghe submit → Chặn tải lại → Đọc chuỗi sạch → Kiểm tra hợp lệ</div>"
+      }
+    },
+    {
+      "id": "prac-2",
+      "title": "2. Viết hàm kiểm tra dữ liệu Form",
+      "type": "try_it_html",
+      "coins": 10,
+      "key_idea": "Dùng addEventListener(\"submit\") và .trim() để chặn người dùng bỏ trống thông tin.",
+      "prompt": "Chèn đoạn mã JS vào thẻ <script> để khi bấm Gửi lời chúc mà bỏ trống tên hoặc MSSV < 6 ký tự thì báo lỗi vào #formStatus.",
+      "config": {
+        "artifact_key": "buoi5_wish_form",
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Biểu Mẫu Liên Hệ &amp; Gửi Tin Nhắn</title>\n  <style>\n    * { box-sizing: border-box; }\n    body { margin: 0; padding: 20px; font-family: sans-serif; background: #f3f7f6; color: #1f2937; }\n    .wish-card { max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }\n    .wish-form { display: flex; flex-direction: column; gap: 12px; }\n    .wish-form input, .wish-form textarea { padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; }\n    .wish-form button { padding: 10px 16px; border: none; border-radius: 8px; background: #0f6256; color: #ffffff; font-weight: 600; cursor: pointer; }\n    #formStatus { margin-top: 12px; font-size: 14px; font-weight: 600; color: #0f6256; }\n    .status-ok { color: #0f6256; font-weight: 600; }\n    .status-err { color: #b91c1c; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <main class=\"wish-card\">\n    <h1>Biểu Mẫu Liên Hệ Thành Viên</h1>\n    <form id=\"wishForm\" class=\"wish-form\">\n      <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n      <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (tối thiểu 6 ký tự)\" />\n      <textarea id=\"wishText\" rows=\"3\" placeholder=\"Nội dung tin nhắn liên hệ\"></textarea>\n      <button type=\"submit\">Gửi lời chúc</button>\n    </form>\n    <p id=\"formStatus\">Hãy điền thông tin và bấm gửi.</p>\n  </main>\n  <script>\n    // Thêm code xử lý DOM và kiểm tra Form tại đây\n  </script>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "Bắt sự kiện submit",
+            "insert": "document.getElementById(\"wishForm\").addEventListener(\"submit\", function(e) {\n  e.preventDefault();\n  const name = document.getElementById(\"guestName\").value.trim();\n  const mssv = document.getElementById(\"guestMssv\").value.trim();\n  const st = document.getElementById(\"formStatus\");\n  if (!name || mssv.length < 6) { st.textContent = \"Thiếu tên hoặc MSSV chưa đủ 6 ký tự\"; return; }\n  st.textContent = \"Dữ liệu hợp lệ!\";\n});"
+          },
+          {
+            "label": "Điền lời chúc mẫu",
+            "insert": "document.getElementById(\"wishText\").value = \"Xin chào Ban Học Thuật!\";"
+          }
+        ],
+        "previewNote": "Hãy thử bấm Gửi lời chúc khi ô còn trống và khi đã nhập đủ để thấy #formStatus thay đổi."
+      }
+    },
+    {
+      "id": "prac-3",
+      "title": "3. Hoàn thiện Form & Mock Fetch JSON",
+      "type": "challenge",
+      "coins": 15,
+      "key_idea": "Kết hợp kiểm tra Form, JSON.stringify() và hàm mockFetch để hoàn tất trang index.html.",
+      "prompt": "Kiểm tra lại toàn bộ trang index.html có đủ biểu mẫu #wishForm, 3 ô nhập, vùng trạng thái #formStatus và đoạn mã JS xử lý gửi JSON.",
+      "config": {
+        "inherits_from": "buoi5_wish_form",
+        "artifact_key": "buoi5_wish_form_js",
+        "exportable": true,
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Biểu Mẫu Liên Hệ &amp; Gửi Tin Nhắn</title>\n  <style>\n    * { box-sizing: border-box; }\n    body { margin: 0; padding: 20px; font-family: sans-serif; background: #f3f7f6; color: #1f2937; }\n    .wish-card { max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }\n    .wish-form { display: flex; flex-direction: column; gap: 12px; }\n    .wish-form input, .wish-form textarea { padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; }\n    .wish-form button { padding: 10px 16px; border: none; border-radius: 8px; background: #0f6256; color: #ffffff; font-weight: 600; cursor: pointer; }\n    #formStatus { margin-top: 12px; font-size: 14px; font-weight: 600; color: #0f6256; }\n    .status-ok { color: #0f6256; font-weight: 600; }\n    .status-err { color: #b91c1c; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <main class=\"wish-card\">\n    <h1>Biểu Mẫu Liên Hệ Thành Viên</h1>\n    <form id=\"wishForm\" class=\"wish-form\">\n      <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n      <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV (tối thiểu 6 ký tự)\" />\n      <textarea id=\"wishText\" rows=\"3\" placeholder=\"Nội dung tin nhắn liên hệ\"></textarea>\n      <button type=\"submit\">Gửi lời chúc</button>\n    </form>\n    <p id=\"formStatus\">Chưa gửi lời chúc.</p>\n  </main>\n  <script>\n    function mockFetch(url, options) {\n      const data = JSON.parse(options.body || \"{}\");\n      return Promise.resolve({\n        ok: true,\n        status: 200,\n        json: function () {\n          return Promise.resolve({ message: \"Đã nhận lời chúc của \" + data.name + \"!\" });\n        }\n      });\n    }\n    const form = document.getElementById(\"wishForm\");\n    const statusEl = document.getElementById(\"formStatus\");\n    form.addEventListener(\"submit\", async function (e) {\n      e.preventDefault();\n      const name = document.getElementById(\"guestName\").value.trim();\n      const mssv = document.getElementById(\"guestMssv\").value.trim();\n      const wish = document.getElementById(\"wishText\").value.trim();\n      if (!name || mssv.length < 6 || wish.length < 5) {\n        statusEl.textContent = \"Vui lòng nhập đủ tên, MSSV và lời chúc.\";\n        return;\n      }\n      const res = await mockFetch(\"/api/wish\", {\n        method: \"POST\",\n        body: JSON.stringify({ name: name, mssv: mssv, wish: wish })\n      });\n      const result = await res.json();\n      statusEl.textContent = result.message;\n    });\n  </script>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "Gắn mockFetch JSON",
+            "insert": "mockFetch(\"/api/wish\", { method: \"POST\", body: JSON.stringify({ name: \"An\", mssv: \"240101\", wish: \"Xin chào Ban Học Thuật!\" }) })"
+          }
+        ],
+        "testCases": [
+          {
+            "selector": "main.wish-card",
+            "description": "Có khung thẻ .wish-card"
+          },
+          {
+            "selector": "form#wishForm.wish-form",
+            "description": "Có biểu mẫu #wishForm dùng class .wish-form"
+          },
+          {
+            "selector": "input#guestName",
+            "description": "Có ô nhập Họ tên #guestName"
+          },
+          {
+            "selector": "input#guestMssv",
+            "description": "Có ô nhập MSSV #guestMssv"
+          },
+          {
+            "selector": "textarea#wishText",
+            "description": "Có ô nhập Lời chúc #wishText"
+          },
+          {
+            "selector": "#formStatus",
+            "requireText": true,
+            "description": "Có vùng hiển thị trạng thái #formStatus"
+          },
+          {
+            "selector": "script",
+            "textIncludes": "JSON.stringify",
+            "description": "Có mã JavaScript đóng gói JSON.stringify"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prac-4",
+      "title": "4. Ghép cấu trúc lệnh Fetch POST",
+      "type": "puzzle_block",
+      "coins": 5,
+      "key_idea": "Gửi dữ liệu Form lên máy chủ dùng phương thức POST và chuyển đối tượng qua JSON.stringify.",
+      "prompt": "Sắp xếp đúng các thành phần của một lời gọi Fetch API gửi dữ liệu JSON (loại bỏ thẻ sai).",
+      "config": {
+        "tokens": [
+          "fetch(url, {",
+          "method: \"POST\",",
+          "headers: { \"Content-Type\": \"application/json\" },",
+          "body: JSON.stringify(payload)",
+          "method: \"GET\",",
+          "body: JSON.parse(payload)"
+        ],
+        "expected": [
+          "fetch(url, {",
+          "method: \"POST\",",
+          "headers: { \"Content-Type\": \"application/json\" },",
+          "body: JSON.stringify(payload)"
+        ],
+        "hintWrong": "Gợi ý: Gửi dữ liệu mới cần method: \"POST\" và biến đối tượng thành chuỗi bằng JSON.stringify(payload).",
+        "previewHtml": "<div style=\"padding:10px;border:1px solid #0f6256;border-radius:8px\"><code>fetch(url, { method: \"POST\", headers: ..., body: JSON.stringify(payload) })</code></div>"
+      }
+    },
+    {
+      "id": "dlab-1",
+      "title": "Thử nghiệm trạng thái Form & Xuất tệp",
+      "type": "visual_web",
+      "coins": 5,
+      "key_idea": "Quan sát giao diện Form ở 3 trạng thái: sẵn sàng nhập, báo lỗi thiếu dữ liệu và nhận phản hồi JSON 200 OK.",
+      "prompt": "Bật/tắt các công tắc trạng thái bên trái để kiểm tra giao diện Form, sau đó tải tệp index.html về máy.",
+      "config": {
+        "mode": "html_toggle",
+        "filename": "index.html",
+        "documentTitle": "Biểu Mẫu Liên Hệ & Gửi Tin Nhắn",
+        "wrapperClass": "wish-card",
+        "inherits_from": "buoi5_wish_form_js",
+        "exportable": true,
+        "run_guide": [
+          "Mở tệp index.html bằng trình duyệt (Chrome hoặc Edge).",
+          "Thử bấm Gửi lời chúc khi bỏ trống MSSV để xem thông báo kiểm tra lỗi.",
+          "Nhập đủ Họ tên, MSSV (>= 6 ký tự) và Lời chúc để xem phản hồi JSON 200 OK."
+        ],
+        "ai_prompt": "Hãy giúp mình bổ sung thêm bộ đếm ký tự trực tiếp (ví dụ 25/200 ký tự) bên dưới ô #wishText trong tệp index.html mà vẫn giữ nguyên cấu trúc #wishForm và mockFetch.",
+        "baseCss": ".wish-card { max-width: 520px; margin: 0 auto; padding: 20px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; font-family: sans-serif; } .wish-form { display: flex; flex-direction: column; gap: 10px; } .wish-form input, .wish-form textarea { padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 8px; } .wish-form button { padding: 10px; border: none; border-radius: 8px; background: #0f6256; color: #fff; font-weight: 600; } .status-ok { color: #0f6256; font-weight: 600; } .status-err { color: #b91c1c; font-weight: 600; }",
+        "toggles": [
+          {
+            "key": "tg-form",
+            "label": "Hiện khung Form nhập lời chúc",
+            "default": true,
+            "codeSnippet": "<form id=\"wishForm\" class=\"wish-form\">\n  <input id=\"guestName\" type=\"text\" placeholder=\"Họ và tên\" />\n  <input id=\"guestMssv\" type=\"text\" placeholder=\"MSSV\" />\n  <textarea id=\"wishText\" placeholder=\"Lời chúc CLB cá nhân\"></textarea>\n  <button type=\"submit\">Gửi lời chúc</button>\n</form>",
+            "renderHtml": "<form class=\"wish-form\"><input type=\"text\" placeholder=\"Họ và tên\" /><input type=\"text\" placeholder=\"MSSV\" /><textarea rows=\"2\" placeholder=\"Lời chúc CLB cá nhân\"></textarea><button type=\"button\">Gửi lời chúc</button></form>"
+          },
+          {
+            "key": "tg-err",
+            "label": "Trạng thái báo lỗi nhập thiếu",
+            "default": false,
+            "codeSnippet": "<p id=\"formStatus\" class=\"status-err\">Vui lòng nhập đủ tên, MSSV và lời chúc.</p>",
+            "renderHtml": "<p class=\"status-err\">Vui lòng nhập đủ tên, MSSV và lời chúc.</p>"
+          },
+          {
+            "key": "tg-ok",
+            "label": "Trạng thái phản hồi JSON 200 OK",
+            "default": true,
+            "codeSnippet": "<p id=\"formStatus\" class=\"status-ok\">Đã nhận lời chúc của Nguyễn An!</p>",
+            "renderHtml": "<p class=\"status-ok\">Đã nhận lời chúc của Nguyễn An!</p>"
+          }
+        ],
+        "highlightRule": "Luôn hiển thị rõ trạng thái lỗi hoặc thành công ngay dưới nút gửi để người dùng biết hệ thống đã phản hồi."
+      }
+    }
+  ],
+  "audio_tour": {
+    "url": "./assets/audio/web-04-js-form-fetch-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Khung Biểu mẫu HTML đầu vào",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 9.12,
+        "caption": "Bắt sự kiện DOM khi bấm nút Gửi",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 15.19,
+        "caption": "Mở Sổ tay khối Kiểm tra dữ liệu",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "js_validate",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 24.03,
+        "caption": "Xem tab Dòng chảy & Ví dụ kiểm tra Form",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "js_validate",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 29.67,
+        "caption": "Đóng gói dữ liệu sang chuẩn JSON",
+        "mode": "learn",
+        "step_index": 3,
+        "detail_open": false
+      },
+      {
+        "time_sec": 36.36,
+        "caption": "Gửi gói tin qua Fetch API & Nhận phản hồi",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
+  }
+}

@@ -45,7 +45,10 @@ export const API_CONFIG = {
     'getMemberAnnouncements',
     'getMemberNotificationReads',
     'getActiveCampaign',
-    'getMemberArenaRooms'
+    'getMemberArenaRooms',
+    'getVisualLabProgress',
+    'getLabProblems',
+    'getLabSubmissions'
   ]
 };
 
@@ -85,7 +88,10 @@ export const SUPABASE_CONFIG = {
     'getArenaRoomState',
     'getMemberArenaRooms',
     'getArenaQuestionAnswers',
-    'lookupLoginMember'
+    'lookupLoginMember',
+    'getVisualLabProgress',
+    'getLabProblems',
+    'getLabSubmissions'
   ],
 
   // Danh sách các Action tiện ích đặc thù Google (CHỈ 4 nhóm: OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
@@ -153,7 +159,10 @@ export const SUPABASE_CONFIG = {
     'addMember',
     'updateMember',
     'toggleMemberStatus',
-    'resetMemberEmail'
+    'resetMemberEmail',
+    'syncVisualLabProgress',
+    'submitLabSolution',
+    'saveLabProblem'
   ],
 
   // Alias tương thích ngược
@@ -218,5 +227,8 @@ export const MUTATION_INVALIDATION_MAP = {
   saveArenaResults: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions', 'getCoinTransactions'],
   syncArenaRoomState: ['getArenaRoomState'],
   submitArenaAnswer: ['getArenaQuestionAnswers'],
-  finalizeArenaRoom: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions', 'getCoinTransactions', 'getArenaRoomState']
+  finalizeArenaRoom: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions', 'getCoinTransactions', 'getArenaRoomState'],
+  syncVisualLabProgress: ['getVisualLabProgress', 'getMemberQuizProfile', 'getCoinTransactions'],
+  submitLabSolution: ['getLabSubmissions', 'getMemberQuizProfile', 'getCoinTransactions'],
+  saveLabProblem: ['getLabProblems']
 };

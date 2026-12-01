@@ -1,0 +1,114 @@
+[
+  {
+    "lesson_id": "web-00-request-lifecycle",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 1: Vòng Đời Của Một Yêu Cầu Web (Trình duyệt → DNS → Máy chủ)",
+    "subtitle": "Khám phá hành trình từng chặng từ trình duyệt tới máy chủ và quay về hiển thị.",
+    "topic": "web",
+    "duration_label": "15 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 30,
+    "mode_counts": {
+      "learn": 6,
+      "practice": 2,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/web-00-request-lifecycle.json"
+  },
+  {
+    "lesson_id": "html-01-co-ban",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 2: Giải Mã HTML & Tạo Thẻ Profile Đầu Tiên",
+    "subtitle": "Hiểu cách trình duyệt đọc tệp HTML thành Cây DOM, giải mã các thông số khung trang và tự tay ghép 6 thẻ nền tảng thành tệp profile.html chạy được ngay trên máy.",
+    "topic": "web",
+    "duration_label": "20 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 40,
+    "mode_counts": {
+      "learn": 6,
+      "practice": 4,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/html-01-co-ban.json"
+  },
+  {
+    "lesson_id": "web-01-html-css-github-pages",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 3: HTML5 Ngữ Nghĩa, CSS3 Box Model & GitHub Pages",
+    "subtitle": "Thiết kế Trang Web Giới Thiệu Cá Nhân chuẩn HTML5 + CSS3 Box Model, tạo tài khoản GitHub và kéo thả xuất bản thành trang web thật.",
+    "topic": "web",
+    "duration_label": "20 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 40,
+    "mode_counts": {
+      "learn": 5,
+      "practice": 4,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/web-01-html-css-github-pages.json"
+  },
+  {
+    "lesson_id": "web-03-flexbox-responsive",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 4: Bố Cục Flexbox & Responsive Di Động",
+    "subtitle": "Dàn hàng các thẻ gọn gàng với Flexbox và tự động co giãn mượt mà trên màn hình điện thoại.",
+    "topic": "web",
+    "duration_label": "15 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 30,
+    "mode_counts": {
+      "learn": 5,
+      "practice": 2,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/web-03-flexbox-responsive.json"
+  },
+  {
+    "lesson_id": "web-04-js-form-fetch",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 5: JavaScript DOM, Kiểm Tra Form & JSON Fetch",
+    "subtitle": "Biến Trang Web Cá Nhân thành trang tương tác: bắt sự kiện Form bằng JS DOM, kiểm tra dữ liệu đầu vào và mô phỏng gửi JSON qua Fetch.",
+    "topic": "web",
+    "duration_label": "20 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 40,
+    "mode_counts": {
+      "learn": 5,
+      "practice": 4,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/web-04-js-form-fetch.json"
+  },
+  {
+    "lesson_id": "web-05-api-connect",
+    "chapter_title": "01. Nền tảng Web",
+    "title": "Bài 6: API Là Gì & Cách Web Kết Nối CSDL",
+    "subtitle": "Hiểu vai trò của API làm cầu nối bảo mật giữa trình duyệt (Fetch JSON) và Cơ sở dữ liệu, chuẩn bị sẵn sàng cho Buổi 6 (SQL) và Buổi 7 (GAS).",
+    "topic": "web",
+    "duration_label": "15 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 30,
+    "mode_counts": {
+      "learn": 5,
+      "practice": 2,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/web-05-api-connect.json"
+  },
+  {
+    "lesson_id": "sql-01-select-join",
+    "chapter_title": "02. CSDL & SQL",
+    "title": "Bài 2: Truy vấn SQL, Khóa ngoại & Ghép bảng JOIN",
+    "subtitle": "Trực quan hóa giao tiếp 2 chiều Hỏi ↔ Đáp, liên kết PK–FK và ghép bảng song song.",
+    "topic": "sql",
+    "duration_label": "12 phút",
+    "level_label": "Cơ bản",
+    "total_coins": 30,
+    "mode_counts": {
+      "learn": 5,
+      "practice": 1,
+      "design_lab": 1
+    },
+    "file": "./data/visual-lab/sql-01-select-join.json"
+  }
+]

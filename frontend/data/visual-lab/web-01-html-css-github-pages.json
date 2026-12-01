@@ -1,0 +1,2660 @@
+{
+  "lesson_id": "web-01-html-css-github-pages",
+  "topic": "web",
+  "chapter_title": "01. Nền tảng Web",
+  "title": "Bài 3: HTML5 Ngữ Nghĩa, CSS3 Box Model & GitHub Pages",
+  "subtitle": "Thiết kế Trang Web Cá Nhân chuẩn HTML5 + CSS3 Box Model, tạo tài khoản GitHub và kéo thả xuất bản thành trang web thật.",
+  "total_coins": 40,
+  "duration_label": "20 phút",
+  "level_label": "Cơ bản",
+  "deliverable": {
+    "title": "Trang Web Cá Nhân (index.html)",
+    "filename": "index.html",
+    "mime_type": "text/html",
+    "description": "Tệp index.html hoàn chỉnh chủ đề Sinh nhật CLB Tin Học VNUF2 (cá nhân) với khung HTML5 ngữ nghĩa và CSS3 Box Model gọn đẹp, sẵn sàng kéo thả lên GitHub Pages."
+  },
+  "learn_outcomes": [
+    "Sử dụng đúng 5 thẻ ngữ nghĩa HTML5 (<header>, <nav>, <main>, <section>, <footer>) cho Trang Web Cá Nhân.",
+    "Làm chủ 4 lớp CSS3 Box Model (Content, Padding, Border, Margin) và box-sizing: border-box để tạo thiệp gọn đẹp.",
+    "Biết cách tạo tài khoản GitHub, lập Kho lưu trữ công khai và kéo thả tệp index.html trực tiếp trên trình duyệt.",
+    "Biết cách bật GitHub Pages để nhận đường dẫn *.github.io và dùng Prompt AI nâng cấp thiệp theo phong cách riêng."
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "html5",
+            "label": "index.html",
+            "sub": "Trang Web (HTML5)",
+            "badge": "HTML5",
+            "variant": "document",
+            "x": 95,
+            "y": 230,
+            "detail": {
+              "en_term": "Semantic HTML5 (index.html)",
+              "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+              "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+              "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+              "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+              "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+              "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+              "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+            }
+          },
+          {
+            "id": "css3",
+            "label": "CSS3 Box Model",
+            "sub": "Đệm, Viền, Lề",
+            "badge": "CSS3",
+            "variant": "css_box",
+            "x": 205,
+            "y": 100,
+            "detail": {
+              "en_term": "CSS3 Box Model (padding, border, margin)",
+              "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+              "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+              "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+              "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+              "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+              "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+              "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+            }
+          },
+          {
+            "id": "git_repo",
+            "label": "GitHub Repo",
+            "sub": "Lưu mã nguồn",
+            "badge": "GIT",
+            "variant": "repo",
+            "x": 315,
+            "y": 235,
+            "detail": {
+              "en_term": "GitHub Repository (Public)",
+              "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+              "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+              "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+              "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+              "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+              "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+              "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+            }
+          },
+          {
+            "id": "gh_pages",
+            "label": "GitHub Pages",
+            "sub": "Đóng gói & cấp đường dẫn",
+            "badge": "PAGES",
+            "variant": "globe",
+            "x": 455,
+            "y": 95,
+            "detail": {
+              "en_term": "GitHub Pages Static Hosting",
+              "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+              "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+              "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+              "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+              "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+              "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+              "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+            }
+          },
+          {
+            "id": "live_web",
+            "label": "Trang Web Trực Tuyến",
+            "sub": "Chạy trên *.github.io",
+            "badge": "WEB",
+            "variant": "browser",
+            "x": 560,
+            "y": 230,
+            "detail": {
+              "en_term": "Live Published Website",
+              "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+              "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+              "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+              "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+              "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+              "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+              "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "html5",
+            "to": "css3",
+            "direction": "one_way",
+            "label": "1. Gắn CSS",
+            "labelOffset": [
+              -48,
+              -14
+            ]
+          },
+          {
+            "id": "e2",
+            "from": "css3",
+            "to": "git_repo",
+            "direction": "one_way",
+            "label": "2. Tải lên",
+            "labelOffset": [
+              -68,
+              4
+            ]
+          },
+          {
+            "id": "e3",
+            "from": "git_repo",
+            "to": "gh_pages",
+            "direction": "two_way",
+            "label_go": "3. Bật Pages",
+            "label_back": "Đường dẫn",
+            "labelOffset": [
+              52,
+              46
+            ]
+          },
+          {
+            "id": "e4",
+            "from": "gh_pages",
+            "to": "live_web",
+            "direction": "one_way",
+            "label": "4. Lên mạng",
+            "labelOffset": [
+              65,
+              -24
+            ]
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Mã nguồn HTML5/CSS3"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Kho Git & đóng gói Pages"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Website trực tuyến HTTPS"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "learn-1",
+          "title": "1. Trang Web Cá Nhân & HTML5 Ngữ Nghĩa",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Thẻ ngữ nghĩa giúp cấu trúc thiệp sạch sẽ, dễ hiểu từng phần trước khi trang trí bằng CSS3.",
+          "config": {
+            "visible_nodes": [
+              "html5"
+            ],
+            "visible_edges": [],
+            "active_edges": [],
+            "metrics": [
+              {
+                "k": "Tệp gốc",
+                "v": "index.html"
+              },
+              {
+                "k": "Thẻ chính",
+                "v": "header, main, footer"
+              },
+              {
+                "k": "Trạng thái",
+                "v": "Mới có khung chữ"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "html5",
+                  "label": "index.html",
+                  "sub": "Trang Web (HTML5)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 95,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Semantic HTML5 (index.html)",
+                    "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                    "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                    "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                    "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                    "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                    "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                    "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+                  }
+                },
+                {
+                  "id": "css3",
+                  "label": "CSS3 Box Model",
+                  "sub": "Đệm, Viền, Lề",
+                  "badge": "CSS3",
+                  "variant": "css_box",
+                  "x": 205,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "CSS3 Box Model (padding, border, margin)",
+                    "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                    "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                    "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                    "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                    "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                    "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                    "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+                  }
+                },
+                {
+                  "id": "git_repo",
+                  "label": "GitHub Repo",
+                  "sub": "Lưu mã nguồn",
+                  "badge": "GIT",
+                  "variant": "repo",
+                  "x": 315,
+                  "y": 235,
+                  "detail": {
+                    "en_term": "GitHub Repository (Public)",
+                    "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                    "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                    "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                    "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                    "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                    "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                    "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+                  }
+                },
+                {
+                  "id": "gh_pages",
+                  "label": "GitHub Pages",
+                  "sub": "Đóng gói & cấp đường dẫn",
+                  "badge": "PAGES",
+                  "variant": "globe",
+                  "x": 455,
+                  "y": 95,
+                  "detail": {
+                    "en_term": "GitHub Pages Static Hosting",
+                    "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                    "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                    "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                    "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                    "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                    "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                    "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+                  }
+                },
+                {
+                  "id": "live_web",
+                  "label": "Trang Web Trực Tuyến",
+                  "sub": "Chạy trên *.github.io",
+                  "badge": "WEB",
+                  "variant": "browser",
+                  "x": 560,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Live Published Website",
+                    "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                    "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                    "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                    "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                    "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                    "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                    "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "html5",
+                  "to": "css3",
+                  "direction": "one_way",
+                  "label": "1. Gắn CSS",
+                  "labelOffset": [
+                    -48,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "css3",
+                  "to": "git_repo",
+                  "direction": "one_way",
+                  "label": "2. Tải lên",
+                  "labelOffset": [
+                    -68,
+                    4
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "git_repo",
+                  "to": "gh_pages",
+                  "direction": "two_way",
+                  "label_go": "3. Bật Pages",
+                  "label_back": "Đường dẫn",
+                  "labelOffset": [
+                    52,
+                    46
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "gh_pages",
+                  "to": "live_web",
+                  "direction": "one_way",
+                  "label": "4. Lên mạng",
+                  "labelOffset": [
+                    65,
+                    -24
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Mã nguồn HTML5/CSS3"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kho Git & đóng gói Pages"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Website trực tuyến HTTPS"
+                }
+              ]
+            }
+          },
+          "prompt": "Thay vì làm một trang mẫu khô khan, hôm nay bạn sẽ dựng \"Trang Web Giới Thiệu Cá Nhân VNUF2\" bằng tệp index.html với các thẻ ngữ nghĩa <header>, <nav>, <main>, <section> và <footer>.",
+          "what_changed": "Khởi tạo khung trang web cá nhân bằng thẻ HTML5 ngữ nghĩa rõ ràng."
+        },
+        {
+          "id": "learn-2",
+          "title": "2. CSS3 Box Model: Căn khung thiệp gọn đẹp",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Giữ giao diện cơ bản gọn gàng giúp bạn hiểu bản chất từng thuộc tính CSS trước khi tùy biến nâng cao.",
+          "config": {
+            "visible_nodes": [
+              "html5",
+              "css3"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
+            "packet_text": "padding + border + margin",
+            "metrics": [
+              {
+                "k": "Nơi viết CSS",
+                "v": "Thẻ <style>"
+              },
+              {
+                "k": "Box Model",
+                "v": "border-box"
+              },
+              {
+                "k": "Trạng thái",
+                "v": "Đã có giao diện"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "html5",
+                  "label": "index.html",
+                  "sub": "Trang Web (HTML5)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 95,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Semantic HTML5 (index.html)",
+                    "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                    "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                    "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                    "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                    "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                    "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                    "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+                  }
+                },
+                {
+                  "id": "css3",
+                  "label": "CSS3 Box Model",
+                  "sub": "Đệm, Viền, Lề",
+                  "badge": "CSS3",
+                  "variant": "css_box",
+                  "x": 205,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "CSS3 Box Model (padding, border, margin)",
+                    "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                    "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                    "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                    "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                    "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                    "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                    "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+                  }
+                },
+                {
+                  "id": "git_repo",
+                  "label": "GitHub Repo",
+                  "sub": "Lưu mã nguồn",
+                  "badge": "GIT",
+                  "variant": "repo",
+                  "x": 315,
+                  "y": 235,
+                  "detail": {
+                    "en_term": "GitHub Repository (Public)",
+                    "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                    "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                    "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                    "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                    "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                    "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                    "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+                  }
+                },
+                {
+                  "id": "gh_pages",
+                  "label": "GitHub Pages",
+                  "sub": "Đóng gói & cấp đường dẫn",
+                  "badge": "PAGES",
+                  "variant": "globe",
+                  "x": 455,
+                  "y": 95,
+                  "detail": {
+                    "en_term": "GitHub Pages Static Hosting",
+                    "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                    "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                    "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                    "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                    "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                    "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                    "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+                  }
+                },
+                {
+                  "id": "live_web",
+                  "label": "Trang Web Trực Tuyến",
+                  "sub": "Chạy trên *.github.io",
+                  "badge": "WEB",
+                  "variant": "browser",
+                  "x": 560,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Live Published Website",
+                    "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                    "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                    "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                    "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                    "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                    "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                    "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "html5",
+                  "to": "css3",
+                  "direction": "one_way",
+                  "label": "1. Gắn CSS",
+                  "labelOffset": [
+                    -48,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "css3",
+                  "to": "git_repo",
+                  "direction": "one_way",
+                  "label": "2. Tải lên",
+                  "labelOffset": [
+                    -68,
+                    4
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "git_repo",
+                  "to": "gh_pages",
+                  "direction": "two_way",
+                  "label_go": "3. Bật Pages",
+                  "label_back": "Đường dẫn",
+                  "labelOffset": [
+                    52,
+                    46
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "gh_pages",
+                  "to": "live_web",
+                  "direction": "one_way",
+                  "label": "4. Lên mạng",
+                  "labelOffset": [
+                    65,
+                    -24
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Mã nguồn HTML5/CSS3"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kho Git & đóng gói Pages"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Website trực tuyến HTTPS"
+                }
+              ]
+            }
+          },
+          "prompt": "CSS3 xem mỗi khối trong thiệp như một chiếc hộp gồm Content, Padding (đệm trong), Border (viền) và Margin (lề ngoài). Chỉ cần thêm max-width, border-radius và box-sizing: border-box, tấm thiệp sẽ gọn đẹp và tự căn giữa.",
+          "what_changed": "Áp dụng 4 lớp Box Model vào hộp thiệp để tạo khoảng thở và đường viền tinh tế."
+        },
+        {
+          "id": "learn-3",
+          "title": "3. Tạo tài khoản GitHub & Kéo thả index.html",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Không cần cài đặt công cụ phức tạp: thao tác kéo thả trực tiếp trên trình duyệt là đủ để đưa code lên GitHub.",
+          "config": {
+            "visible_nodes": [
+              "html5",
+              "css3",
+              "git_repo"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
+            "packet_text": "git push origin main",
+            "metrics": [
+              {
+                "k": "Nhánh",
+                "v": "main"
+              },
+              {
+                "k": "Chế độ",
+                "v": "Công khai"
+              },
+              {
+                "k": "Tệp đã tải lên",
+                "v": "index.html"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "html5",
+                  "label": "index.html",
+                  "sub": "Trang Web (HTML5)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 95,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Semantic HTML5 (index.html)",
+                    "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                    "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                    "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                    "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                    "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                    "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                    "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+                  }
+                },
+                {
+                  "id": "css3",
+                  "label": "CSS3 Box Model",
+                  "sub": "Đệm, Viền, Lề",
+                  "badge": "CSS3",
+                  "variant": "css_box",
+                  "x": 205,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "CSS3 Box Model (padding, border, margin)",
+                    "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                    "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                    "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                    "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                    "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                    "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                    "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+                  }
+                },
+                {
+                  "id": "git_repo",
+                  "label": "GitHub Repo",
+                  "sub": "Lưu mã nguồn",
+                  "badge": "GIT",
+                  "variant": "repo",
+                  "x": 315,
+                  "y": 235,
+                  "detail": {
+                    "en_term": "GitHub Repository (Public)",
+                    "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                    "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                    "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                    "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                    "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                    "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                    "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+                  }
+                },
+                {
+                  "id": "gh_pages",
+                  "label": "GitHub Pages",
+                  "sub": "Đóng gói & cấp đường dẫn",
+                  "badge": "PAGES",
+                  "variant": "globe",
+                  "x": 455,
+                  "y": 95,
+                  "detail": {
+                    "en_term": "GitHub Pages Static Hosting",
+                    "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                    "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                    "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                    "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                    "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                    "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                    "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+                  }
+                },
+                {
+                  "id": "live_web",
+                  "label": "Trang Web Trực Tuyến",
+                  "sub": "Chạy trên *.github.io",
+                  "badge": "WEB",
+                  "variant": "browser",
+                  "x": 560,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Live Published Website",
+                    "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                    "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                    "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                    "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                    "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                    "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                    "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "html5",
+                  "to": "css3",
+                  "direction": "one_way",
+                  "label": "1. Gắn CSS",
+                  "labelOffset": [
+                    -48,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "css3",
+                  "to": "git_repo",
+                  "direction": "one_way",
+                  "label": "2. Tải lên",
+                  "labelOffset": [
+                    -68,
+                    4
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "git_repo",
+                  "to": "gh_pages",
+                  "direction": "two_way",
+                  "label_go": "3. Bật Pages",
+                  "label_back": "Đường dẫn",
+                  "labelOffset": [
+                    52,
+                    46
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "gh_pages",
+                  "to": "live_web",
+                  "direction": "one_way",
+                  "label": "4. Lên mạng",
+                  "labelOffset": [
+                    65,
+                    -24
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Mã nguồn HTML5/CSS3"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kho Git & đóng gói Pages"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Website trực tuyến HTTPS"
+                }
+              ]
+            }
+          },
+          "prompt": "Để mọi người xem được thiệp, bạn vào github.com tạo tài khoản (chọn username gọn đẹp), bấm New Repository (chọn Public), rồi vào Add file → Upload files để kéo thả tệp index.html lên và bấm Commit changes.",
+          "what_changed": "Tạo tài khoản GitHub, lập Kho lưu trữ công khai và tải tệp index.html lên bằng thao tác kéo thả."
+        },
+        {
+          "id": "learn-4",
+          "title": "4. Bật GitHub Pages nhận đường dẫn *.github.io",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Tên tệp gốc phải là index.html (viết thường) và Kho lưu trữ phải để chế độ Công khai (Public).",
+          "config": {
+            "visible_nodes": [
+              "html5",
+              "css3",
+              "git_repo",
+              "gh_pages"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
+            "packet_text": "Xuất bản nhánh main",
+            "metrics": [
+              {
+                "k": "Nguồn xuất bản",
+                "v": "main / (root)"
+              },
+              {
+                "k": "Thời gian",
+                "v": "30–60 giây"
+              },
+              {
+                "k": "Bảo mật",
+                "v": "HTTPS tự động"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "html5",
+                  "label": "index.html",
+                  "sub": "Trang Web (HTML5)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 95,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Semantic HTML5 (index.html)",
+                    "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                    "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                    "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                    "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                    "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                    "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                    "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+                  }
+                },
+                {
+                  "id": "css3",
+                  "label": "CSS3 Box Model",
+                  "sub": "Đệm, Viền, Lề",
+                  "badge": "CSS3",
+                  "variant": "css_box",
+                  "x": 205,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "CSS3 Box Model (padding, border, margin)",
+                    "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                    "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                    "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                    "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                    "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                    "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                    "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+                  }
+                },
+                {
+                  "id": "git_repo",
+                  "label": "GitHub Repo",
+                  "sub": "Lưu mã nguồn",
+                  "badge": "GIT",
+                  "variant": "repo",
+                  "x": 315,
+                  "y": 235,
+                  "detail": {
+                    "en_term": "GitHub Repository (Public)",
+                    "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                    "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                    "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                    "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                    "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                    "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                    "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+                  }
+                },
+                {
+                  "id": "gh_pages",
+                  "label": "GitHub Pages",
+                  "sub": "Đóng gói & cấp đường dẫn",
+                  "badge": "PAGES",
+                  "variant": "globe",
+                  "x": 455,
+                  "y": 95,
+                  "detail": {
+                    "en_term": "GitHub Pages Static Hosting",
+                    "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                    "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                    "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                    "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                    "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                    "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                    "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+                  }
+                },
+                {
+                  "id": "live_web",
+                  "label": "Trang Web Trực Tuyến",
+                  "sub": "Chạy trên *.github.io",
+                  "badge": "WEB",
+                  "variant": "browser",
+                  "x": 560,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Live Published Website",
+                    "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                    "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                    "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                    "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                    "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                    "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                    "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "html5",
+                  "to": "css3",
+                  "direction": "one_way",
+                  "label": "1. Gắn CSS",
+                  "labelOffset": [
+                    -48,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "css3",
+                  "to": "git_repo",
+                  "direction": "one_way",
+                  "label": "2. Tải lên",
+                  "labelOffset": [
+                    -68,
+                    4
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "git_repo",
+                  "to": "gh_pages",
+                  "direction": "two_way",
+                  "label_go": "3. Bật Pages",
+                  "label_back": "Đường dẫn",
+                  "labelOffset": [
+                    52,
+                    46
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "gh_pages",
+                  "to": "live_web",
+                  "direction": "one_way",
+                  "label": "4. Lên mạng",
+                  "labelOffset": [
+                    65,
+                    -24
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Mã nguồn HTML5/CSS3"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kho Git & đóng gói Pages"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Website trực tuyến HTTPS"
+                }
+              ]
+            }
+          },
+          "prompt": "Trong Kho lưu trữ vừa tải tệp lên, vào Settings → Pages, ở mục Branch chọn main rồi bấm Save. Chờ khoảng 1 phút, GitHub sẽ cấp cho bạn đường đường dẫn https://ten-ban.github.io/ten-repo/ để gửi thiệp cá nhân cho CLB.",
+          "what_changed": "Kích hoạt GitHub Pages để biến tệp index.html thành trang web hoạt động trực tuyến."
+        },
+        {
+          "id": "learn-5",
+          "title": "5. Tổng kết & Tùy biến theo phong cách riêng",
+          "type": "scene_canvas",
+          "coins": 0,
+          "key_idea": "Hiểu chắc bản cơ bản trước, sau đó dùng Prompt ở tab Thử nghiệm để mở rộng màu sắc và hiệu ứng theo gu của bạn.",
+          "config": {
+            "visible_nodes": [
+              "html5",
+              "css3",
+              "git_repo",
+              "gh_pages",
+              "live_web"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
+            "packet_text": "200 OK — Trực tuyến",
+            "metrics": [
+              {
+                "k": "Tên miền",
+                "v": "*.github.io"
+              },
+              {
+                "k": "HTTP Status",
+                "v": "200 OK"
+              },
+              {
+                "k": "Đầu ra",
+                "v": "Web cá nhân trực tuyến"
+              }
+            ],
+            "scene": {
+              "nodes": [
+                {
+                  "id": "html5",
+                  "label": "index.html",
+                  "sub": "Trang Web (HTML5)",
+                  "badge": "HTML5",
+                  "variant": "document",
+                  "x": 95,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Semantic HTML5 (index.html)",
+                    "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                    "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                    "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                    "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                    "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                    "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                    "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+                  }
+                },
+                {
+                  "id": "css3",
+                  "label": "CSS3 Box Model",
+                  "sub": "Đệm, Viền, Lề",
+                  "badge": "CSS3",
+                  "variant": "css_box",
+                  "x": 205,
+                  "y": 100,
+                  "detail": {
+                    "en_term": "CSS3 Box Model (padding, border, margin)",
+                    "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                    "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                    "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                    "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                    "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                    "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                    "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+                  }
+                },
+                {
+                  "id": "git_repo",
+                  "label": "GitHub Repo",
+                  "sub": "Lưu mã nguồn",
+                  "badge": "GIT",
+                  "variant": "repo",
+                  "x": 315,
+                  "y": 235,
+                  "detail": {
+                    "en_term": "GitHub Repository (Public)",
+                    "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                    "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                    "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                    "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                    "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                    "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                    "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+                  }
+                },
+                {
+                  "id": "gh_pages",
+                  "label": "GitHub Pages",
+                  "sub": "Đóng gói & cấp đường dẫn",
+                  "badge": "PAGES",
+                  "variant": "globe",
+                  "x": 455,
+                  "y": 95,
+                  "detail": {
+                    "en_term": "GitHub Pages Static Hosting",
+                    "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                    "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                    "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                    "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                    "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                    "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                    "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+                  }
+                },
+                {
+                  "id": "live_web",
+                  "label": "Trang Web Trực Tuyến",
+                  "sub": "Chạy trên *.github.io",
+                  "badge": "WEB",
+                  "variant": "browser",
+                  "x": 560,
+                  "y": 230,
+                  "detail": {
+                    "en_term": "Live Published Website",
+                    "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                    "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                    "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                    "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                    "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                    "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                    "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "e1",
+                  "from": "html5",
+                  "to": "css3",
+                  "direction": "one_way",
+                  "label": "1. Gắn CSS",
+                  "labelOffset": [
+                    -48,
+                    -14
+                  ]
+                },
+                {
+                  "id": "e2",
+                  "from": "css3",
+                  "to": "git_repo",
+                  "direction": "one_way",
+                  "label": "2. Tải lên",
+                  "labelOffset": [
+                    -68,
+                    4
+                  ]
+                },
+                {
+                  "id": "e3",
+                  "from": "git_repo",
+                  "to": "gh_pages",
+                  "direction": "two_way",
+                  "label_go": "3. Bật Pages",
+                  "label_back": "Đường dẫn",
+                  "labelOffset": [
+                    52,
+                    46
+                  ]
+                },
+                {
+                  "id": "e4",
+                  "from": "gh_pages",
+                  "to": "live_web",
+                  "direction": "one_way",
+                  "label": "4. Lên mạng",
+                  "labelOffset": [
+                    65,
+                    -24
+                  ]
+                }
+              ],
+              "legend": [
+                {
+                  "cls": "is-request",
+                  "label": "Mã nguồn HTML5/CSS3"
+                },
+                {
+                  "cls": "is-parser",
+                  "label": "Kho Git & đóng gói Pages"
+                },
+                {
+                  "cls": "is-dom",
+                  "label": "Website trực tuyến HTTPS"
+                }
+              ]
+            }
+          },
+          "prompt": "Bạn đã nắm trọn quy trình: Dựng thiệp cá nhân (HTML5 + CSS3 Box Model) → Tạo tài khoản & kéo thả lên GitHub → Bật GitHub Pages. Ở tab Thử nghiệm còn có sẵn Prompt mẫu để bạn nhờ AI hỏi sở thích và nâng cấp thiệp theo phong cách riêng!",
+          "what_changed": "Hoàn tất chu trình tạo thiệp cơ bản và sẵn sàng xuất bản hoặc nâng cấp phong cách cá nhân."
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "prac-1",
+          "primm_stage": "investigate",
+          "mode_group": "practice",
+          "badge": "Ghép thẻ",
+          "badge_tone": "practice",
+          "short_label": "HTML5 cá nhân",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Ghép khung HTML5 cho Thiệp Sinh Nhật cá nhân",
+          "prompt": "Sắp xếp 4 khối HTML5 ngữ nghĩa theo đúng thứ tự từ trên xuống dưới của tấm thiệp sinh nhật CLB (loại bỏ 2 mảnh nhiễu).",
+          "what_changed": "Dựng cấu trúc chuẩn từ đầu thiệp, thanh mục, lời chúc chính đến chữ ký chân thiệp.",
+          "coins": 8,
+          "key_idea": "Thứ tự chuẩn của thiệp: <header> (tiêu đề cá nhân) → <nav> (mục lục) → <main><section> (lời chúc) → <footer> (chữ ký).",
+          "config": {
+            "tokens": [
+              "<header>Chúc Mừng Sinh Nhật CLB cá nhân</header>",
+              "<nav>Lời chúc | Kỷ niệm</nav>",
+              "<main><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main>",
+              "<footer>Gửi tặng từ Thành viên K70</footer>",
+              "<div>Khối không ngữ nghĩa</div>",
+              "</header>"
+            ],
+            "expected": [
+              "<header>Chúc Mừng Sinh Nhật CLB cá nhân</header>",
+              "<nav>Lời chúc | Kỷ niệm</nav>",
+              "<main><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main>",
+              "<footer>Gửi tặng từ Thành viên K70</footer>"
+            ],
+            "hintWrong": "Kiểm tra lại thứ tự nhé: <header> ở đầu, <nav> ngay dưới, <main><section> ở giữa và <footer> ở cuối. Bỏ qua <div> và thẻ đóng lẻ </header>.",
+            "previewHtml": "<div style='font-family:system-ui;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;'><header style='background:#0f6256;color:#fff;padding:10px 12px;font-weight:700;'>Chúc Mừng Sinh Nhật CLB cá nhân</header><nav style='padding:6px 12px;background:#ecfdf5;font-size:12px;'>Lời chúc | Kỷ niệm</nav><main style='padding:10px 12px;'><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main><footer style='background:#f8fafc;padding:6px 12px;font-size:12px;border-top:1px solid #e2e8f0;'>Gửi tặng từ Thành viên K70</footer></div>"
+          }
+        },
+        {
+          "id": "prac-2",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Box Model",
+          "badge_tone": "practice",
+          "short_label": "CSS Thiệp",
+          "type": "try_it_html",
+          "default_sync_mode": "free",
+          "title": "2. Điền chỗ trống & Tinh chỉnh CSS3 Box Model",
+          "prompt": "Hãy thay chỗ trống [ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN] bằng lời chúc của bạn, sau đó thử các nút Chèn nhanh để quan sát padding, border và margin tác động lên khung thiệp.",
+          "what_changed": "Tùy chỉnh 4 lớp Box Model trên khung thiệp cơ bản và tự động lưu sang Bước 3.",
+          "coins": 8,
+          "key_idea": "Mã nguồn bạn sửa ở đây sẽ tự động chuyển tiếp sang bước Thử thách tiếp theo.",
+          "config": {
+            "artifact_key": "profile_v1",
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Chúc Mừng Sinh Nhật CLB cá nhân</title>\n  <style>\n    body {\n      margin: 0;\n      padding: 20px;\n      background: #f4f7f5;\n      font-family: system-ui, sans-serif;\n      color: #1e293b;\n    }\n    .birthday-card {\n      box-sizing: border-box;\n      max-width: 540px;\n      margin: 16px auto;\n      padding: 24px;\n      border: 2px solid #0f6256;\n      border-radius: 16px;\n      background: #ffffff;\n    }\n    header {\n      border-bottom: 1px dashed #cbd5e1;\n      padding-bottom: 12px;\n      margin-bottom: 14px;\n    }\n    h1 {\n      margin: 0 0 4px;\n      font-size: 22px;\n      color: #0f6256;\n    }\n    .birthday-card header span {\n      display: inline-block;\n      padding: 4px 10px;\n      border-radius: 999px;\n      background: #fef3c7;\n      color: #92400e;\n      font-size: 12px;\n      font-weight: 700;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"birthday-card\">\n    <header>\n      <span>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span>\n      <h1>Chúc Mừng Sinh Nhật CLB!</h1>\n    </header>\n    <main>\n      <!-- CHỖ TRỐNG 1: Thay nội dung bên trong <p> bằng lời chúc riêng của bạn -->\n      <p>[ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN]</p>\n    </main>\n  </div>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "+ padding 32px",
+                "insert": "\n<style>.birthday-card { padding: 32px; }</style>"
+              },
+              {
+                "label": "+ border vàng lễ hội",
+                "insert": "\n<style>.birthday-card { border: 3px solid #d97706; }</style>"
+              },
+              {
+                "label": "+ margin 28px",
+                "insert": "\n<style>.birthday-card { margin: 28px auto; }</style>"
+              }
+            ],
+            "previewNote": "Giữ giao diện gọn gàng, dễ đọc — sau khi ưng ý, chuyển sang Bước 3 để hoàn thiện thêm mục kỷ niệm và chữ ký!"
+          }
+        },
+        {
+          "id": "prac-3",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thử thách",
+          "badge_tone": "practice",
+          "short_label": "Hoàn thiện",
+          "type": "challenge",
+          "default_sync_mode": "free",
+          "title": "3. Thử thách: Hoàn thiện Thiệp Sinh Nhật cá nhân",
+          "prompt": "Kế thừa tấm thiệp từ Bước 2, hãy bổ sung thẻ <section> (kỷ niệm hoặc điều bạn thích ở CLB) và thẻ <footer> (tên/khóa của người gửi), rồi bấm Kiểm tra kết quả.",
+          "what_changed": "Hoàn thiện đầy đủ các vùng HTML5 ngữ nghĩa và quy tắc CSS3 Box Model cho tệp index.html.",
+          "coins": 8,
+          "key_idea": "Khi đạt 5/5 tiêu chí, tệp index.html của bạn đã sẵn sàng để tải về ở tab Thử nghiệm và kéo thả lên GitHub Pages.",
+          "config": {
+            "inherits_from": "profile_v1",
+            "artifact_key": "profile_final",
+            "exportable": true,
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Chúc Mừng Sinh Nhật CLB cá nhân</title>\n  <style>\n    body { margin: 0; padding: 20px; background: #f4f7f5; font-family: system-ui, sans-serif; color: #1e293b; }\n    .birthday-card {\n      box-sizing: border-box;\n      max-width: 540px;\n      margin: 16px auto;\n      padding: 24px;\n      border: 2px solid #0f6256;\n      border-radius: 16px;\n      background: #ffffff;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"birthday-card\">\n    <header>\n      <h1>Chúc Mừng Sinh Nhật CLB cá nhân!</h1>\n    </header>\n    <main>\n      <p>[ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN]</p>\n    </main>\n    <!-- CHỖ TRỐNG 2: Bấm nút Chèn nhanh bên trên để thêm <section> kỷ niệm và <footer> chữ ký của bạn -->\n  </div>\n</body>\n</html>",
+            "quickSnippets": [
+              {
+                "label": "+ <section> kỷ niệm",
+                "insert": "\n    <section>\n      <p>Kỷ niệm đáng nhớ: Những buổi sinh hoạt học thuật cùng anh chị và các bạn!</p>\n    </section>"
+              },
+              {
+                "label": "+ <footer> chữ ký",
+                "insert": "\n    <footer>\n      <small>Thân tặng VNUF2 ITC — Từ thành viên K70</small>\n    </footer>"
+              }
+            ],
+            "testCases": [
+              {
+                "description": "Có thẻ <title> đặt tên tab trang web cá nhân",
+                "selector": "title",
+                "requireText": true
+              },
+              {
+                "description": "Thẻ <style> có quy tắc CSS3 Box Model (padding, border, margin)",
+                "selector": "style",
+                "requireText": true
+              },
+              {
+                "description": "Có thẻ <header> chứa tiêu đề chúc mừng cá nhân",
+                "selector": "header",
+                "requireText": true
+              },
+              {
+                "description": "Có thẻ <main> và <section> chứa lời chúc, kỷ niệm",
+                "selector": "main, section",
+                "requireText": true
+              },
+              {
+                "description": "Có thẻ <footer> ghi chữ ký người gửi ở cuối thiệp",
+                "selector": "footer",
+                "requireText": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "prac-4",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "GitHub",
+          "badge_tone": "practice",
+          "short_label": "Kéo thả Web",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "4. Xếp quy trình Tạo tài khoản & Đẩy code lên GitHub Pages",
+          "prompt": "Sắp xếp 5 bước đưa tệp index.html từ máy tính lên mạng thành đường dẫn *.github.io (loại bỏ 2 thao tác sai thường gặp).",
+          "what_changed": "Nắm chắc quy trình tạo tài khoản, lập Repo, kéo thả tệp và bật GitHub Pages.",
+          "coins": 8,
+          "key_idea": "Chỉ cần kéo thả trực tiếp index.html trên github.com, Commit rồi bật Settings → Pages là có ngay đường dẫn web.",
+          "config": {
+            "tokens": [
+              "1. Đăng ký tài khoản trên github.com (chọn username đẹp)",
+              "2. Tạo Kho lưu trữ mới (New Repository) chế độ Public",
+              "3. Chọn Add file → Upload files, kéo thả index.html và Commit",
+              "4. Vào Settings → Pages, chọn Branch: main rồi bấm Save",
+              "5. Chờ 1 phút và mở đường dẫn https://username.github.io/... gửi CLB",
+              "Đặt tên tệp là thiep2512.docx rồi tải lên Kho lưu trữ",
+              "Chuyển Kho lưu trữ sang chế độ Private để chạy miễn phí"
+            ],
+            "expected": [
+              "1. Đăng ký tài khoản trên github.com (chọn username đẹp)",
+              "2. Tạo Kho lưu trữ mới (New Repository) chế độ Public",
+              "3. Chọn Add file → Upload files, kéo thả index.html và Commit",
+              "4. Vào Settings → Pages, chọn Branch: main rồi bấm Save",
+              "5. Chờ 1 phút và mở đường dẫn https://username.github.io/... gửi CLB"
+            ],
+            "hintWrong": "Kiểm tra lại nhé: phải tạo tài khoản + Repo Public trước → Upload index.html & Commit → Settings → Pages chọn main → mở đường dẫn *.github.io.",
+            "previewHtml": "<div style='padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #0f6256;color:#0f6256;font-size:13px;'><strong>Trạng thái:</strong> Đã xuất bản thành công tại <code>https://username.github.io/thiep-25-12/</code></div>"
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "dlab-1",
+          "primm_stage": "make",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm",
+          "badge_tone": "practice",
+          "short_label": "Xuất & Prompt",
+          "title": "Thử nghiệm: Tải index.html, Đẩy GitHub & Prompt AI",
+          "type": "visual_web",
+          "default_sync_mode": "free",
+          "coins": 8,
+          "key_idea": "Xem lại tấm thiệp cá nhân bạn vừa hoàn thiện, tải tệp index.html để kéo thả lên GitHub Pages, hoặc sao chép Prompt bên dưới để nhờ AI hỏi gu và nâng cấp thiệp theo phong cách riêng!",
+          "config": {
+            "mode": "html_anatomy",
+            "filename": "index.html",
+            "documentTitle": "Chúc Mừng Sinh Nhật CLB cá nhân",
+            "wrapperClass": "birthday-card",
+            "baseCss": "    body { margin: 0; padding: 24px; background: #f4f7f5; font-family: system-ui, sans-serif; color: #1e293b; }\n    .birthday-card { box-sizing: border-box; max-width: 560px; margin: 20px auto; padding: 28px; border: 2px solid #0f6256; border-radius: 16px; background: #ffffff; }\n    .birthday-card header { border-bottom: 1px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 16px; }\n    .birthday-card header span { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }\n    .birthday-card h1 { margin: 8px 0 0; font-size: 22px; color: #0f6256; }\n    .birthday-card section { padding: 12px; background: #f0fdf4; border-radius: 10px; margin: 14px 0; }\n    .birthday-card footer { border-top: 1px solid #e2e8f0; padding-top: 10px; font-size: 13px; color: #475569; }",
+            "inherits_from": "profile_final",
+            "exportable": true,
+            "run_guide": [
+              "Bước 1 (Tạo tài khoản): Truy cập github.com → Sign up (chọn username gọn đẹp vì tên này sẽ thành username.github.io).",
+              "Bước 2 (Tạo Repo & Kéo thả): Bấm dấu + → New repository (chọn Public) → Add file → Upload files → kéo thả tệp index.html vừa tải về rồi bấm Commit changes.",
+              "Bước 3 (Bật web thật): Vào Settings → Pages → ở mục Branch chọn main rồi bấm Save. Chờ khoảng 1 phút là có đường dẫn gửi tặng CLB!"
+            ],
+            "ai_prompt": "Tôi vừa tạo xong khung thiệp chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) bằng HTML5 và CSS3 cơ bản.\nHãy đóng vai chuyên gia thiết kế web hướng dẫn tôi nâng cấp tệp index.html này theo phong cách riêng.\n\nQUY TẮC BẮT BUỘC:\n1. KHÔNG viết lại code ngay lập tức. Hãy hỏi tôi 4 câu ngắn gọn trước:\n   - Câu 1: Mục đích & đối tượng gửi thiệp là ai (gửi toàn CLB, gửi riêng Ban Chủ Nhiệm hay nhóm bạn cùng khóa)?\n   - Câu 2: Phong cách bạn thích là gì (Tối giản tinh tế, Dễ thương ấm áp, Hiện đại công nghệ, hay Rực rỡ lễ hội)?\n   - Câu 3: Bạn muốn giữ màu xanh-vàng truyền thống hay đổi sang bảng màu nào khác?\n   - Câu 4: Bạn có muốn thêm hiệu ứng nhẹ (như hiện lời chúc khi bấm nút, hiệu ứng rơi nhẹ) hay giữ thiệp tĩnh gọn nhẹ?\n2. Sau khi tôi trả lời, hãy nâng cấp toàn bộ mã vào 1 tệp index.html duy nhất (giữ nguyên cấu trúc thẻ ngữ nghĩa HTML5 và CSS3 Box Model dễ hiểu để tôi tự đọc sửa được).",
+            "toggles": [
+              {
+                "key": "showHeader",
+                "label": "Banner Sinh Nhật cá nhân (<header>)",
+                "default": true,
+                "codeSnippet": "<header>\n  <span>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span>\n  <h1>Chúc Mừng Sinh Nhật CLB!</h1>\n</header>",
+                "renderHtml": "<header style='border-bottom:1px dashed #cbd5e1;padding-bottom:10px;margin-bottom:10px;'><span style='display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;'>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span><h1 style='margin:6px 0 0;font-size:19px;color:#0f6256;'>Chúc Mừng Sinh Nhật CLB!</h1></header>"
+              },
+              {
+                "key": "showMain",
+                "label": "Lời chúc chính (<main> Box Model)",
+                "default": true,
+                "codeSnippet": "<main class=\"birthday-card\">\n  <p>Chúc CLB Tin Học VNUF2 bước sang tuổi mới thật nhiều dự án hay và gắn kết!</p>\n</main>",
+                "renderHtml": "<main style='box-sizing:border-box;padding:14px;border:2px solid #0f6256;border-radius:12px;margin-bottom:10px;background:#ffffff;'><p style='margin:0;font-size:13px;color:#1e293b;'>Chúc CLB Tin Học VNUF2 bước sang tuổi mới thật nhiều dự án hay và gắn kết!</p></main>"
+              },
+              {
+                "key": "showSection",
+                "label": "Kỷ niệm đáng nhớ (<section>)",
+                "default": true,
+                "codeSnippet": "<section>\n  <p>Kỷ niệm: Những buổi thực hành web cùng anh chị và các bạn K70.</p>\n</section>",
+                "renderHtml": "<section style='padding:10px 12px;background:#f0fdf4;border-radius:8px;margin-bottom:10px;font-size:12px;color:#166534;'>Kỷ niệm: Những buổi thực hành web cùng anh chị và các bạn K70.</section>"
+              },
+              {
+                "key": "showFooter",
+                "label": "Chữ ký người gửi (<footer>)",
+                "default": false,
+                "codeSnippet": "<footer>\n  <small>Thân tặng VNUF2 ITC — Từ thành viên K70</small>\n</footer>",
+                "renderHtml": "<footer style='padding:8px 12px;background:#f8fafc;color:#475569;border-radius:6px;font-size:12px;border-top:1px solid #e2e8f0;'>Thân tặng VNUF2 ITC — Từ thành viên K70</footer>"
+              }
+            ],
+            "highlightRule": "Bản index.html cơ bản giúp bạn hiểu chắc HTML5 + CSS3 Box Model. Muốn thiệp mang dấu ấn riêng, hãy bấm Sao chép Prompt và gửi cho AI Agent!"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "learn-1",
+      "title": "1. Trang Web Cá Nhân & HTML5 Ngữ Nghĩa",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Thẻ ngữ nghĩa giúp cấu trúc thiệp sạch sẽ, dễ hiểu từng phần trước khi trang trí bằng CSS3.",
+      "config": {
+        "visible_nodes": [
+          "html5"
+        ],
+        "visible_edges": [],
+        "active_edges": [],
+        "metrics": [
+          {
+            "k": "Tệp gốc",
+            "v": "index.html"
+          },
+          {
+            "k": "Thẻ chính",
+            "v": "header, main, footer"
+          },
+          {
+            "k": "Trạng thái",
+            "v": "Mới có khung chữ"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "html5",
+              "label": "index.html",
+              "sub": "Trang Web (HTML5)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 95,
+              "y": 230,
+              "detail": {
+                "en_term": "Semantic HTML5 (index.html)",
+                "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+              }
+            },
+            {
+              "id": "css3",
+              "label": "CSS3 Box Model",
+              "sub": "Đệm, Viền, Lề",
+              "badge": "CSS3",
+              "variant": "css_box",
+              "x": 205,
+              "y": 100,
+              "detail": {
+                "en_term": "CSS3 Box Model (padding, border, margin)",
+                "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+              }
+            },
+            {
+              "id": "git_repo",
+              "label": "GitHub Repo",
+              "sub": "Lưu mã nguồn",
+              "badge": "GIT",
+              "variant": "repo",
+              "x": 315,
+              "y": 235,
+              "detail": {
+                "en_term": "GitHub Repository (Public)",
+                "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+              }
+            },
+            {
+              "id": "gh_pages",
+              "label": "GitHub Pages",
+              "sub": "Đóng gói & cấp đường dẫn",
+              "badge": "PAGES",
+              "variant": "globe",
+              "x": 455,
+              "y": 95,
+              "detail": {
+                "en_term": "GitHub Pages Static Hosting",
+                "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+              }
+            },
+            {
+              "id": "live_web",
+              "label": "Trang Web Trực Tuyến",
+              "sub": "Chạy trên *.github.io",
+              "badge": "WEB",
+              "variant": "browser",
+              "x": 560,
+              "y": 230,
+              "detail": {
+                "en_term": "Live Published Website",
+                "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "html5",
+              "to": "css3",
+              "direction": "one_way",
+              "label": "1. Gắn CSS",
+              "labelOffset": [
+                -48,
+                -14
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "css3",
+              "to": "git_repo",
+              "direction": "one_way",
+              "label": "2. Tải lên",
+              "labelOffset": [
+                -68,
+                4
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "git_repo",
+              "to": "gh_pages",
+              "direction": "two_way",
+              "label_go": "3. Bật Pages",
+              "label_back": "Đường dẫn",
+              "labelOffset": [
+                52,
+                46
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "gh_pages",
+              "to": "live_web",
+              "direction": "one_way",
+              "label": "4. Lên mạng",
+              "labelOffset": [
+                65,
+                -24
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Mã nguồn HTML5/CSS3"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kho Git & đóng gói Pages"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Website trực tuyến HTTPS"
+            }
+          ]
+        }
+      },
+      "prompt": "Thay vì làm một trang mẫu khô khan, hôm nay bạn sẽ dựng \"Trang Web Giới Thiệu Cá Nhân VNUF2\" bằng tệp index.html với các thẻ ngữ nghĩa <header>, <nav>, <main>, <section> và <footer>.",
+      "what_changed": "Khởi tạo khung trang web cá nhân bằng thẻ HTML5 ngữ nghĩa rõ ràng."
+    },
+    {
+      "id": "learn-2",
+      "title": "2. CSS3 Box Model: Căn khung thiệp gọn đẹp",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Giữ giao diện cơ bản gọn gàng giúp bạn hiểu bản chất từng thuộc tính CSS trước khi tùy biến nâng cao.",
+      "config": {
+        "visible_nodes": [
+          "html5",
+          "css3"
+        ],
+        "visible_edges": [
+          "e1"
+        ],
+        "active_edges": [
+          "e1"
+        ],
+        "packet_text": "padding + border + margin",
+        "metrics": [
+          {
+            "k": "Nơi viết CSS",
+            "v": "Thẻ <style>"
+          },
+          {
+            "k": "Box Model",
+            "v": "border-box"
+          },
+          {
+            "k": "Trạng thái",
+            "v": "Đã có giao diện"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "html5",
+              "label": "index.html",
+              "sub": "Trang Web (HTML5)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 95,
+              "y": 230,
+              "detail": {
+                "en_term": "Semantic HTML5 (index.html)",
+                "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+              }
+            },
+            {
+              "id": "css3",
+              "label": "CSS3 Box Model",
+              "sub": "Đệm, Viền, Lề",
+              "badge": "CSS3",
+              "variant": "css_box",
+              "x": 205,
+              "y": 100,
+              "detail": {
+                "en_term": "CSS3 Box Model (padding, border, margin)",
+                "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+              }
+            },
+            {
+              "id": "git_repo",
+              "label": "GitHub Repo",
+              "sub": "Lưu mã nguồn",
+              "badge": "GIT",
+              "variant": "repo",
+              "x": 315,
+              "y": 235,
+              "detail": {
+                "en_term": "GitHub Repository (Public)",
+                "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+              }
+            },
+            {
+              "id": "gh_pages",
+              "label": "GitHub Pages",
+              "sub": "Đóng gói & cấp đường dẫn",
+              "badge": "PAGES",
+              "variant": "globe",
+              "x": 455,
+              "y": 95,
+              "detail": {
+                "en_term": "GitHub Pages Static Hosting",
+                "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+              }
+            },
+            {
+              "id": "live_web",
+              "label": "Trang Web Trực Tuyến",
+              "sub": "Chạy trên *.github.io",
+              "badge": "WEB",
+              "variant": "browser",
+              "x": 560,
+              "y": 230,
+              "detail": {
+                "en_term": "Live Published Website",
+                "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "html5",
+              "to": "css3",
+              "direction": "one_way",
+              "label": "1. Gắn CSS",
+              "labelOffset": [
+                -48,
+                -14
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "css3",
+              "to": "git_repo",
+              "direction": "one_way",
+              "label": "2. Tải lên",
+              "labelOffset": [
+                -68,
+                4
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "git_repo",
+              "to": "gh_pages",
+              "direction": "two_way",
+              "label_go": "3. Bật Pages",
+              "label_back": "Đường dẫn",
+              "labelOffset": [
+                52,
+                46
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "gh_pages",
+              "to": "live_web",
+              "direction": "one_way",
+              "label": "4. Lên mạng",
+              "labelOffset": [
+                65,
+                -24
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Mã nguồn HTML5/CSS3"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kho Git & đóng gói Pages"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Website trực tuyến HTTPS"
+            }
+          ]
+        }
+      },
+      "prompt": "CSS3 xem mỗi khối trong thiệp như một chiếc hộp gồm Content, Padding (đệm trong), Border (viền) và Margin (lề ngoài). Chỉ cần thêm max-width, border-radius và box-sizing: border-box, tấm thiệp sẽ gọn đẹp và tự căn giữa.",
+      "what_changed": "Áp dụng 4 lớp Box Model vào hộp thiệp để tạo khoảng thở và đường viền tinh tế."
+    },
+    {
+      "id": "learn-3",
+      "title": "3. Tạo tài khoản GitHub & Kéo thả index.html",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Không cần cài đặt công cụ phức tạp: thao tác kéo thả trực tiếp trên trình duyệt là đủ để đưa code lên GitHub.",
+      "config": {
+        "visible_nodes": [
+          "html5",
+          "css3",
+          "git_repo"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2"
+        ],
+        "active_edges": [
+          "e2"
+        ],
+        "packet_text": "git push origin main",
+        "metrics": [
+          {
+            "k": "Nhánh",
+            "v": "main"
+          },
+          {
+            "k": "Chế độ",
+            "v": "Công khai"
+          },
+          {
+            "k": "Tệp đã tải lên",
+            "v": "index.html"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "html5",
+              "label": "index.html",
+              "sub": "Trang Web (HTML5)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 95,
+              "y": 230,
+              "detail": {
+                "en_term": "Semantic HTML5 (index.html)",
+                "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+              }
+            },
+            {
+              "id": "css3",
+              "label": "CSS3 Box Model",
+              "sub": "Đệm, Viền, Lề",
+              "badge": "CSS3",
+              "variant": "css_box",
+              "x": 205,
+              "y": 100,
+              "detail": {
+                "en_term": "CSS3 Box Model (padding, border, margin)",
+                "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+              }
+            },
+            {
+              "id": "git_repo",
+              "label": "GitHub Repo",
+              "sub": "Lưu mã nguồn",
+              "badge": "GIT",
+              "variant": "repo",
+              "x": 315,
+              "y": 235,
+              "detail": {
+                "en_term": "GitHub Repository (Public)",
+                "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+              }
+            },
+            {
+              "id": "gh_pages",
+              "label": "GitHub Pages",
+              "sub": "Đóng gói & cấp đường dẫn",
+              "badge": "PAGES",
+              "variant": "globe",
+              "x": 455,
+              "y": 95,
+              "detail": {
+                "en_term": "GitHub Pages Static Hosting",
+                "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+              }
+            },
+            {
+              "id": "live_web",
+              "label": "Trang Web Trực Tuyến",
+              "sub": "Chạy trên *.github.io",
+              "badge": "WEB",
+              "variant": "browser",
+              "x": 560,
+              "y": 230,
+              "detail": {
+                "en_term": "Live Published Website",
+                "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "html5",
+              "to": "css3",
+              "direction": "one_way",
+              "label": "1. Gắn CSS",
+              "labelOffset": [
+                -48,
+                -14
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "css3",
+              "to": "git_repo",
+              "direction": "one_way",
+              "label": "2. Tải lên",
+              "labelOffset": [
+                -68,
+                4
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "git_repo",
+              "to": "gh_pages",
+              "direction": "two_way",
+              "label_go": "3. Bật Pages",
+              "label_back": "Đường dẫn",
+              "labelOffset": [
+                52,
+                46
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "gh_pages",
+              "to": "live_web",
+              "direction": "one_way",
+              "label": "4. Lên mạng",
+              "labelOffset": [
+                65,
+                -24
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Mã nguồn HTML5/CSS3"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kho Git & đóng gói Pages"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Website trực tuyến HTTPS"
+            }
+          ]
+        }
+      },
+      "prompt": "Để mọi người xem được thiệp, bạn vào github.com tạo tài khoản (chọn username gọn đẹp), bấm New Repository (chọn Public), rồi vào Add file → Upload files để kéo thả tệp index.html lên và bấm Commit changes.",
+      "what_changed": "Tạo tài khoản GitHub, lập Kho lưu trữ công khai và tải tệp index.html lên bằng thao tác kéo thả."
+    },
+    {
+      "id": "learn-4",
+      "title": "4. Bật GitHub Pages nhận đường dẫn *.github.io",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Tên tệp gốc phải là index.html (viết thường) và Kho lưu trữ phải để chế độ Công khai (Public).",
+      "config": {
+        "visible_nodes": [
+          "html5",
+          "css3",
+          "git_repo",
+          "gh_pages"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3"
+        ],
+        "active_edges": [
+          "e3"
+        ],
+        "packet_text": "Xuất bản nhánh main",
+        "metrics": [
+          {
+            "k": "Nguồn xuất bản",
+            "v": "main / (root)"
+          },
+          {
+            "k": "Thời gian",
+            "v": "30–60 giây"
+          },
+          {
+            "k": "Bảo mật",
+            "v": "HTTPS tự động"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "html5",
+              "label": "index.html",
+              "sub": "Trang Web (HTML5)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 95,
+              "y": 230,
+              "detail": {
+                "en_term": "Semantic HTML5 (index.html)",
+                "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+              }
+            },
+            {
+              "id": "css3",
+              "label": "CSS3 Box Model",
+              "sub": "Đệm, Viền, Lề",
+              "badge": "CSS3",
+              "variant": "css_box",
+              "x": 205,
+              "y": 100,
+              "detail": {
+                "en_term": "CSS3 Box Model (padding, border, margin)",
+                "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+              }
+            },
+            {
+              "id": "git_repo",
+              "label": "GitHub Repo",
+              "sub": "Lưu mã nguồn",
+              "badge": "GIT",
+              "variant": "repo",
+              "x": 315,
+              "y": 235,
+              "detail": {
+                "en_term": "GitHub Repository (Public)",
+                "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+              }
+            },
+            {
+              "id": "gh_pages",
+              "label": "GitHub Pages",
+              "sub": "Đóng gói & cấp đường dẫn",
+              "badge": "PAGES",
+              "variant": "globe",
+              "x": 455,
+              "y": 95,
+              "detail": {
+                "en_term": "GitHub Pages Static Hosting",
+                "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+              }
+            },
+            {
+              "id": "live_web",
+              "label": "Trang Web Trực Tuyến",
+              "sub": "Chạy trên *.github.io",
+              "badge": "WEB",
+              "variant": "browser",
+              "x": 560,
+              "y": 230,
+              "detail": {
+                "en_term": "Live Published Website",
+                "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "html5",
+              "to": "css3",
+              "direction": "one_way",
+              "label": "1. Gắn CSS",
+              "labelOffset": [
+                -48,
+                -14
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "css3",
+              "to": "git_repo",
+              "direction": "one_way",
+              "label": "2. Tải lên",
+              "labelOffset": [
+                -68,
+                4
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "git_repo",
+              "to": "gh_pages",
+              "direction": "two_way",
+              "label_go": "3. Bật Pages",
+              "label_back": "Đường dẫn",
+              "labelOffset": [
+                52,
+                46
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "gh_pages",
+              "to": "live_web",
+              "direction": "one_way",
+              "label": "4. Lên mạng",
+              "labelOffset": [
+                65,
+                -24
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Mã nguồn HTML5/CSS3"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kho Git & đóng gói Pages"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Website trực tuyến HTTPS"
+            }
+          ]
+        }
+      },
+      "prompt": "Trong Kho lưu trữ vừa tải tệp lên, vào Settings → Pages, ở mục Branch chọn main rồi bấm Save. Chờ khoảng 1 phút, GitHub sẽ cấp cho bạn đường đường dẫn https://ten-ban.github.io/ten-repo/ để gửi thiệp cá nhân cho CLB.",
+      "what_changed": "Kích hoạt GitHub Pages để biến tệp index.html thành trang web hoạt động trực tuyến."
+    },
+    {
+      "id": "learn-5",
+      "title": "5. Tổng kết & Tùy biến theo phong cách riêng",
+      "type": "scene_canvas",
+      "coins": 0,
+      "key_idea": "Hiểu chắc bản cơ bản trước, sau đó dùng Prompt ở tab Thử nghiệm để mở rộng màu sắc và hiệu ứng theo gu của bạn.",
+      "config": {
+        "visible_nodes": [
+          "html5",
+          "css3",
+          "git_repo",
+          "gh_pages",
+          "live_web"
+        ],
+        "visible_edges": [
+          "e1",
+          "e2",
+          "e3",
+          "e4"
+        ],
+        "active_edges": [
+          "e4"
+        ],
+        "packet_text": "200 OK — Trực tuyến",
+        "metrics": [
+          {
+            "k": "Tên miền",
+            "v": "*.github.io"
+          },
+          {
+            "k": "HTTP Status",
+            "v": "200 OK"
+          },
+          {
+            "k": "Đầu ra",
+            "v": "Web cá nhân trực tuyến"
+          }
+        ],
+        "scene": {
+          "nodes": [
+            {
+              "id": "html5",
+              "label": "index.html",
+              "sub": "Trang Web (HTML5)",
+              "badge": "HTML5",
+              "variant": "document",
+              "x": 95,
+              "y": 230,
+              "detail": {
+                "en_term": "Semantic HTML5 (index.html)",
+                "concept": "Tệp trang chủ của Trang Web Cá Nhân, dùng các thẻ ngữ nghĩa <header>, <nav>, <main>, <section>, <footer>.",
+                "purpose": "Chia bố cục thiệp rõ ràng từng vùng (tiêu đề giới thiệu bản thân, lời chúc, kỷ niệm, chữ ký) thay vì nhồi tất cả vào thẻ <div>.",
+                "input": "Nội dung lời chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) do bạn soạn thảo.",
+                "output": "Khung xương thiệp sạch sẽ, dễ đọc và sẵn sàng để CSS3 Box Model căn khung.",
+                "snippet": "<header>\n  <h1>Chúc Mừng Sinh Nhật CLB cá nhân</h1>\n</header>\n<main>\n  <section>Lời chúc từ thành viên</section>\n</main>\n<footer>Gửi tặng VNUF2 ITC</footer>",
+                "key_note": "Tệp trang chủ bắt buộc đặt tên là index.html (viết thường 100%) để GitHub Pages tự động hiển thị khi mở đường dẫn.",
+                "common_mistake": "Đặt tên tệp là Index.html (viết hoa) hoặc thiep.html ở thư mục gốc khiến GitHub Pages báo lỗi 404."
+              }
+            },
+            {
+              "id": "css3",
+              "label": "CSS3 Box Model",
+              "sub": "Đệm, Viền, Lề",
+              "badge": "CSS3",
+              "variant": "css_box",
+              "x": 205,
+              "y": 100,
+              "detail": {
+                "en_term": "CSS3 Box Model (padding, border, margin)",
+                "concept": "Mỗi thẻ HTML đều là một chiếc hộp gồm 4 lớp từ trong ra ngoài: Content (nội dung) → Padding (đệm trong) → Border (viền) → Margin (lề ngoài).",
+                "purpose": "Giúp tấm trang web cá nhân có khoảng thở thoáng mắt, khung viền gọn gàng và căn giữa trang web.",
+                "input": "Các quy tắc CSS viết trong thẻ <style> ở phần <head> của index.html.",
+                "output": "Tấm thiệp hoàn chỉnh với kích thước ổn định nhờ box-sizing: border-box.",
+                "snippet": ".card {\n  box-sizing: border-box;\n  max-width: 560px;\n  margin: 24px auto;\n  padding: 24px;\n  border: 2px solid #0f6256;\n  border-radius: 16px;\n}",
+                "key_note": "Luôn thêm box-sizing: border-box để khi tăng padding hoặc border, chiều rộng tổng của thiệp không bị phình to tràn màn hình.",
+                "common_mistake": "Nhầm lẫn giữa padding (đẩy chữ vào trong cách viền) và margin (đẩy cả hộp thiệp ra xa các khối bên ngoài)."
+              }
+            },
+            {
+              "id": "git_repo",
+              "label": "GitHub Repo",
+              "sub": "Lưu mã nguồn",
+              "badge": "GIT",
+              "variant": "repo",
+              "x": 315,
+              "y": 235,
+              "detail": {
+                "en_term": "GitHub Repository (Public)",
+                "concept": "Kho lưu trữ mã nguồn trực tuyến dùng Git để quản lý lịch sử thay đổi của index.html và style.css.",
+                "purpose": "Lưu trữ an toàn mã nguồn dự án và làm nguồn đầu vào cho dịch vụ phát hành web GitHub Pages.",
+                "input": "Tệp index.html tải lên nhánh main bằng giao diện web (Add file → Upload files) hoặc lệnh git push.",
+                "output": "Kho lưu trữ công khai chứa đầy đủ mã nguồn trang web cá nhân.",
+                "snippet": "# Cách 1: giao diện web\nAdd file → Upload files → chọn index.html → Commit changes\n\n# Cách 2: dòng lệnh\ngit add .\ngit commit -m \"feat: trang ca nhan buoi 4\"\ngit push -u origin main",
+                "key_note": "Repository cần đặt ở chế độ Public (với tài khoản Free) để bật GitHub Pages miễn phí.",
+                "common_mistake": "Đặt Repository ở chế độ Private (tài khoản Free) nên không bật được GitHub Pages."
+              }
+            },
+            {
+              "id": "gh_pages",
+              "label": "GitHub Pages",
+              "sub": "Đóng gói & cấp đường dẫn",
+              "badge": "PAGES",
+              "variant": "globe",
+              "x": 455,
+              "y": 95,
+              "detail": {
+                "en_term": "GitHub Pages Static Hosting",
+                "concept": "Dịch vụ lưu trữ web tĩnh miễn phí tích hợp sẵn trong phần Settings -> Pages của mỗi GitHub Repository.",
+                "purpose": "Tự động đóng gói nhánh main và cấp chứng chỉ HTTPS cùng đường dẫn công khai dạng *.github.io.",
+                "input": "Cấu hình Source: Deploy from a branch, chọn nhánh main và thư mục gốc / (root).",
+                "output": "Đường dẫn công khai dạng https://username.github.io/ten-repo/ (nếu Repo đặt tên username.github.io thì không có phần /ten-repo/).",
+                "snippet": "Settings → Pages\nSource: Deploy from a branch\nBranch: main / (root) → Save",
+                "key_note": "Sau mỗi lần git push mới, GitHub Pages tự động cập nhật lại trang web sau khoảng 30–60 giây.",
+                "common_mistake": "Quên chọn nhánh main ở mục Settings -> Pages khiến đường dẫn chưa được khởi tạo."
+              }
+            },
+            {
+              "id": "live_web",
+              "label": "Trang Web Trực Tuyến",
+              "sub": "Chạy trên *.github.io",
+              "badge": "WEB",
+              "variant": "browser",
+              "x": 560,
+              "y": 230,
+              "detail": {
+                "en_term": "Live Published Website",
+                "concept": "Trang web cá nhân hoàn chỉnh đang chạy trực tiếp trên Internet, ai có đường dẫn đều truy cập được.",
+                "purpose": "Chia sẻ hồ sơ cá nhân và sản phẩm học tập Buổi 4 cho bạn bè, giảng viên chỉ bằng một đường dẫn.",
+                "input": "Yêu cầu HTTP/HTTPS từ trình duyệt máy tính hoặc điện thoại gửi tới tên miền github.io.",
+                "output": "Giao diện HTML5 + CSS3 hiển thị sắc nét, bảo mật HTTPS trên mọi thiết bị.",
+                "snippet": "https://sinhvien-vnuf2.github.io/web-buoi-4/",
+                "key_note": "Nếu gặp lỗi 404 khi vừa bật Pages, hãy kiểm tra tên file index.html viết thường 100%.",
+                "common_mistake": "Vừa bấm Save đã mở trang thấy 404 là bình thường: hãy chờ 30–60 giây rồi tải lại bằng Ctrl+F5."
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "html5",
+              "to": "css3",
+              "direction": "one_way",
+              "label": "1. Gắn CSS",
+              "labelOffset": [
+                -48,
+                -14
+              ]
+            },
+            {
+              "id": "e2",
+              "from": "css3",
+              "to": "git_repo",
+              "direction": "one_way",
+              "label": "2. Tải lên",
+              "labelOffset": [
+                -68,
+                4
+              ]
+            },
+            {
+              "id": "e3",
+              "from": "git_repo",
+              "to": "gh_pages",
+              "direction": "two_way",
+              "label_go": "3. Bật Pages",
+              "label_back": "Đường dẫn",
+              "labelOffset": [
+                52,
+                46
+              ]
+            },
+            {
+              "id": "e4",
+              "from": "gh_pages",
+              "to": "live_web",
+              "direction": "one_way",
+              "label": "4. Lên mạng",
+              "labelOffset": [
+                65,
+                -24
+              ]
+            }
+          ],
+          "legend": [
+            {
+              "cls": "is-request",
+              "label": "Mã nguồn HTML5/CSS3"
+            },
+            {
+              "cls": "is-parser",
+              "label": "Kho Git & đóng gói Pages"
+            },
+            {
+              "cls": "is-dom",
+              "label": "Website trực tuyến HTTPS"
+            }
+          ]
+        }
+      },
+      "prompt": "Bạn đã nắm trọn quy trình: Dựng thiệp cá nhân (HTML5 + CSS3 Box Model) → Tạo tài khoản & kéo thả lên GitHub → Bật GitHub Pages. Ở tab Thử nghiệm còn có sẵn Prompt mẫu để bạn nhờ AI hỏi sở thích và nâng cấp thiệp theo phong cách riêng!",
+      "what_changed": "Hoàn tất chu trình tạo thiệp cơ bản và sẵn sàng xuất bản hoặc nâng cấp phong cách cá nhân."
+    },
+    {
+      "id": "prac-1",
+      "primm_stage": "investigate",
+      "mode_group": "practice",
+      "badge": "Ghép thẻ",
+      "badge_tone": "practice",
+      "short_label": "HTML5 cá nhân",
+      "type": "puzzle_block",
+      "default_sync_mode": "local",
+      "title": "1. Ghép khung HTML5 cho Thiệp Sinh Nhật cá nhân",
+      "prompt": "Sắp xếp 4 khối HTML5 ngữ nghĩa theo đúng thứ tự từ trên xuống dưới của tấm thiệp sinh nhật CLB (loại bỏ 2 mảnh nhiễu).",
+      "what_changed": "Dựng cấu trúc chuẩn từ đầu thiệp, thanh mục, lời chúc chính đến chữ ký chân thiệp.",
+      "coins": 8,
+      "key_idea": "Thứ tự chuẩn của thiệp: <header> (tiêu đề cá nhân) → <nav> (mục lục) → <main><section> (lời chúc) → <footer> (chữ ký).",
+      "config": {
+        "tokens": [
+          "<header>Chúc Mừng Sinh Nhật CLB cá nhân</header>",
+          "<nav>Lời chúc | Kỷ niệm</nav>",
+          "<main><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main>",
+          "<footer>Gửi tặng từ Thành viên K70</footer>",
+          "<div>Khối không ngữ nghĩa</div>",
+          "</header>"
+        ],
+        "expected": [
+          "<header>Chúc Mừng Sinh Nhật CLB cá nhân</header>",
+          "<nav>Lời chúc | Kỷ niệm</nav>",
+          "<main><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main>",
+          "<footer>Gửi tặng từ Thành viên K70</footer>"
+        ],
+        "hintWrong": "Kiểm tra lại thứ tự nhé: <header> ở đầu, <nav> ngay dưới, <main><section> ở giữa và <footer> ở cuối. Bỏ qua <div> và thẻ đóng lẻ </header>.",
+        "previewHtml": "<div style='font-family:system-ui;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;'><header style='background:#0f6256;color:#fff;padding:10px 12px;font-weight:700;'>Chúc Mừng Sinh Nhật CLB cá nhân</header><nav style='padding:6px 12px;background:#ecfdf5;font-size:12px;'>Lời chúc | Kỷ niệm</nav><main style='padding:10px 12px;'><section>Chúc VNUF2 ITC tuổi mới rực rỡ!</section></main><footer style='background:#f8fafc;padding:6px 12px;font-size:12px;border-top:1px solid #e2e8f0;'>Gửi tặng từ Thành viên K70</footer></div>"
+      }
+    },
+    {
+      "id": "prac-2",
+      "primm_stage": "modify",
+      "mode_group": "practice",
+      "badge": "Box Model",
+      "badge_tone": "practice",
+      "short_label": "CSS Thiệp",
+      "type": "try_it_html",
+      "default_sync_mode": "free",
+      "title": "2. Điền chỗ trống & Tinh chỉnh CSS3 Box Model",
+      "prompt": "Hãy thay chỗ trống [ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN] bằng lời chúc của bạn, sau đó thử các nút Chèn nhanh để quan sát padding, border và margin tác động lên khung thiệp.",
+      "what_changed": "Tùy chỉnh 4 lớp Box Model trên khung thiệp cơ bản và tự động lưu sang Bước 3.",
+      "coins": 8,
+      "key_idea": "Mã nguồn bạn sửa ở đây sẽ tự động chuyển tiếp sang bước Thử thách tiếp theo.",
+      "config": {
+        "artifact_key": "profile_v1",
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Chúc Mừng Sinh Nhật CLB cá nhân</title>\n  <style>\n    body {\n      margin: 0;\n      padding: 20px;\n      background: #f4f7f5;\n      font-family: system-ui, sans-serif;\n      color: #1e293b;\n    }\n    .birthday-card {\n      box-sizing: border-box;\n      max-width: 540px;\n      margin: 16px auto;\n      padding: 24px;\n      border: 2px solid #0f6256;\n      border-radius: 16px;\n      background: #ffffff;\n    }\n    header {\n      border-bottom: 1px dashed #cbd5e1;\n      padding-bottom: 12px;\n      margin-bottom: 14px;\n    }\n    h1 {\n      margin: 0 0 4px;\n      font-size: 22px;\n      color: #0f6256;\n    }\n    .birthday-card header span {\n      display: inline-block;\n      padding: 4px 10px;\n      border-radius: 999px;\n      background: #fef3c7;\n      color: #92400e;\n      font-size: 12px;\n      font-weight: 700;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"birthday-card\">\n    <header>\n      <span>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span>\n      <h1>Chúc Mừng Sinh Nhật CLB!</h1>\n    </header>\n    <main>\n      <!-- CHỖ TRỐNG 1: Thay nội dung bên trong <p> bằng lời chúc riêng của bạn -->\n      <p>[ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN]</p>\n    </main>\n  </div>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "+ padding 32px",
+            "insert": "\n<style>.birthday-card { padding: 32px; }</style>"
+          },
+          {
+            "label": "+ border vàng lễ hội",
+            "insert": "\n<style>.birthday-card { border: 3px solid #d97706; }</style>"
+          },
+          {
+            "label": "+ margin 28px",
+            "insert": "\n<style>.birthday-card { margin: 28px auto; }</style>"
+          }
+        ],
+        "previewNote": "Giữ giao diện gọn gàng, dễ đọc — sau khi ưng ý, chuyển sang Bước 3 để hoàn thiện thêm mục kỷ niệm và chữ ký!"
+      }
+    },
+    {
+      "id": "prac-3",
+      "primm_stage": "make",
+      "mode_group": "practice",
+      "badge": "Thử thách",
+      "badge_tone": "practice",
+      "short_label": "Hoàn thiện",
+      "type": "challenge",
+      "default_sync_mode": "free",
+      "title": "3. Thử thách: Hoàn thiện Thiệp Sinh Nhật cá nhân",
+      "prompt": "Kế thừa tấm thiệp từ Bước 2, hãy bổ sung thẻ <section> (kỷ niệm hoặc điều bạn thích ở CLB) và thẻ <footer> (tên/khóa của người gửi), rồi bấm Kiểm tra kết quả.",
+      "what_changed": "Hoàn thiện đầy đủ các vùng HTML5 ngữ nghĩa và quy tắc CSS3 Box Model cho tệp index.html.",
+      "coins": 8,
+      "key_idea": "Khi đạt 5/5 tiêu chí, tệp index.html của bạn đã sẵn sàng để tải về ở tab Thử nghiệm và kéo thả lên GitHub Pages.",
+      "config": {
+        "inherits_from": "profile_v1",
+        "artifact_key": "profile_final",
+        "exportable": true,
+        "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Chúc Mừng Sinh Nhật CLB cá nhân</title>\n  <style>\n    body { margin: 0; padding: 20px; background: #f4f7f5; font-family: system-ui, sans-serif; color: #1e293b; }\n    .birthday-card {\n      box-sizing: border-box;\n      max-width: 540px;\n      margin: 16px auto;\n      padding: 24px;\n      border: 2px solid #0f6256;\n      border-radius: 16px;\n      background: #ffffff;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"birthday-card\">\n    <header>\n      <h1>Chúc Mừng Sinh Nhật CLB cá nhân!</h1>\n    </header>\n    <main>\n      <p>[ĐIỀN LỜI CHÚC SINH NHẬT CLB cá nhân CỦA BẠN]</p>\n    </main>\n    <!-- CHỖ TRỐNG 2: Bấm nút Chèn nhanh bên trên để thêm <section> kỷ niệm và <footer> chữ ký của bạn -->\n  </div>\n</body>\n</html>",
+        "quickSnippets": [
+          {
+            "label": "+ <section> kỷ niệm",
+            "insert": "\n    <section>\n      <p>Kỷ niệm đáng nhớ: Những buổi sinh hoạt học thuật cùng anh chị và các bạn!</p>\n    </section>"
+          },
+          {
+            "label": "+ <footer> chữ ký",
+            "insert": "\n    <footer>\n      <small>Thân tặng VNUF2 ITC — Từ thành viên K70</small>\n    </footer>"
+          }
+        ],
+        "testCases": [
+          {
+            "description": "Có thẻ <title> đặt tên tab trang web cá nhân",
+            "selector": "title",
+            "requireText": true
+          },
+          {
+            "description": "Thẻ <style> có quy tắc CSS3 Box Model (padding, border, margin)",
+            "selector": "style",
+            "requireText": true
+          },
+          {
+            "description": "Có thẻ <header> chứa tiêu đề chúc mừng cá nhân",
+            "selector": "header",
+            "requireText": true
+          },
+          {
+            "description": "Có thẻ <main> và <section> chứa lời chúc, kỷ niệm",
+            "selector": "main, section",
+            "requireText": true
+          },
+          {
+            "description": "Có thẻ <footer> ghi chữ ký người gửi ở cuối thiệp",
+            "selector": "footer",
+            "requireText": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "prac-4",
+      "primm_stage": "make",
+      "mode_group": "practice",
+      "badge": "GitHub",
+      "badge_tone": "practice",
+      "short_label": "Kéo thả Web",
+      "type": "puzzle_block",
+      "default_sync_mode": "local",
+      "title": "4. Xếp quy trình Tạo tài khoản & Đẩy code lên GitHub Pages",
+      "prompt": "Sắp xếp 5 bước đưa tệp index.html từ máy tính lên mạng thành đường dẫn *.github.io (loại bỏ 2 thao tác sai thường gặp).",
+      "what_changed": "Nắm chắc quy trình tạo tài khoản, lập Repo, kéo thả tệp và bật GitHub Pages.",
+      "coins": 8,
+      "key_idea": "Chỉ cần kéo thả trực tiếp index.html trên github.com, Commit rồi bật Settings → Pages là có ngay đường dẫn web.",
+      "config": {
+        "tokens": [
+          "1. Đăng ký tài khoản trên github.com (chọn username đẹp)",
+          "2. Tạo Kho lưu trữ mới (New Repository) chế độ Public",
+          "3. Chọn Add file → Upload files, kéo thả index.html và Commit",
+          "4. Vào Settings → Pages, chọn Branch: main rồi bấm Save",
+          "5. Chờ 1 phút và mở đường dẫn https://username.github.io/... gửi CLB",
+          "Đặt tên tệp là thiep2512.docx rồi tải lên Kho lưu trữ",
+          "Chuyển Kho lưu trữ sang chế độ Private để chạy miễn phí"
+        ],
+        "expected": [
+          "1. Đăng ký tài khoản trên github.com (chọn username đẹp)",
+          "2. Tạo Kho lưu trữ mới (New Repository) chế độ Public",
+          "3. Chọn Add file → Upload files, kéo thả index.html và Commit",
+          "4. Vào Settings → Pages, chọn Branch: main rồi bấm Save",
+          "5. Chờ 1 phút và mở đường dẫn https://username.github.io/... gửi CLB"
+        ],
+        "hintWrong": "Kiểm tra lại nhé: phải tạo tài khoản + Repo Public trước → Upload index.html & Commit → Settings → Pages chọn main → mở đường dẫn *.github.io.",
+        "previewHtml": "<div style='padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #0f6256;color:#0f6256;font-size:13px;'><strong>Trạng thái:</strong> Đã xuất bản thành công tại <code>https://username.github.io/thiep-25-12/</code></div>"
+      }
+    },
+    {
+      "id": "dlab-1",
+      "primm_stage": "make",
+      "mode_group": "design_lab",
+      "badge": "Thử nghiệm",
+      "badge_tone": "practice",
+      "short_label": "Xuất & Prompt",
+      "title": "Thử nghiệm: Tải index.html, Đẩy GitHub & Prompt AI",
+      "type": "visual_web",
+      "default_sync_mode": "free",
+      "coins": 8,
+      "key_idea": "Xem lại tấm thiệp cá nhân bạn vừa hoàn thiện, tải tệp index.html để kéo thả lên GitHub Pages, hoặc sao chép Prompt bên dưới để nhờ AI hỏi gu và nâng cấp thiệp theo phong cách riêng!",
+      "config": {
+        "mode": "html_anatomy",
+        "filename": "index.html",
+        "documentTitle": "Chúc Mừng Sinh Nhật CLB cá nhân",
+        "wrapperClass": "birthday-card",
+        "baseCss": "    body { margin: 0; padding: 24px; background: #f4f7f5; font-family: system-ui, sans-serif; color: #1e293b; }\n    .birthday-card { box-sizing: border-box; max-width: 560px; margin: 20px auto; padding: 28px; border: 2px solid #0f6256; border-radius: 16px; background: #ffffff; }\n    .birthday-card header { border-bottom: 1px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 16px; }\n    .birthday-card header span { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }\n    .birthday-card h1 { margin: 8px 0 0; font-size: 22px; color: #0f6256; }\n    .birthday-card section { padding: 12px; background: #f0fdf4; border-radius: 10px; margin: 14px 0; }\n    .birthday-card footer { border-top: 1px solid #e2e8f0; padding-top: 10px; font-size: 13px; color: #475569; }",
+        "inherits_from": "profile_final",
+        "exportable": true,
+        "run_guide": [
+          "Bước 1 (Tạo tài khoản): Truy cập github.com → Sign up (chọn username gọn đẹp vì tên này sẽ thành username.github.io).",
+          "Bước 2 (Tạo Repo & Kéo thả): Bấm dấu + → New repository (chọn Public) → Add file → Upload files → kéo thả tệp index.html vừa tải về rồi bấm Commit changes.",
+          "Bước 3 (Bật web thật): Vào Settings → Pages → ở mục Branch chọn main rồi bấm Save. Chờ khoảng 1 phút là có đường dẫn gửi tặng CLB!"
+        ],
+        "ai_prompt": "Tôi vừa tạo xong khung thiệp chúc giới thiệu bản thân CLB Tin Học VNUF2 (cá nhân) bằng HTML5 và CSS3 cơ bản.\nHãy đóng vai chuyên gia thiết kế web hướng dẫn tôi nâng cấp tệp index.html này theo phong cách riêng.\n\nQUY TẮC BẮT BUỘC:\n1. KHÔNG viết lại code ngay lập tức. Hãy hỏi tôi 4 câu ngắn gọn trước:\n   - Câu 1: Mục đích & đối tượng gửi thiệp là ai (gửi toàn CLB, gửi riêng Ban Chủ Nhiệm hay nhóm bạn cùng khóa)?\n   - Câu 2: Phong cách bạn thích là gì (Tối giản tinh tế, Dễ thương ấm áp, Hiện đại công nghệ, hay Rực rỡ lễ hội)?\n   - Câu 3: Bạn muốn giữ màu xanh-vàng truyền thống hay đổi sang bảng màu nào khác?\n   - Câu 4: Bạn có muốn thêm hiệu ứng nhẹ (như hiện lời chúc khi bấm nút, hiệu ứng rơi nhẹ) hay giữ thiệp tĩnh gọn nhẹ?\n2. Sau khi tôi trả lời, hãy nâng cấp toàn bộ mã vào 1 tệp index.html duy nhất (giữ nguyên cấu trúc thẻ ngữ nghĩa HTML5 và CSS3 Box Model dễ hiểu để tôi tự đọc sửa được).",
+        "toggles": [
+          {
+            "key": "showHeader",
+            "label": "Banner Sinh Nhật cá nhân (<header>)",
+            "default": true,
+            "codeSnippet": "<header>\n  <span>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span>\n  <h1>Chúc Mừng Sinh Nhật CLB!</h1>\n</header>",
+            "renderHtml": "<header style='border-bottom:1px dashed #cbd5e1;padding-bottom:10px;margin-bottom:10px;'><span style='display:inline-block;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;'>cá nhân • SINH NHẬT CLB TIN HỌC VNUF2</span><h1 style='margin:6px 0 0;font-size:19px;color:#0f6256;'>Chúc Mừng Sinh Nhật CLB!</h1></header>"
+          },
+          {
+            "key": "showMain",
+            "label": "Lời chúc chính (<main> Box Model)",
+            "default": true,
+            "codeSnippet": "<main class=\"birthday-card\">\n  <p>Chúc CLB Tin Học VNUF2 bước sang tuổi mới thật nhiều dự án hay và gắn kết!</p>\n</main>",
+            "renderHtml": "<main style='box-sizing:border-box;padding:14px;border:2px solid #0f6256;border-radius:12px;margin-bottom:10px;background:#ffffff;'><p style='margin:0;font-size:13px;color:#1e293b;'>Chúc CLB Tin Học VNUF2 bước sang tuổi mới thật nhiều dự án hay và gắn kết!</p></main>"
+          },
+          {
+            "key": "showSection",
+            "label": "Kỷ niệm đáng nhớ (<section>)",
+            "default": true,
+            "codeSnippet": "<section>\n  <p>Kỷ niệm: Những buổi thực hành web cùng anh chị và các bạn K70.</p>\n</section>",
+            "renderHtml": "<section style='padding:10px 12px;background:#f0fdf4;border-radius:8px;margin-bottom:10px;font-size:12px;color:#166534;'>Kỷ niệm: Những buổi thực hành web cùng anh chị và các bạn K70.</section>"
+          },
+          {
+            "key": "showFooter",
+            "label": "Chữ ký người gửi (<footer>)",
+            "default": false,
+            "codeSnippet": "<footer>\n  <small>Thân tặng VNUF2 ITC — Từ thành viên K70</small>\n</footer>",
+            "renderHtml": "<footer style='padding:8px 12px;background:#f8fafc;color:#475569;border-radius:6px;font-size:12px;border-top:1px solid #e2e8f0;'>Thân tặng VNUF2 ITC — Từ thành viên K70</footer>"
+          }
+        ],
+        "highlightRule": "Bản index.html cơ bản giúp bạn hiểu chắc HTML5 + CSS3 Box Model. Muốn thiệp mang dấu ấn riêng, hãy bấm Sao chép Prompt và gửi cho AI Agent!"
+      }
+    }
+  ],
+  "audio_tour": {
+    "url": "./assets/audio/web-01-html-css-github-pages-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Khung HTML5 ngữ nghĩa cho trang cá nhân",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 12.04,
+        "caption": "CSS3 Box Model 4 lớp",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 19.48,
+        "caption": "Mở Sổ tay chi tiết CSS3 Box Model",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "css3",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 27.84,
+        "caption": "Xem tab Dòng chảy & Ví dụ Box Model",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "css3",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 33.07,
+        "caption": "Đưa mã nguồn lên kho lưu trữ GitHub",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_open": false
+      },
+      {
+        "time_sec": 39.97,
+        "caption": "Bật GitHub Pages & Nhận đường dẫn trực tuyến",
+        "mode": "learn",
+        "step_index": 3
+      },
+      {
+        "time_sec": 47.56,
+        "caption": "Tổng kết & Chuyển sang Thực hành",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
+  }
+}

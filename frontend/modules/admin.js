@@ -316,7 +316,7 @@ export function updateAdminStats() {
 
 /**
  * Chuyển tab trong giao diện Quản trị kèm đồng bộ URL Hash
- * @param {'submissions'|'attendance'|'members'} tab
+ * @param {'submissions'|'attendance'|'members'|'docs'|'campaigns'} tab
  */
 export function switchAdminTab(tab, updateHash = true) {
   const tabs = ['submissions', 'attendance', 'members', 'docs', 'campaigns'];
