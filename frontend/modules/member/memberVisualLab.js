@@ -24,6 +24,7 @@ let memberRealtimeClient = null;
 let memberOverlayEl = null;
 let lastMemberLabSession = null;
 let memberCustomLessonsHydrated = false;
+let cachedMemberPlayerModule = null;
 const fetchedMemberProgressKeys = new Set();
 
 async function teardownMemberRealtime() {
@@ -491,6 +492,7 @@ export async function initMemberVisualLab(lessonId) {
   }
 
   const stageEl = memberOverlayEl.querySelector('.js-vlab-overlay-mount');
+  cachedMemberPlayerModule = playerMod;
   const { createLessonPlayer } = playerMod;
 
   memberPlayerInstance = createLessonPlayer(stageEl, {
@@ -544,6 +546,9 @@ export async function initMemberVisualLab(lessonId) {
 
 export function destroyMemberVisualLab() {
   teardownMemberRealtime();
+  if (cachedMemberPlayerModule && typeof cachedMemberPlayerModule.clearVisualLabPdfCache === 'function') {
+    cachedMemberPlayerModule.clearVisualLabPdfCache();
+  }
   if (memberPlayerInstance) {
     memberPlayerInstance.destroy();
     memberPlayerInstance = null;

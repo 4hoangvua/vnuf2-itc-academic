@@ -18,7 +18,7 @@ import {
 import { callApi, getSupabaseClient, isMockMode } from '../../services/api.js';
 import { appState } from '../ui.js';
 import { escapeHTML, showToast } from '../../utils/dom.js';
-import { createLessonPlayer } from '../visualLab/lessonPlayer.js';
+import { createLessonPlayer, clearVisualLabPdfCache } from '../visualLab/lessonPlayer.js';
 import { openAdminVisualLabBuilder, closeAdminVisualLabBuilder } from './adminVisualLabBuilder.js';
 
 let adminPlayerInstance = null;
@@ -425,6 +425,7 @@ export async function initAdminVisualLab(lessonId) {
 export function destroyAdminVisualLab() {
   closeAdminVisualLabBuilder();
   teardownAdminRealtime();
+  clearVisualLabPdfCache();
   if (adminPlayerInstance) {
     adminPlayerInstance.destroy();
     adminPlayerInstance = null;
