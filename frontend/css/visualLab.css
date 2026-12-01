@@ -1085,6 +1085,8 @@ html.dark .bht-dts-step-badge.is-technique { color: #93c5fd; }
   justify-content: center;
   padding: 0.75rem;
   background-color: transparent;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .bht-vlab-pdf-backdrop.hidden {
@@ -1102,7 +1104,17 @@ html.dark .bht-dts-step-badge.is-technique { color: #93c5fd; }
   border-left: 5px solid var(--accent-base);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(15, 98, 86, 0.12);
   overflow: hidden;
+  contain: layout style paint;
   animation: bht-inspector-slide 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.bht-vlab-pdf-panel iframe {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+body.bht-vlab-pdf-open .bht-vlab-shell * {
+  animation-play-state: paused !important;
 }
 
 @media (max-width: 640px) {
@@ -1111,7 +1123,8 @@ html.dark .bht-dts-step-badge.is-technique { color: #93c5fd; }
   }
   .bht-vlab-pdf-panel {
     width: 98vw;
-    height: 94dvh;
+    height: 94vh;
+    height: 94svh;
     border-radius: 0.65rem;
     border-left-width: 3px;
   }
@@ -2098,9 +2111,15 @@ html.dark .bht-dts-iso-svg {
 
   /* Tab Thực hành & Thử nghiệm vừa khung Desktop */
   .bht-vlab-workbench {
-    flex: 1;
-    min-height: 0;
+    flex: 1 1 0;
+    min-height: 165px;
+    overflow: hidden;
     gap: 0.625rem;
+  }
+
+  .bht-vlab-workbench > * {
+    min-height: 0;
+    overflow: hidden;
   }
 
   .bht-vlab-editor-pane {
@@ -2139,14 +2158,27 @@ html.dark .bht-dts-iso-svg {
     flex: 1;
   }
 
-  .bht-vlab-testcases {
+  .bht-vlab-testcases-wrap {
     flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 168px;
+    min-height: 0;
+  }
+
+  .bht-vlab-testcases {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem;
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 2px;
   }
 
   .bht-vlab-testcase-item {
-    padding: 0.32rem 0.6rem;
-    font-size: 0.78rem;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.76rem;
+    min-width: 0;
   }
 
   .bht-vlab-visual-grid {

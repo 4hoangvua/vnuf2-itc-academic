@@ -108,7 +108,7 @@ export function mount(container, config = {}, context = {}) {
     </div>
 
     <!-- Danh sách Test Cases tự động -->
-    <div class="space-y-2">
+    <div class="bht-vlab-testcases-wrap space-y-1.5">
       <div class="bht-vlab-section-label">
         Tiêu chí chấm điểm (${testCases.length} yêu cầu)
       </div>
