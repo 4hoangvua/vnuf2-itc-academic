@@ -42,6 +42,7 @@ export const ARENA_ACTIONS = {
   'host-kick-member': (el, ev, ds) => getArenaHost().then(h => h.adminKickArenaMember(ds.mssv)),
   'host-toggle-pause': () => getArenaHost().then(h => h.adminTogglePauseArena()),
   'host-save-arena-rewards': (el) => getArenaHost().then(h => h.adminSaveAndRewardArena(el)),
+  'host-set-arena-theme': () => {},
   'arena-host-start-question': () => getMember().then(m => m.hostBroadcastNextQuestion()),
   'arena-host-reveal': () => getMember().then(m => m.hostBroadcastReveal()),
   'arena-host-finish': () => getMember().then(m => m.hostBroadcastFinish()),
@@ -53,4 +54,8 @@ export const ARENA_ACTIONS = {
       ? getAdmin().then(a => a.adminCloseLeaderboardOverlay())
       : getMember().then(m => m.memberCloseLeaderboardOverlay())
   )
+};
+
+export const ARENA_CHANGE_ACTIONS = {
+  'host-set-arena-theme': (el) => getArenaHost().then(h => h.adminSetArenaTheme(el?.value || 'auto'))
 };

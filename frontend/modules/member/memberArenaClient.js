@@ -861,6 +861,12 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
           renderRealtimeArenaUI();
         }
       })
+      .on('broadcast', { event: 'ARENA_THEME_CHANGE' }, ({ payload }) => {
+        if (payload && payload.themeKey) {
+          realtimeArenaState.themeKey = payload.themeKey;
+          renderRealtimeArenaUI();
+        }
+      })
       .on('broadcast', { event: 'ARENA_FINISH' }, ({ payload }) => {
         realtimeArenaState.isFinished = true;
         realtimeArenaState.isShowingLeaderboard = false;
@@ -874,6 +880,10 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
       })
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState();
+        const hostEntries = state && Array.isArray(state.HOST) ? state.HOST : [];
+        if (hostEntries.length > 0 && hostEntries[0] && hostEntries[0].themeKey) {
+          realtimeArenaState.themeKey = hostEntries[0].themeKey;
+        }
         const lbMap = new Map();
         (realtimeArenaState.leaderboard || []).forEach((l) => {
           if (l && l.mssv) lbMap.set(String(l.mssv).trim().toUpperCase(), l);
@@ -1160,6 +1170,9 @@ function handleArenaReceiveQuestion(payload) {
     }
     realtimeArenaState.roomId = payload.roomId;
   }
+  if (payload.themeKey) {
+    realtimeArenaState.themeKey = payload.themeKey;
+  }
   const durSec = Number(payload.durationSec) || 20;
   // Hiệu chỉnh lệch đồng hồ thiết bị theo đồng hồ Host/Server
   if (Number.isFinite(Number(payload.hostNow))) {
@@ -1231,6 +1244,9 @@ function handleArenaReceiveReveal(payload) {
 
   realtimeArenaState.revealedResult = payload;
   realtimeArenaState.isPaused = false;
+  if (payload && payload.themeKey) {
+    realtimeArenaState.themeKey = payload.themeKey;
+  }
 
   // Xây dựng bản đồ đáp án của từng thành viên để lật bong bóng trên lớp học 2D
   const revealedMap = {};
@@ -1868,7 +1884,9 @@ export function renderRealtimeArenaUI() {
     showQuestionFocusInReveal: status === 'REVEAL' && !realtimeArenaState.revealHoldClosed,
     skipFocusAnimation,
     topActionsHtml,
-    bottomSlotHtml
+    bottomSlotHtml,
+    themeKey: realtimeArenaState.themeKey || 'auto',
+    campaigns: appState.campaigns || []
   });
 
   syncArenaCameraDom('member');

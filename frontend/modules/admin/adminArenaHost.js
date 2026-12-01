@@ -8,10 +8,10 @@
 import { getSupabaseClient, callApi } from '../../services/api.js';
 import { ensureStylesheetLoaded } from '../../services/viewLoader.js';
 import { escapeHTML, setButtonLoading } from '../../utils/dom.js';
-import { showToast, showGlobalLoading, hideGlobalLoading } from '../ui.js';
+import { appState, showToast, showGlobalLoading, hideGlobalLoading } from '../ui.js';
 import { currentAdminQuiz, loadAdminQuiz } from './adminQuiz.js';
 import { playTing, playBuzz, playTick, playFanfare, playClassBell, playRaiseHand, playReminderChime, playArenaReactionSound, isSoundEnabled, toggleSound } from '../../utils/sound.js';
-import { renderClassroom2D, renderMascotSvg } from '../templates/arenaClassroomTemplates.js';
+import { ARENA_THEMES, renderClassroom2D, renderMascotSvg } from '../templates/arenaClassroomTemplates.js';
 import { syncArenaCameraDom, resetArenaCamera, clearArenaQuestionPeek, toggleArenaQuestionPeek, getArenaCameraState, setArenaLeaderboardOpen } from '../arenaCamera.js';
 
 export const arenaHostState = {
@@ -47,7 +47,8 @@ export const arenaHostState = {
   rewardsSaved: false,
   isProjectorZoomed: false,
   lastAnimatedFocusKey: '',
-  playedQuestionIndices: new Set()
+  playedQuestionIndices: new Set(),
+  themeKey: 'auto'
 };
 
 /**
@@ -351,6 +352,12 @@ export async function openAdminArenaHost(sessionId, quizId) {
     }
 
     arenaHostState.questions = questions;
+    try {
+      const savedTheme = localStorage.getItem(`bht_arena_theme_${sessionId}`);
+      arenaHostState.themeKey = savedTheme || 'auto';
+    } catch (e) {
+      arenaHostState.themeKey = 'auto';
+    }
 
     // Tạo/đồng bộ bản ghi realtime_quiz_rooms trên Supabase để Member F5/rớt mạng tự đồng bộ được
     try {
@@ -516,6 +523,9 @@ export async function openAdminArenaHost(sessionId, quizId) {
         hideGlobalLoading();
         if (status === 'SUBSCRIBED') {
           arenaHostState.channel = channel;
+          try {
+            channel.track({ role: 'HOST', themeKey: arenaHostState.themeKey || 'auto' });
+          } catch (e) { }
           modalEl.classList.remove('hidden');
           renderAdminArenaHostScreen();
           showToast(`Đã mở phòng máy chiếu thành công (${sessionId})!`, 'success');
@@ -807,7 +817,8 @@ export async function adminStartArenaQuestion(index = null) {
       durationSec: duration,
       endsAt: endsAtIso,
       hostNow: Date.now(),
-      enableStreakBonus: Boolean(arenaHostState.config.enableStreakBonus)
+      enableStreakBonus: Boolean(arenaHostState.config.enableStreakBonus),
+      themeKey: arenaHostState.themeKey || 'auto'
     }
   });
 
@@ -1023,7 +1034,8 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
         studentResults,
         answersByMssv,
         leaderboard: sortedLeaderboard,
-        autoLeaderboardSec
+        autoLeaderboardSec,
+        themeKey: arenaHostState.themeKey || 'auto'
       }
     });
   }
@@ -1437,6 +1449,31 @@ export function adminHandleToggleQuestionPeek() {
 /**
  * Render giao diện máy chiếu chính (Lớp Học 2D) dựa theo State cho tất cả các pha
  */
+/**
+ * Admin đổi phong cách (theme) của phòng Đấu trường và phát Broadcast cho cả lớp
+ * @param {string} themeKey
+ */
+export function adminSetArenaTheme(themeKey) {
+  const cleanKey = ARENA_THEMES.some((t) => t.id === themeKey) ? themeKey : 'auto';
+  arenaHostState.themeKey = cleanKey;
+  if (arenaHostState.sessionId) {
+    try {
+      localStorage.setItem(`bht_arena_theme_${arenaHostState.sessionId}`, cleanKey);
+    } catch (e) { }
+  }
+  if (arenaHostState.channel) {
+    try {
+      arenaHostState.channel.track({ role: 'HOST', themeKey: cleanKey });
+      arenaHostState.channel.send({
+        type: 'broadcast',
+        event: 'ARENA_THEME_CHANGE',
+        payload: { themeKey: cleanKey }
+      });
+    } catch (e) { }
+  }
+  renderAdminArenaHostScreen();
+}
+
 export function renderAdminArenaHostScreen() {
   if (typeof document === 'undefined') return;
   const container = document.getElementById('admin-arena-host-container');
@@ -1498,6 +1535,14 @@ export function renderAdminArenaHostScreen() {
           ${isPaused ? 'PAUSE' : `${arenaHostState.timeRemainingSec}s`}
         </span>
       ` : ''}
+      <select
+        data-action="host-set-arena-theme"
+        aria-label="Chọn phong cách Đấu trường"
+        title="Đổi phong cách Đấu trường"
+        class="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-medium text-white/90 focus:outline-none cursor-pointer"
+      >
+        ${ARENA_THEMES.map((t) => `<option value="${escapeHTML(t.id)}" class="bg-[#0e1418] text-white" ${arenaHostState.themeKey === t.id ? 'selected' : ''}>${escapeHTML(t.icon)} ${escapeHTML(t.label)}</option>`).join('')}
+      </select>
       <button
         type="button"
         data-action="host-toggle-sound"
@@ -1736,7 +1781,9 @@ export function renderAdminArenaHostScreen() {
     isProjectorZoomed: Boolean(arenaHostState.isProjectorZoomed),
     skipFocusAnimation,
     topActionsHtml,
-    bottomSlotHtml
+    bottomSlotHtml,
+    themeKey: arenaHostState.themeKey || 'auto',
+    campaigns: appState.campaigns || []
   });
 
   syncArenaCameraDom('admin');

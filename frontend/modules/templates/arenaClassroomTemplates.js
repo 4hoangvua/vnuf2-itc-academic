@@ -13,6 +13,36 @@
 import { escapeHTML } from '../../utils/dom.js';
 import { getArenaCameraState } from '../arenaCamera.js';
 
+export const ARENA_THEMES = [
+  { id: 'auto', label: 'Tự động (Sự kiện)', icon: '✨' },
+  { id: 'lecture', label: 'Giảng đường VNUF2', icon: '🏫' },
+  { id: 'esport', label: 'Esport Hackathon', icon: '⚡' },
+  { id: 'birthday_2512', label: 'Sinh nhật CLB 25/12', icon: '🎂' }
+];
+
+/**
+ * Giải mã theme thực tế từ lựa chọn Admin và danh sách campaigns đang bật.
+ * Chế độ 'auto' chỉ dựa vào chiến dịch đang mở trên hệ thống.
+ * @param {string} [themeKey='auto']
+ * @param {Array<Record<string, any>>} [campaigns=[]]
+ * @returns {'lecture'|'esport'|'birthday_2512'}
+ */
+export function resolveArenaTheme(themeKey = 'auto', campaigns = []) {
+  const clean = String(themeKey || 'auto').trim().toLowerCase();
+  if (clean === 'lecture' || clean === 'esport' || clean === 'birthday_2512') {
+    return clean;
+  }
+  const list = Array.isArray(campaigns) ? campaigns : [];
+  const hasBirthdayCampaign = list.some((c) => {
+    if (!c || c.is_active === false) return false;
+    const status = String(c.status || '').toLowerCase();
+    if (status === 'closed' || status === 'ended') return false;
+    const text = `${c.campaign_id || ''} ${c.title || ''} ${c.description || ''}`.toLowerCase();
+    return /sinh\s*nh[aậ]t|25[\/\-]12|birthday|noel|christmas|gi[aá]ng\s*sinh/.test(text);
+  });
+  return hasBirthdayCampaign ? 'birthday_2512' : 'lecture';
+}
+
 export const ARENA_MASCOTS = [
   { id: 'owl', icon: '🦉', label: 'Cú Thông Thái', color: '#0ea5e9', badge: 'Logic' },
   { id: 'lion', icon: '🦁', label: 'Sư Tử Trí Tuệ', color: '#f59e0b', badge: 'Thủ Lĩnh' },
@@ -64,6 +94,7 @@ export function normalizeMascotId(avatarId) {
 export function renderPandaTeacherSvg(mood = 'idle', options = {}) {
   const safeMood = ['idle', 'announce', 'asking', 'reveal', 'explain', 'celebrate'].includes(mood) ? mood : 'idle';
   const size = Number(options.size) > 0 ? Number(options.size) : 88;
+  const theme = String(options.theme || 'lecture');
   const extraClass = options.className ? ` ${escapeHTML(options.className)}` : '';
   const animClass = safeMood === 'celebrate'
     ? 'bht-panda-cheer'
@@ -195,10 +226,32 @@ export function renderPandaTeacherSvg(mood = 'idle', options = {}) {
       <!-- Tay & Đạo cụ -->
       ${armsAndPropsMarkup}
 
+      ${theme === 'esport' ? `
+        <!-- Tai nghe Esport Cyan -->
+        <path d="M29 44 C29 14, 91 14, 91 44" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+        <rect x="24" y="36" width="7" height="16" rx="3.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+        <rect x="89" y="36" width="7" height="16" rx="3.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+      ` : ''}
+
+      ${theme === 'birthday_2512' ? `
+        <!-- Mũ Sinh Nhật 25/12 -->
+        <polygon points="60,2 44,24 76,24" fill="#dc2626" stroke="#fbbf24" stroke-width="1.5"/>
+        <circle cx="60" cy="3" r="3.5" fill="#fbbf24"/>
+        <line x1="48" y1="18" x2="72" y2="18" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 2"/>
+      ` : ''}
+
       <!-- Bục giảng CLB -->
-      <rect x="18" y="86" width="84" height="22" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.4"/>
+      <rect x="18" y="86" width="84" height="22" rx="4" fill="#1e293b" stroke="${theme === 'birthday_2512' ? '#fbbf24' : '#38bdf8'}" stroke-width="1.4"/>
       <rect x="22" y="86" width="76" height="4" rx="2" fill="#334155"/>
-      <text x="60" y="100.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="#38bdf8" font-family="sans-serif" letter-spacing="0.8">ACADEMIC</text>
+      <text x="60" y="100.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="${theme === 'birthday_2512' ? '#fbbf24' : '#38bdf8'}" font-family="sans-serif" letter-spacing="0.8">${theme === 'birthday_2512' ? 'HPBD 25/12' : 'ACADEMIC'}</text>
+
+      ${theme === 'birthday_2512' ? `
+        <!-- Bánh kem nhỏ trên bục -->
+        <rect x="82" y="77" width="16" height="9" rx="2" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+        <rect x="82" y="77" width="16" height="3.5" rx="1.5" fill="#ef4444"/>
+        <line x1="90" y1="71" x2="90" y2="77" stroke="#ffffff" stroke-width="1.4"/>
+        <circle cx="90" cy="70" r="1.8" fill="#fbbf24"/>
+      ` : ''}
     </svg>
   `;
 }
@@ -1251,6 +1304,49 @@ function renderVnuf2PodiumPlantSvg() {
  * @param {{ visible?: boolean, remainingSec?: number, totalSec?: number }|null} [config.leaderboardOverlay]
  * @returns {string} HTML string
  */
+function renderBirthday2512Decor(status) {
+  const bulbsHtml = Array.from({ length: 14 }).map(() => '<span class="bht-bday-bulb"></span>').join('');
+  const pineAndLeafSvg = `
+    <svg viewBox="0 0 96 150" width="96" height="150" aria-hidden="true">
+      <!-- Cây thông Giáng sinh + Lá rừng VNUF2 -->
+      <rect x="34" y="114" width="10" height="24" rx="2" fill="#78350f"/>
+      <polygon points="39,14 14,56 64,56" fill="#0f6256"/>
+      <polygon points="39,38 10,86 68,86" fill="#15803d"/>
+      <polygon points="39,66 6,118 72,118" fill="#166534"/>
+      <polygon points="39,4 42,11 49,11 43,15 45,22 39,18 33,22 35,15 29,11 36,11" fill="#fbbf24"/>
+      <circle cx="30" cy="48" r="3" fill="#ef4444"/>
+      <circle cx="48" cy="72" r="3" fill="#fbbf24"/>
+      <circle cx="24" cy="96" r="3.2" fill="#38bdf8"/>
+      <circle cx="52" cy="102" r="3" fill="#ef4444"/>
+      <!-- Nhánh lá rừng VNUF2 phụ họa -->
+      <ellipse cx="76" cy="98" rx="12" ry="6" transform="rotate(-28 76 98)" fill="#22c55e" opacity="0.85"/>
+      <ellipse cx="80" cy="116" rx="10" ry="5" transform="rotate(-14 80 116)" fill="#16a34a" opacity="0.9"/>
+    </svg>
+  `;
+
+  const confettiColors = ['#fbbf24', '#ef4444', '#10b981', '#38bdf8', '#f97316'];
+  const podiumConfettiHtml = status === 'PODIUM'
+    ? `<div class="bht-bday-podium-confetti" aria-hidden="true">${Array.from({ length: 10 }).map((_, idx) => {
+        const left = 8 + idx * 9;
+        const delay = (idx * 0.28).toFixed(2);
+        const color = confettiColors[idx % confettiColors.length];
+        return `<span class="bht-bday-confetti-piece" style="left:${left}%;background:${color};animation-delay:${delay}s;"></span>`;
+      }).join('')}</div>`
+    : '';
+
+  return {
+    topLightsHtml: `
+      <div class="bht-bday-lights" aria-hidden="true">${bulbsHtml}</div>
+      <div class="text-center">
+        <span class="bht-bday-ribbon">🎂 CHÚC MỪNG SINH NHẬT CLB 25/12 • VNUF2 ITC</span>
+      </div>
+      <div class="bht-bday-trees-corner is-left" aria-hidden="true">${pineAndLeafSvg}</div>
+      <div class="bht-bday-trees-corner is-right" aria-hidden="true">${pineAndLeafSvg}</div>
+    `,
+    podiumConfettiHtml
+  };
+}
+
 export function renderClassroom2D(config = {}) {
   const {
     status = 'LOBBY',
@@ -1270,8 +1366,13 @@ export function renderClassroom2D(config = {}) {
     answeredCount,
     teacherMood: explicitTeacherMood = null,
     mcActionBanner = null,
-    leaderboardOverlay = null
+    leaderboardOverlay = null,
+    themeKey = 'auto',
+    campaigns = []
   } = config;
+
+  const resolvedTheme = resolveArenaTheme(themeKey, campaigns);
+  const bdayDecor = resolvedTheme === 'birthday_2512' ? renderBirthday2512Decor(status) : null;
 
   const safeRole = role === 'admin' ? 'admin' : 'member';
   const cam = config.cameraState || getArenaCameraState(safeRole);
@@ -1555,20 +1656,21 @@ export function renderClassroom2D(config = {}) {
   `;
 
   return `
-    <div class="${shellClasses}" data-arena-shell="${safeRole}">
+    <div class="${shellClasses}" data-arena-shell="${safeRole}" data-arena-theme="${escapeHTML(resolvedTheme)}">
       <!-- 1. LAYER NỀN: CAMERA GIẢNG ĐƯỜNG 2.5D (100vw × 100vh) -->
       <div data-arena-viewport="${safeRole}" class="bht-arena-viewport">
         <div data-arena-stage="${safeRole}" class="bht-arena-stage">
           <div class="bht-hall-perspective">
             <div class="bht-hall-floor">
-              ${renderGoldenLeavesLayer(5)}
+              ${resolvedTheme !== 'esport' ? renderGoldenLeavesLayer(resolvedTheme === 'birthday_2512' ? 9 : 5) : ''}
+              ${bdayDecor ? bdayDecor.topLightsHtml : ''}
               ${renderVnuf2CampusBackdropSvg()}
               <!-- Bục giảng & Màn hình máy chiếu trung tâm -->
               <div class="bht-hall-stage-front">
                 <div class="flex items-end justify-center gap-2 shrink-0">
                   ${renderVnuf2PodiumPlantSvg()}
                   <div class="flex flex-col items-center justify-center gap-1.5">
-                    ${renderPandaTeacherSvg(teacherMood, { size: 92 })}
+                    ${renderPandaTeacherSvg(teacherMood, { size: 92, theme: resolvedTheme })}
                     <span class="px-2.5 py-0.5 rounded-full bg-accent/15 border border-accent/35 text-[10px] font-mono font-bold text-accent">
                       ${safeRole === 'admin' ? 'MC • Thầy Gấu CLB' : 'MC Thầy Gấu'}
                     </span>
@@ -1578,7 +1680,8 @@ export function renderClassroom2D(config = {}) {
               </div>
 
               ${status === 'PODIUM' ? `
-                <section class="bht-floor-podium-zone" aria-label="Bục trao giải 3 cấp trước lớp">
+                <section class="bht-floor-podium-zone relative" aria-label="Bục trao giải 3 cấp trước lớp">
+                  ${bdayDecor ? bdayDecor.podiumConfettiHtml : ''}
                   ${renderArenaPodiumStage(sortedBoard, currentMssv)}
                 </section>
               ` : ''}

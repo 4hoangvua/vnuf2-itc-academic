@@ -1464,6 +1464,171 @@ html.dark .bht-arena-shell.is-smooth-mode,
   animation: bhtArenaDeltaPop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* --- 17b. ĐA PHONG CÁCH ĐẤU TRƯỜNG (ARENA THEMES: LECTURE / ESPORT / BIRTHDAY 25/12) --- */
+.bht-arena-shell[data-arena-theme="esport"] {
+  background-color: #070b17;
+  background-image:
+    radial-gradient(circle at 22% 16%, rgba(56, 189, 248, 0.16), transparent 46%),
+    radial-gradient(circle at 78% 20%, rgba(168, 85, 247, 0.16), transparent 48%),
+    radial-gradient(rgba(56, 189, 248, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.bht-arena-shell[data-arena-theme="esport"] .bht-hall-floor {
+  background-color: #0d1326;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 85, 247, 0.08) 1px, transparent 1px);
+  border-color: rgba(56, 189, 248, 0.38);
+  box-shadow: 0 28px 65px -18px rgba(56, 189, 248, 0.24), inset 0 1px 0 rgba(56, 189, 248, 0.2);
+}
+
+.bht-arena-shell[data-arena-theme="esport"] .bht-blackboard {
+  border-color: rgba(56, 189, 248, 0.52);
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.28), 0 18px 42px rgba(2, 6, 23, 0.65);
+}
+
+.bht-arena-shell[data-arena-theme="esport"] .bht-vnuf2-grid-foliage,
+.bht-arena-shell[data-arena-theme="esport"] .bht-vnuf2-leaves-layer {
+  display: none !important;
+}
+
+/* Theme Sinh Nhật CLB 25/12 (Tiệc Lớn: Rừng Xanh VNUF2 + Vàng Đỏ Lễ Hội + Đèn + Pháo Giấy) */
+.bht-arena-shell[data-arena-theme="birthday_2512"] {
+  background-color: #0b1914;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(245, 158, 11, 0.18), transparent 48%),
+    radial-gradient(circle at 82% 18%, rgba(220, 38, 38, 0.15), transparent 46%),
+    radial-gradient(rgba(251, 191, 36, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+}
+
+.bht-arena-shell[data-arena-theme="birthday_2512"] .bht-hall-floor {
+  position: relative;
+  background-color: #11241d;
+  background-image:
+    linear-gradient(to right, rgba(251, 191, 36, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(251, 191, 36, 0.07) 1px, transparent 1px);
+  border-color: rgba(251, 191, 36, 0.42);
+  box-shadow: 0 28px 60px -18px rgba(180, 83, 9, 0.28), inset 0 1px 0 rgba(251, 191, 36, 0.22);
+}
+
+.bht-arena-shell[data-arena-theme="birthday_2512"] .bht-blackboard {
+  border: 2px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.24), 0 20px 44px rgba(0, 0, 0, 0.48);
+}
+
+.bht-arena-shell[data-arena-theme="birthday_2512"] .bht-vnuf2-leaf {
+  color: #fbbf24;
+  filter: drop-shadow(0 2px 4px rgba(220, 38, 38, 0.35));
+}
+
+.bht-bday-lights {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 18px 8px;
+  margin-bottom: 6px;
+  pointer-events: none;
+}
+
+.bht-bday-lights::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 4px;
+  height: 2px;
+  background: rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+}
+
+.bht-bday-bulb {
+  position: relative;
+  width: 10px;
+  height: 13px;
+  border-radius: 50% 50% 45% 45%;
+  animation: bhtArenaTwinkle 1.8s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+
+.bht-bday-bulb:nth-child(4n+1) { background: #fbbf24; animation-delay: 0s; }
+.bht-bday-bulb:nth-child(4n+2) { background: #ef4444; animation-delay: 0.45s; }
+.bht-bday-bulb:nth-child(4n+3) { background: #10b981; animation-delay: 0.9s; }
+.bht-bday-bulb:nth-child(4n)   { background: #38bdf8; animation-delay: 1.35s; }
+
+@keyframes bhtArenaTwinkle {
+  0% { opacity: 0.48; }
+  100% { opacity: 1; }
+}
+
+.bht-bday-trees-corner {
+  position: absolute;
+  top: 26px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.9;
+}
+
+.bht-bday-trees-corner.is-left { left: 10px; }
+.bht-bday-trees-corner.is-right { right: 10px; transform: scaleX(-1); }
+
+.bht-bday-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fef3c7;
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.88), rgba(217, 119, 6, 0.88));
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  margin: 0 auto 8px;
+}
+
+.bht-bday-podium-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bht-bday-confetti-piece {
+  position: absolute;
+  top: -10px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0.9;
+  animation: bhtArenaConfettiFall 3.2s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes bhtArenaConfettiFall {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0.95; }
+  100% { transform: translate3d(18px, 260px, 0) rotate(320deg); opacity: 0; }
+}
+
+.bht-arena-shell.is-smooth-mode .bht-bday-trees-corner,
+.bht-arena-shell.is-smooth-mode .bht-bday-podium-confetti {
+  display: none !important;
+}
+
+.bht-arena-shell.is-smooth-mode .bht-bday-bulb {
+  animation: none !important;
+}
+
+@media (max-width: 767px) {
+  .bht-bday-trees-corner,
+  .bht-bday-podium-confetti {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bht-arena-shell,
   .bht-arena-stage,
@@ -1483,10 +1648,13 @@ html.dark .bht-arena-shell.is-smooth-mode,
   .bht-arena-delta-pts,
   .bht-podium-col,
   .bht-podium-crown-svg,
-  .bht-vnuf2-leaf {
+  .bht-vnuf2-leaf,
+  .bht-bday-bulb,
+  .bht-bday-confetti-piece {
     animation: none !important;
   }
-  .bht-vnuf2-leaves-layer {
+  .bht-vnuf2-leaves-layer,
+  .bht-bday-podium-confetti {
     display: none !important;
   }
   .bht-hall-floor,
