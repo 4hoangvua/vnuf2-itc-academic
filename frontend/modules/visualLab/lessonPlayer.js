@@ -1479,9 +1479,19 @@ export function createLessonPlayer(rootEl, options = {}) {
     hydrateProgress(remoteProgress) {
       if (isDestroyed || !remoteProgress || typeof remoteProgress !== 'object') return;
       const remoteSteps = Array.isArray(remoteProgress.completed_step_ids) ? remoteProgress.completed_step_ids : [];
-      remoteSteps.forEach((id) => completedStepIds.add(id));
+      let changed = false;
+      remoteSteps.forEach((id) => {
+        if (!completedStepIds.has(id)) {
+          completedStepIds.add(id);
+          changed = true;
+        }
+      });
       const remoteCoins = Number(remoteProgress.earned_coins) || 0;
-      if (remoteCoins > earnedCoins) earnedCoins = remoteCoins;
+      if (remoteCoins > earnedCoins) {
+        earnedCoins = remoteCoins;
+        changed = true;
+      }
+      if (!changed) return;
       persistProgress();
       updateHeaderChrome();
       renderStepper();
