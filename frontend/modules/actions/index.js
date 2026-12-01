@@ -4,7 +4,7 @@
 
 import { UI_ACTIONS, UI_CHANGE_ACTIONS, UI_FORM_ACTIONS, setDevBannerRenderer } from './uiActions.js';
 import { MEMBER_ACTIONS, MEMBER_FORM_ACTIONS } from './memberActions.js';
-import { ARENA_ACTIONS } from './arenaActions.js';
+import { ARENA_ACTIONS, ARENA_CHANGE_ACTIONS } from './arenaActions.js';
 import { ADMIN_ACTIONS, ADMIN_FORM_ACTIONS } from './adminActions.js';
 import { VISUAL_LAB_ACTIONS } from './visualLabActions.js';
 import { getMember, getAdmin, getGift } from './loaders.js';
@@ -18,7 +18,8 @@ export const CENTRAL_ACTION_MAP = {
 };
 
 export const CENTRAL_CHANGE_MAP = {
-  ...UI_CHANGE_ACTIONS
+  ...UI_CHANGE_ACTIONS,
+  ...ARENA_CHANGE_ACTIONS
 };
 
 export const CENTRAL_FORM_MAP = {

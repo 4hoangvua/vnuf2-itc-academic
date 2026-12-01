@@ -9,7 +9,7 @@
 // ====================================================================
 
 import { escapeHTML, showToast } from '../../utils/dom.js';
-import { getRelatedLessonsForTopic, getLessonModeSteps, buildSessionCourseTree } from '../../services/visualLabLessons.js';
+import { getRelatedLessonsForTopic, getLessonModeSteps, buildSessionCourseTree, getLabProblemMeta } from '../../services/visualLabLessons.js';
 import { mountBlock } from './blockRegistry.js';
 
 const PRIMM_META = {
@@ -247,6 +247,7 @@ export function createLessonPlayer(rootEl, options = {}) {
   const hasRealSessions = Array.isArray(options.sessions) && options.sessions.length > 0;
   let treeLessonCount = allLessons.length;
   let courseTreeHtml = '';
+  let sessionFallbackPdfRaw = '';
 
   if (hasRealSessions) {
     const topicKey = lesson.topic === 'sql' ? 'sql' : 'web';
@@ -256,6 +257,16 @@ export function createLessonPlayer(rootEl, options = {}) {
       ? sessionTree.sessions.map((sGroup) => {
           const isSessionActive = sGroup.lessons.some((item) => item.lesson_id === lesson.lesson_id)
             || (options.activeSessionId !== undefined && options.activeSessionId !== null && String(sGroup.sessionId) === String(options.activeSessionId));
+          if (isSessionActive && !sessionFallbackPdfRaw) {
+            const withPdf = sGroup.lessons.find((item) => {
+              const meta = getLabProblemMeta(item.lesson_id);
+              return Boolean(String(item.pdf_url || (meta && meta.pdf_url) || '').trim());
+            });
+            if (withPdf) {
+              const meta = getLabProblemMeta(withPdf.lesson_id);
+              sessionFallbackPdfRaw = String(withPdf.pdf_url || (meta && meta.pdf_url) || '').trim();
+            }
+          }
           const itemsHtml = sGroup.lessons.map((item) => renderLessonItemHtml(item, selectAction)).join('');
           return `
             <div class="bht-dts-tree-group ${isSessionActive ? '' : 'is-collapsed'}">
@@ -321,7 +332,7 @@ export function createLessonPlayer(rootEl, options = {}) {
       .join('');
   }
 
-  const pdfUrls = resolveDrivePdfUrls(lesson.pdf_url);
+  const pdfUrls = resolveDrivePdfUrls(lesson.pdf_url || sessionFallbackPdfRaw);
   const audioTourUrl = resolveSafeMediaUrl(lesson.audio_tour && lesson.audio_tour.url);
   const audioTourCues = audioTourUrl && Array.isArray(lesson.audio_tour?.cues)
     ? [...lesson.audio_tour.cues]
