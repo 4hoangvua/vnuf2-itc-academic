@@ -491,7 +491,7 @@ export function createLessonPlayer(rootEl, options = {}) {
               <span class="text-xs text-ink-muted tabular-nums js-dts-sidebar-count">${treeLessonCount} bài</span>
               <button
                 type="button"
-                class="bht-dts-collapse-btn hidden lg:inline-flex js-dts-collapse-sidebar"
+                class="bht-dts-collapse-btn js-dts-collapse-sidebar"
                 title="Thu gọn Lộ trình Lab"
                 aria-label="Thu gọn Lộ trình Lab"
                 aria-expanded="true"
@@ -500,7 +500,7 @@ export function createLessonPlayer(rootEl, options = {}) {
               </button>
               <button
                 type="button"
-                class="bht-dts-collapse-btn lg:hidden js-dts-close-sidebar-mobile"
+                class="bht-dts-collapse-btn js-dts-close-sidebar-mobile"
                 title="Đóng danh sách bài"
                 aria-label="Đóng danh sách bài"
               >
