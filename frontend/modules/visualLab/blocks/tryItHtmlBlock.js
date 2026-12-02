@@ -4,6 +4,11 @@
 
 import { escapeHTML } from '../../../utils/dom.js';
 import { createHtmlSandboxRunner, insertSnippetAtCursor } from '../htmlSandbox.js';
+import {
+  openExpandPreviewModal,
+  openExpandCodeModal,
+  closeActiveExpandModal
+} from '../expandModal.js';
 
 /**
  * @param {HTMLElement} container
@@ -41,6 +46,12 @@ export function mount(container, config = {}, context = {}) {
     <div class="bht-vlab-workbench">
       <!-- Cột 1: Trình soạn thảo mobile-friendly + Snippet chạm nhanh -->
       <div class="bht-vlab-editor-pane">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-mono text-ink-muted">Trình soạn thảo mã HTML</span>
+          <button type="button" class="bht-btn bht-btn-outline bht-btn-xs shrink-0 js-vlab-expand-code" title="Phóng to khung gõ code">
+            <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+          </button>
+        </div>
         ${
           snippets.length > 0
             ? `
@@ -80,7 +91,10 @@ export function mount(container, config = {}, context = {}) {
             <span class="bht-vlab-browser-dot"></span>
             <span class="bht-vlab-browser-dot"></span>
             <span class="bht-vlab-browser-dot"></span>
-            <span class="ml-1">Kết quả trực tiếp (Sandbox)</span>
+            <span class="ml-1 truncate">Kết quả trực tiếp (Sandbox)</span>
+            <button type="button" class="ml-auto bht-btn bht-btn-outline bht-btn-xs shrink-0 js-vlab-expand-preview" title="Phóng to khung xem trước">
+              <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+            </button>
           </div>
           <iframe class="bht-vlab-sandbox-iframe js-sandbox-iframe" title="Xem trước HTML an toàn" sandbox="allow-scripts"></iframe>
         </div>
@@ -99,6 +113,8 @@ export function mount(container, config = {}, context = {}) {
   const snippetBar = container.querySelector('.js-snippet-bar');
   const runBtn = container.querySelector('.js-run-code');
   const resetBtn = container.querySelector('.js-reset-code');
+  const expandCodeBtn = container.querySelector('.js-vlab-expand-code');
+  const expandPreviewBtn = container.querySelector('.js-vlab-expand-preview');
   const iframeEl = container.querySelector('.js-sandbox-iframe');
   const errBox = container.querySelector('.js-runtime-error');
   const errMsg = container.querySelector('.js-runtime-error-msg');
@@ -184,10 +200,38 @@ export function mount(container, config = {}, context = {}) {
     }
   };
 
+  const handleExpandCode = () => {
+    openExpandCodeModal({
+      title: 'Soạn thảo mã HTML (Phóng to)',
+      value: editorEl ? editorEl.value : currentCode,
+      readOnly: !interactive,
+      actionLabel: interactive ? 'Chạy thử' : '',
+      onChange: (val) => {
+        currentCode = val;
+        if (editorEl) editorEl.value = val;
+        handleInput();
+      },
+      onApply: (val) => {
+        currentCode = val;
+        if (editorEl) editorEl.value = val;
+        handleRun();
+      }
+    });
+  };
+
+  const handleExpandPreview = () => {
+    openExpandPreviewModal({
+      title: 'Xem trước kết quả (Phóng to)',
+      html: iframeEl && iframeEl.srcdoc ? iframeEl.srcdoc : (editorEl ? editorEl.value : currentCode)
+    });
+  };
+
   if (editorEl) editorEl.addEventListener('input', handleInput);
   if (snippetBar) snippetBar.addEventListener('click', handleSnippetClick);
   if (resetBtn) resetBtn.addEventListener('click', handleReset);
   if (runBtn) runBtn.addEventListener('click', handleRun);
+  if (expandCodeBtn) expandCodeBtn.addEventListener('click', handleExpandCode);
+  if (expandPreviewBtn) expandPreviewBtn.addEventListener('click', handleExpandPreview);
 
   syncInteractive();
   sandbox.run(currentCode);
@@ -207,11 +251,14 @@ export function mount(container, config = {}, context = {}) {
       syncInteractive();
     },
     destroy() {
+      closeActiveExpandModal();
       sandbox.destroy();
       if (editorEl) editorEl.removeEventListener('input', handleInput);
       if (snippetBar) snippetBar.removeEventListener('click', handleSnippetClick);
       if (resetBtn) resetBtn.removeEventListener('click', handleReset);
       if (runBtn) runBtn.removeEventListener('click', handleRun);
+      if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
+      if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
       container.innerHTML = '';
     }
   };

@@ -8,6 +8,11 @@ import {
   downloadDeliverableFile,
   copyDeliverableCode
 } from '../htmlSandbox.js';
+import {
+  openExpandPreviewModal,
+  openExpandCodeModal,
+  closeActiveExpandModal
+} from '../expandModal.js';
 
 /**
  * @param {HTMLElement} container
@@ -73,9 +78,14 @@ export function mount(container, config = {}, context = {}) {
         <div class="shrink-0 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="bht-vlab-section-label js-vlab-code-label mb-0">Mã nguồn sản phẩm tương ứng</div>
-            <button type="button" class="bht-btn bht-btn-outline bht-btn-xs js-vlab-toggle-code">
-              <i class="fa-solid fa-code mr-1"></i> <span class="js-vlab-toggle-code-text">Xem mã nguồn</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" class="bht-btn bht-btn-outline bht-btn-xs js-vlab-expand-code" title="Phóng to mã nguồn">
+                <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+              </button>
+              <button type="button" class="bht-btn bht-btn-outline bht-btn-xs js-vlab-toggle-code">
+                <i class="fa-solid fa-code mr-1"></i> <span class="js-vlab-toggle-code-text">Xem mã nguồn</span>
+              </button>
+            </div>
           </div>
           <pre class="bht-vlab-code-subtitle js-vlab-code-subtitle hidden" style="max-height:180px;overflow-y:auto;"></pre>
           <div class="hidden space-y-2 js-vlab-custom-pane">
@@ -180,6 +190,7 @@ export function mount(container, config = {}, context = {}) {
   const codeLabelEl = container.querySelector('.js-vlab-code-label');
   const toggleCodeBtn = container.querySelector('.js-vlab-toggle-code');
   const toggleCodeTextEl = container.querySelector('.js-vlab-toggle-code-text');
+  const expandCodeBtn = container.querySelector('.js-vlab-expand-code');
   const expandPreviewBtn = container.querySelector('.js-vlab-expand-preview');
   const customPaneEl = container.querySelector('.js-vlab-custom-pane');
   const customEditorEl = container.querySelector('.js-vlab-custom-editor');
@@ -203,42 +214,31 @@ export function mount(container, config = {}, context = {}) {
     if (frame) frame.srcdoc = formatDeliverableContent(htmlSource, deliverable || { filename: displayFilename, mime_type: 'text/html' });
   };
 
-  let activeModalEl = null;
-  const closeExpandModal = () => {
-    if (activeModalEl && activeModalEl.parentNode) {
-      activeModalEl.parentNode.removeChild(activeModalEl);
-    }
-    activeModalEl = null;
-  };
   const openExpandModal = () => {
-    closeExpandModal();
-    const modal = document.createElement('div');
-    modal.className = 'fixed inset-0 z-50 bg-black/75 p-3 sm:p-6 flex items-center justify-center';
-    modal.innerHTML = `
-      <div class="w-full max-w-5xl bg-surface border border-hairline rounded-xl shadow-2xl flex flex-col overflow-hidden bht-vlab-modal-card" style="height:88vh;">
-        <div class="px-4 py-2.5 bg-subtle border-b border-hairline flex items-center justify-between gap-2 shrink-0">
-          <span class="text-xs sm:text-sm font-bold text-ink truncate">
-            <i class="fa-solid fa-up-right-and-down-left-from-center text-accent mr-1.5"></i>
-            Xem trước phóng to: ${escapeHTML(displayFilename)}
-          </span>
-          <button type="button" class="bht-btn bht-btn-secondary bht-btn-xs js-vlab-modal-close">
-            <i class="fa-solid fa-xmark mr-1"></i> Đóng
-          </button>
-        </div>
-        <iframe class="w-full border-0 bg-white js-vlab-modal-frame" style="flex:1;height:100%;" title="Xem trước phóng to" sandbox="allow-scripts"></iframe>
-      </div>
-    `;
-    const frame = modal.querySelector('.js-vlab-modal-frame');
-    if (frame) {
-      frame.srcdoc = formatDeliverableContent(getCurrentExportCode(), deliverable || { filename: displayFilename, mime_type: 'text/html' });
-    }
-    const closeBtn = modal.querySelector('.js-vlab-modal-close');
-    if (closeBtn) closeBtn.addEventListener('click', closeExpandModal);
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeExpandModal();
+    openExpandPreviewModal({
+      title: `Xem trước phóng to: ${displayFilename}`,
+      html: formatDeliverableContent(getCurrentExportCode(), deliverable || { filename: displayFilename, mime_type: 'text/html' })
     });
-    document.body.appendChild(modal);
-    activeModalEl = modal;
+  };
+
+  const openExpandCode = () => {
+    const isCustom = viewMode === 'custom';
+    openExpandCodeModal({
+      title: isCustom ? `Chỉnh sửa mã nguồn: ${displayFilename}` : `Mã nguồn: ${displayFilename}`,
+      value: getCurrentExportCode(),
+      readOnly: !isCustom || !interactive,
+      placeholder: 'Dán mã HTML từ AI hoặc Notepad vào đây rồi bấm Chạy thử...',
+      actionLabel: isCustom && interactive ? 'Chạy thử' : '',
+      onChange: (val) => {
+        customCode = val;
+        if (customEditorEl) customEditorEl.value = val;
+      },
+      onApply: (val) => {
+        customCode = val;
+        if (customEditorEl) customEditorEl.value = val;
+        handleCustomRun();
+      }
+    });
   };
 
   if (listEl) {
@@ -406,6 +406,7 @@ export function mount(container, config = {}, context = {}) {
       renderAll();
     });
   }
+  if (expandCodeBtn) expandCodeBtn.addEventListener('click', openExpandCode);
   if (expandPreviewBtn) expandPreviewBtn.addEventListener('click', openExpandModal);
   if (customRunBtn) customRunBtn.addEventListener('click', handleCustomRun);
   if (customResetBtn) customResetBtn.addEventListener('click', handleCustomReset);
@@ -432,7 +433,7 @@ export function mount(container, config = {}, context = {}) {
       renderAll();
     },
     destroy() {
-      closeExpandModal();
+      closeActiveExpandModal();
       if (listEl) listEl.removeEventListener('click', handleListClick);
       container.innerHTML = '';
     }

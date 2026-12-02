@@ -258,6 +258,10 @@ GRANT EXECUTE ON FUNCTION public.submit_lab_solution(INT, JSONB, SMALLINT, SMALL
 REVOKE ALL ON FUNCTION public.sync_vlab_progress(VARCHAR, VARCHAR, JSONB, INT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.sync_vlab_progress(VARCHAR, VARCHAR, JSONB, INT) TO authenticated;
 
+-- Cấp quyền cho service_role (GAS ColdBackup / CommsSync)
+GRANT ALL ON TABLE public.lab_problems, public.lab_submissions, public.vlab_lesson_progress TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
 -- 8. Seed các bài Lab chuẩn (Idempotent)
 INSERT INTO public.lab_problems (lesson_code, lab_type, title, difficulty, coins_reward, is_open)
 VALUES

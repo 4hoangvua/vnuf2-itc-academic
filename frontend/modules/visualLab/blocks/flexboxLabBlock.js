@@ -3,6 +3,11 @@
 // ====================================================================
 
 import { escapeHTML } from '../../../utils/dom.js';
+import {
+  openExpandPreviewModal,
+  openExpandCodeModal,
+  closeActiveExpandModal
+} from '../expandModal.js';
 
 const DIRECTION_OPTIONS = [
   { value: 'row', label: 'row (Hàng ngang)' },
@@ -125,7 +130,12 @@ export function mount(container, config = {}, context = {}) {
               <span class="bht-vlab-browser-dot"></span>
               <span class="ml-1 truncate font-mono">flexbox-responsive.html</span>
             </div>
-            <span class="bht-badge bht-badge-ok text-[10px] font-mono shrink-0 js-flab-vp-badge">Desktop</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="bht-badge bht-badge-ok text-[10px] font-mono shrink-0 js-flab-vp-badge">Desktop</span>
+              <button type="button" class="bht-btn bht-btn-outline bht-btn-xs shrink-0 js-vlab-expand-preview" title="Phóng to khung mô phỏng">
+                <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+              </button>
+            </div>
           </div>
 
           <div class="p-2 bg-surface flex-1 min-h-0 flex items-center justify-center overflow-hidden">
@@ -146,6 +156,12 @@ export function mount(container, config = {}, context = {}) {
           </div>
         </div>
 
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] font-mono text-ink-muted">Mã CSS đang áp dụng</span>
+          <button type="button" class="bht-btn bht-btn-outline bht-btn-xs shrink-0 js-vlab-expand-code" title="Phóng to mã CSS">
+            <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+          </button>
+        </div>
         <pre class="bht-vlab-code-subtitle shrink-0 m-0 js-flab-css-code" style="font-size: 0.75rem; line-height: 1.4; padding: 0.45rem 0.65rem;"></pre>
       </div>
     </div>
@@ -157,6 +173,8 @@ export function mount(container, config = {}, context = {}) {
   const vpBadgeEl = container.querySelector('.js-flab-vp-badge');
   const cssCodeEl = container.querySelector('.js-flab-css-code');
   const hintEl = container.querySelector('.js-flab-hint');
+  const expandPreviewBtn = container.querySelector('.js-vlab-expand-preview');
+  const expandCodeBtn = container.querySelector('.js-vlab-expand-code');
 
   function render() {
     if (isDestroyed) return;
@@ -252,7 +270,33 @@ export function mount(container, config = {}, context = {}) {
     persistAndEmit();
   };
 
+  const handleExpandPreview = () => {
+    const isMobile = viewport === 'mobile';
+    const effectiveDirection = isMobile ? 'column' : flexDirection;
+    const cardsHtml = cardsData
+      .map(
+        (c) =>
+          `<div style="background:${escapeHTML(c.accent)};color:#fff;font-weight:600;font-size:14px;padding:12px 18px;border-radius:8px;min-width:96px;text-align:center;">${escapeHTML(c.title)}</div>`
+      )
+      .join('');
+    const boxStyle = isMobile ? 'max-width:320px;margin:0 auto;border:2px solid #94a3b8;' : 'width:100%;border:2px dashed #cbd5e1;';
+    openExpandPreviewModal({
+      title: `Mô phỏng Flexbox (${isMobile ? 'Mobile 320px' : 'Desktop rộng'})`,
+      html: `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;margin:0;background:#f8fafc;}</style></head><body><div style="${boxStyle}border-radius:12px;padding:20px;background:#fff;min-height:240px;display:flex;flex-direction:${effectiveDirection};justify-content:${justifyContent};align-items:${effectiveDirection === 'column' ? 'stretch' : 'center'};gap:10px;">${cardsHtml}</div></body></html>`
+    });
+  };
+
+  const handleExpandCode = () => {
+    openExpandCodeModal({
+      title: 'Mã CSS Flexbox hiện tại',
+      value: cssCodeEl ? cssCodeEl.textContent : '',
+      readOnly: true
+    });
+  };
+
   optionBtns.forEach((btn) => btn.addEventListener('click', onButtonClick));
+  if (expandPreviewBtn) expandPreviewBtn.addEventListener('click', handleExpandPreview);
+  if (expandCodeBtn) expandCodeBtn.addEventListener('click', handleExpandCode);
   render();
 
   return {
@@ -277,7 +321,10 @@ export function mount(container, config = {}, context = {}) {
     },
     destroy() {
       isDestroyed = true;
+      closeActiveExpandModal();
       optionBtns.forEach((btn) => btn.removeEventListener('click', onButtonClick));
+      if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
+      if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
       container.innerHTML = '';
     }
   };

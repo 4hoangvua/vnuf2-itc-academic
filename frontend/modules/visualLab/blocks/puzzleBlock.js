@@ -3,6 +3,7 @@
 // ====================================================================
 
 import { escapeHTML } from '../../../utils/dom.js';
+import { openExpandPreviewModal, closeActiveExpandModal } from '../expandModal.js';
 
 /**
  * @param {HTMLElement} container
@@ -56,7 +57,10 @@ export function mount(container, config = {}, context = {}) {
           <span class="bht-vlab-browser-dot"></span>
           <span class="bht-vlab-browser-dot"></span>
           <span class="bht-vlab-browser-dot"></span>
-          <span class="ml-1">Kết quả hiển thị</span>
+          <span class="ml-1 truncate">Kết quả hiển thị</span>
+          <button type="button" class="ml-auto bht-btn bht-btn-outline bht-btn-xs shrink-0 js-vlab-expand-preview" title="Phóng to kết quả hiển thị">
+            <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
+          </button>
         </div>
         <div class="bht-vlab-browser-body js-puzzle-preview-body"></div>
       </div>
@@ -82,6 +86,7 @@ export function mount(container, config = {}, context = {}) {
   const feedbackEl = container.querySelector('.js-puzzle-feedback');
   const previewWrapEl = container.querySelector('.js-puzzle-preview');
   const previewBodyEl = container.querySelector('.js-puzzle-preview-body');
+  const expandPreviewBtn = container.querySelector('.js-vlab-expand-preview');
   const resetBtn = container.querySelector('.js-puzzle-reset');
   const checkBtn = container.querySelector('.js-puzzle-check');
 
@@ -228,10 +233,19 @@ export function mount(container, config = {}, context = {}) {
     }
   };
 
+  const handleExpandPreview = () => {
+    if (!previewHtml) return;
+    openExpandPreviewModal({
+      title: 'Kết quả hiển thị (Phóng to)',
+      html: `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;margin:0;color:#0f172a;background:#fff;}</style></head><body>${previewHtml}</body></html>`
+    });
+  };
+
   if (bankEl) bankEl.addEventListener('click', handleBankClick);
   if (trayEl) trayEl.addEventListener('click', handleTrayClick);
   if (resetBtn) resetBtn.addEventListener('click', handleReset);
   if (checkBtn) checkBtn.addEventListener('click', handleCheck);
+  if (expandPreviewBtn) expandPreviewBtn.addEventListener('click', handleExpandPreview);
 
   renderTokens();
 
@@ -250,10 +264,12 @@ export function mount(container, config = {}, context = {}) {
     },
     destroy() {
       isDestroyed = true;
+      closeActiveExpandModal();
       if (bankEl) bankEl.removeEventListener('click', handleBankClick);
       if (trayEl) trayEl.removeEventListener('click', handleTrayClick);
       if (resetBtn) resetBtn.removeEventListener('click', handleReset);
       if (checkBtn) checkBtn.removeEventListener('click', handleCheck);
+      if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
       container.innerHTML = '';
     }
   };
