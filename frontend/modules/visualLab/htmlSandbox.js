@@ -136,9 +136,9 @@ export function createHtmlSandboxRunner(iframeEl, options = {}) {
   let isReady = false;
   let testReqSeq = 0;
 
-  // Đảm bảo sandbox an toàn tuyệt đối (không allow-same-origin)
+  // Đảm bảo sandbox an toàn tuyệt đối (cho phép script + form, cấm allow-same-origin)
   if (iframeEl && typeof iframeEl.setAttribute === 'function') {
-    iframeEl.setAttribute('sandbox', 'allow-scripts');
+    iframeEl.setAttribute('sandbox', 'allow-scripts allow-forms');
   }
 
   const handleMessage = (ev) => {
@@ -361,9 +361,29 @@ export function downloadDeliverableFile(rawCode, deliverable = {}) {
  */
 export async function copyDeliverableCode(rawCode, deliverable = {}) {
   const content = formatDeliverableContent(rawCode, deliverable);
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(content);
-    return true;
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(content);
+      return true;
+    } catch (_) {}
+  }
+
+  // Fallback cho môi trường HTTP (vd: LAN / DDNS) nơi navigator.clipboard bị trình duyệt khóa
+  if (typeof document !== 'undefined' && document.body) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = content;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      ta.remove();
+      if (copied) return true;
+    } catch (_) {}
   }
   return false;
 }
