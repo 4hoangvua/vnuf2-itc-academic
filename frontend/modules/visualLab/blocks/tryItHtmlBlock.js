@@ -96,7 +96,7 @@ export function mount(container, config = {}, context = {}) {
               <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i> Phóng to
             </button>
           </div>
-          <iframe class="bht-vlab-sandbox-iframe js-sandbox-iframe" title="Xem trước HTML an toàn" sandbox="allow-scripts"></iframe>
+          <iframe class="bht-vlab-sandbox-iframe js-sandbox-iframe" title="Xem trước HTML an toàn" sandbox="allow-scripts allow-forms"></iframe>
         </div>
 
         <div class="hidden js-runtime-error p-2.5 rounded-lg bg-err-soft text-err border border-hairline text-xs flex items-start gap-2">

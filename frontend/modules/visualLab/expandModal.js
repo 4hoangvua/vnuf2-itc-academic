@@ -88,7 +88,7 @@ function createModalShell(title, headerExtraHtml = '') {
  */
 export function openExpandPreviewModal(options = {}) {
   const title = options.title || 'Xem trước phóng to';
-  const sandbox = options.sandbox || 'allow-scripts';
+  const sandbox = options.sandbox || 'allow-scripts allow-forms';
   const { bodyEl, close } = createModalShell(title);
 
   if (bodyEl) {

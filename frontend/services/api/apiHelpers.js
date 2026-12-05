@@ -656,7 +656,7 @@ export function toggleDevMode(force = null) {
   return next;
 }
 
-export const APP_VERSION = '20261205_v206';
+export const APP_VERSION = '20261205_v208';
 export const CACHE_SCHEMA_VERSION = 'v2.2_20261126';
 
 /**

@@ -3,6 +3,7 @@
 // ====================================================================
 
 import { escapeHTML } from '../../../utils/dom.js';
+import { showToast } from '../../ui.js';
 import {
   formatDeliverableContent,
   downloadDeliverableFile,
@@ -209,7 +210,7 @@ export function mount(container, config = {}, context = {}) {
 
   const renderPreviewFrame = (htmlSource, titleText) => {
     if (!previewEl) return;
-    previewEl.innerHTML = `<iframe class="w-full border-0 rounded js-vlab-inherited-frame" style="flex:1;min-height:240px;height:100%;" title="${escapeHTML(titleText)}" sandbox="allow-scripts"></iframe>`;
+    previewEl.innerHTML = `<iframe class="w-full border-0 rounded js-vlab-inherited-frame" style="flex:1;min-height:240px;height:100%;" title="${escapeHTML(titleText)}" sandbox="allow-scripts allow-forms"></iframe>`;
     const frame = previewEl.querySelector('.js-vlab-inherited-frame');
     if (frame) frame.srcdoc = formatDeliverableContent(htmlSource, deliverable || { filename: displayFilename, mime_type: 'text/html' });
   };
@@ -378,19 +379,29 @@ export function mount(container, config = {}, context = {}) {
 
   const handleCopy = async () => {
     const ok = await copyDeliverableCode(getCurrentExportCode(), deliverable || { filename: displayFilename });
-    if (copyBtn && ok) {
-      const oldHtml = copyBtn.innerHTML;
-      copyBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Đã sao chép!';
-      setTimeout(() => { copyBtn.innerHTML = oldHtml; }, 1600);
+    if (ok) {
+      showToast('Đã sao chép mã nguồn vào bộ nhớ tạm!', 'success');
+      if (copyBtn) {
+        const oldHtml = copyBtn.innerHTML;
+        copyBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Đã sao chép!';
+        setTimeout(() => { copyBtn.innerHTML = oldHtml; }, 1600);
+      }
+    } else {
+      showToast('Trình duyệt chặn sao chép tự động, vui lòng tải file về máy.', 'warning');
     }
   };
 
   const handleCopyPrompt = async () => {
-    const ok = await copyDeliverableCode(String(config.ai_prompt || ''), { filename: 'AI Prompt' });
-    if (copyPromptBtn && ok) {
-      const oldHtml = copyPromptBtn.innerHTML;
-      copyPromptBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Đã sao chép Prompt!';
-      setTimeout(() => { copyPromptBtn.innerHTML = oldHtml; }, 1600);
+    const ok = await copyDeliverableCode(String(config.ai_prompt || ''), { filename: 'AI Prompt', mime_type: 'text/plain' });
+    if (ok) {
+      showToast('Đã sao chép Prompt vào bộ nhớ tạm!', 'success');
+      if (copyPromptBtn) {
+        const oldHtml = copyPromptBtn.innerHTML;
+        copyPromptBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Đã sao chép Prompt!';
+        setTimeout(() => { copyPromptBtn.innerHTML = oldHtml; }, 1600);
+      }
+    } else {
+      showToast('Không thể sao chép tự động trên kết nối HTTP hiện tại.', 'warning');
     }
   };
 
