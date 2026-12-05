@@ -7,7 +7,7 @@
 // 3. Sử dụng hệ tiền tố .bht-*, font 3 tầng, và Event Delegation (data-action).
 // ====================================================================
 
-import { escapeHTML, isIdEqual } from '../utils/dom.js';
+import { escapeHTML, sanitizeUrl, isIdEqual } from '../utils/dom.js';
 import { buildDriveFolderUrl, getSessionAttendeeMssvs } from '../services/api/apiHelpers.js';
 
 /**
@@ -421,7 +421,7 @@ export function renderSubmissionRow(submission = {}, options = {}) {
   const isDriveUploading = rawDriveId === 'UPLOADING' || rawDriveId === 'PENDING_UPLOAD';
   const isDriveFailed = rawDriveId === 'UPLOAD_FAILED';
   const resolvedDriveUrl = buildDriveFolderUrl(rawDriveId);
-  const driveLink = escapeHTML(resolvedDriveUrl || '#');
+  const driveLink = escapeHTML(sanitizeUrl(resolvedDriveUrl || '#'));
   const rawFileName = String(s.file_name || 'Tệp nộp').trim();
   const cleanFileName = rawFileName.replace(/^\[?\d{6,15}\]?_+/, '').trim() || rawFileName;
   const fullTenFile = escapeHTML(rawFileName);
@@ -1924,7 +1924,7 @@ export function renderDocCard(doc = {}, options = {}) {
             </button>
           ` : ''}
           <a 
-            href="${linkDrive}" 
+            href="${escapeHTML(sanitizeUrl(linkDrive))}" 
             target="_blank" 
             rel="noopener noreferrer"
             class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-medium inline-flex items-center gap-1 hover:shadow-sm"

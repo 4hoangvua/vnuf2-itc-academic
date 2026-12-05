@@ -42,7 +42,7 @@ Mọi yêu cầu và phản hồi dù qua Supabase PostgREST, Google Apps Script
 
 ## 3. CACHE INVALIDATION & ĐỒNG BỘ ĐA TAB (SYNC ISOLATION)
 
-1. **Cấu hình Mutation:** Mọi thao tác thay đổi dữ liệu chung (Tạo/Sửa/Xóa buổi học, giao bài, nộp bài, duyệt đơn vắng) bắt buộc đăng ký vào `MUTATION_INVALIDATION_MAP` trong `api.js` để tự động làm mới cache các truy vấn liên quan.
+1. **Cấu hình Mutation & Cache:** Mọi thao tác thay đổi dữ liệu chung (Tạo/Sửa/Xóa buổi học, giao bài, nộp bài, duyệt đơn vắng) bắt buộc đăng ký vào `MUTATION_INVALIDATION_MAP` trong `apiConfig.js`; `STALE_TIME_MS` giữ ở `20000` ms kết hợp Realtime Sync phân luồng theo role (`isMemberContext()` tách khỏi Admin, lọc sớm `row.mssv`).
 2. **Cô lập Sync cá nhân (Individual Sync Isolation):**
    - Các hành động chỉ mang tính cá nhân cục bộ (như `recordQuizAnswer`, `toggleQuestionBookmark`, làm bài thi) **TUYỆT ĐỐI CẤM** phát `broadcastDataSync` (`bht_sync_event`).
    - Ngăn chặn triệt để hiện tượng reload view làm mất bài thi hoặc đóng modal phòng luyện tập Zen Focus của sinh viên.
@@ -54,7 +54,7 @@ Mọi yêu cầu và phản hồi dù qua Supabase PostgREST, Google Apps Script
 1. Mọi hàm thực hiện Mutation gửi dữ liệu lên API **bắt buộc** bọc trong khối `try ... finally`.
 2. Khối `finally` **bắt buộc** phục hồi trạng thái nút bấm (`setButtonLoading(btn, false)`) và mở lại input (`disabled = false`), chống treo giao diện vĩnh viễn khi mạng rớt hoặc backend báo lỗi.
 3. Tầng Form Delegation tự động chặn double-submit qua cờ `formEl.dataset.isSubmitting` và `actionEl.dataset.isActionBusy`.
-4. **Dev Bypass OTP:** Môi trường Dev/Localhost hỗ trợ mã OTP cố định (`888888`) để kiểm thử luồng đăng nhập nhanh chóng mà không cần gửi email thật qua GmailApp.
+4. **Khóa Dev/Mock & URL Override:** `isDevMode()`, `isMockMode()` (`?mock`), `syncEnvironmentOverridesFromUrl()` và Dev Helper chỉ hoạt động trên `isAllowedDevHost()` (`localhost`, `127.0.0.1`, `file://`, `anshin28.drayddns.com`), đồng thời validate chặt `supa_url` và `gas_url` (`script.google.com/macros/s/.../exec`).
 
 ---
 

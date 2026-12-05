@@ -4,6 +4,7 @@
 // ====================================================================
 
 import { callApi } from '../../services/api.js';
+import { sanitizeUrl } from '../../utils/dom.js';
 import { 
   appState, 
   uiActionLocks, 
@@ -32,7 +33,6 @@ import {
   matchesTopicCategory, 
   extractDynamicTopics 
 } from '../templates.js';
-import { loadAdminQuiz } from './adminQuiz.js';
 import { openProjectorMode, closeProjectorMode } from '../projector.js';
 import { paginate, renderPagination, resetPagination } from '../pagination.js';
 import { getLatestSubmissionsPerMember } from './adminSubmissions.js';
@@ -655,9 +655,9 @@ export function switchAdminSessionSubTab(tab) {
     }
   });
 
-  // Tự động tải dữ liệu trắc nghiệm cho Admin khi mở subtab quiz
+  // Tự động tải dữ liệu trắc nghiệm cho Admin khi mở subtab quiz (nạp lười)
   if (tab === 'quiz' && currentAdminActiveSessionId) {
-    loadAdminQuiz(currentAdminActiveSessionId);
+    import('./adminQuiz.js').then(q => q.loadAdminQuiz(currentAdminActiveSessionId)).catch(() => {});
   }
 }
 
@@ -856,7 +856,7 @@ export function renderDetailAbsenceList(session) {
     }
 
     const proofLink = a.evidence_link ? `
-      <a href="${escapeHtml(a.evidence_link)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent" title="Xem link minh chứng">
+      <a href="${escapeHtml(sanitizeUrl(a.evidence_link))}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent" title="Xem link minh chứng">
         <i class="fa-solid fa-arrow-up-right-from-square"></i>
       </a>
     ` : '<span class="text-ink-faint text-[11px]">—</span>';
@@ -986,7 +986,7 @@ export function openAdminReviewAbsenceModal(absenceId) {
   if (proofContentEl) {
     if (absence.evidence_link) {
       proofContentEl.innerHTML = `
-        <a href="${escapeHtml(absence.evidence_link)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-mono" title="Xem liên kết minh chứng">
+        <a href="${escapeHtml(sanitizeUrl(absence.evidence_link))}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs text-accent font-mono" title="Xem liên kết minh chứng">
           <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Xem minh chứng
         </a>
       `;

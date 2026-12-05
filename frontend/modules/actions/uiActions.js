@@ -2,7 +2,7 @@
 // ACTION REGISTRY: UI CHUNG, AUTH OTP, ZALO, DEV HELPER & PHÂN TRANG
 // ====================================================================
 
-import { isMockMode, toggleMockMode, clearToken } from '../../services/api.js';
+import { isMockMode, toggleMockMode, clearToken, isAllowedDevHost } from '../../services/api.js';
 import { store, showToast, hideToast, showView, toggleTheme, toggleSidebar } from '../ui.js';
 import {
   handlePasswordLogin,
@@ -53,11 +53,13 @@ export const UI_ACTIONS = {
 
   // --- DEV HELPER ACTIONS ---
   'toggle-dev-mock': () => {
+    if (!isAllowedDevHost()) return;
     const next = toggleMockMode();
     showToast(`Đã chuyển sang chế độ: ${next ? 'Mock Data (Local)' : 'Live Google Apps Script'}`, 'info');
     setTimeout(() => location.reload(), 400);
   },
   'quick-switch-role': () => {
+    if (!isAllowedDevHost()) return;
     const user = store.getState('user');
     const isAdmin = Boolean(user && user.role === 'admin');
     const targetMssv = isAdmin ? '2351120015' : '2251120001';
@@ -70,11 +72,13 @@ export const UI_ACTIONS = {
     setTimeout(() => location.reload(), 300);
   },
   'toggle-dev-banner-collapse': () => {
+    if (!isAllowedDevHost()) return;
     const isCollapsed = localStorage.getItem('bht_dev_collapsed') === 'true';
     localStorage.setItem('bht_dev_collapsed', (!isCollapsed).toString());
     _devBannerRenderer();
   },
   'copy-mock-data': async () => {
+    if (!isAllowedDevHost()) return;
     try {
       const mockStr = localStorage.getItem('bht_mock_store') || '';
       await navigator.clipboard.writeText(mockStr);
@@ -84,6 +88,7 @@ export const UI_ACTIONS = {
     }
   },
   'paste-mock-data': async () => {
+    if (!isAllowedDevHost()) return;
     try {
       const text = await navigator.clipboard.readText();
       if (!text || !text.startsWith('{')) {

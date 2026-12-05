@@ -13,8 +13,8 @@ export const API_CONFIG = {
   // Thời gian sống tối đa của Cache Stale-While-Revalidate (10 phút)
   CACHE_TTL_MS: 10 * 60 * 1000,
 
-  // Thời gian dữ liệu được xem là tươi mới (0 = luôn kiểm tra ngầm dữ liệu mới từ Supabase mỗi lần tải)
-  STALE_TIME_MS: 0,
+  // Thời gian dữ liệu được xem là tươi mới (20 giây, kết hợp Realtime Sync & MUTATION_INVALIDATION_MAP)
+  STALE_TIME_MS: 20000,
 
   // Số lần thử lại tối đa khi gặp sự cố mạng hoặc LOCK_TIMEOUT
   MAX_RETRIES: 4,
@@ -59,7 +59,7 @@ export const API_CONFIG = {
 export const SUPABASE_CONFIG = {
   DEFAULT_URL: 'https://bsvjxeftapedmkfctqtc.supabase.co',
   DEFAULT_ANON_KEY: 'sb_publishable_uO_aUdqPEJmVu3lD_JNJEw_2b-K_Xsq',
-  CDN_URL: 'https://esm.sh/@supabase/supabase-js@2',
+  CDN_URL: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm',
 
   // Các Action được phân luồng đọc siêu tốc từ Supabase
   READ_ACTIONS: [

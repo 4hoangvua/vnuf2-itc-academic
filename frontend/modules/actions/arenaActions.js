@@ -2,16 +2,16 @@
 // ACTION REGISTRY: ĐẤU TRƯỜNG REALTIME 2.5D & CAMERA CONTROLLER
 // ====================================================================
 
-import { getMember, getAdmin, getArenaHost, getArenaCam } from './loaders.js';
+import { getMemberArena, getArenaHost, getArenaCam } from './loaders.js';
 
 export const ARENA_ACTIONS = {
-  'join-realtime-arena': (el, ev, ds) => getMember().then(m => m.joinRealtimeQuizArena(ds.sessionId, ds.quizId)),
-  'leave-realtime-arena': () => getMember().then(m => m.leaveRealtimeQuizArena()),
-  'select-arena-choice': (el, ev, ds) => getMember().then(m => m.submitRealtimeArenaAnswer(Number(ds.choiceIndex))),
-  'member-select-arena-avatar': (el, ev, ds) => getMember().then(m => m.setMemberArenaAvatar(ds.avatarId)),
-  'member-select-arena-seat': (el, ev, ds) => getMember().then(m => m.selectMemberArenaSeat(ds.seatIndex)),
-  'member-send-arena-reaction': (el, ev, ds) => getMember().then(m => m.sendMemberArenaReaction(ds.reaction)),
-  'member-toggle-arena-sound': () => getMember().then(m => m.memberToggleArenaSound()),
+  'join-realtime-arena': (el, ev, ds) => getMemberArena().then(m => m.joinRealtimeQuizArena(ds.sessionId, ds.quizId)),
+  'leave-realtime-arena': () => getMemberArena().then(m => m.leaveRealtimeQuizArena()),
+  'select-arena-choice': (el, ev, ds) => getMemberArena().then(m => m.submitRealtimeArenaAnswer(Number(ds.choiceIndex))),
+  'member-select-arena-avatar': (el, ev, ds) => getMemberArena().then(m => m.setMemberArenaAvatar(ds.avatarId)),
+  'member-select-arena-seat': (el, ev, ds) => getMemberArena().then(m => m.selectMemberArenaSeat(ds.seatIndex)),
+  'member-send-arena-reaction': (el, ev, ds) => getMemberArena().then(m => m.sendMemberArenaReaction(ds.reaction)),
+  'member-toggle-arena-sound': () => getMemberArena().then(m => m.memberToggleArenaSound()),
   'arena-toggle-fullscreen': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaFullscreen(ds.arenaRole)),
   'arena-toggle-leaderboard': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaLeaderboard(ds.arenaRole)),
   'arena-toggle-controls': (el, ev, ds) => getArenaCam().then(c => c.toggleArenaControls(ds.arenaRole)),
@@ -19,12 +19,12 @@ export const ARENA_ACTIONS = {
   'arena-toggle-question-peek': (el, ev, ds) => (
     ds.arenaRole === 'admin'
       ? getArenaHost().then(h => h.adminHandleToggleQuestionPeek())
-      : getMember().then(m => m.memberHandleToggleQuestionPeek())
+      : getMemberArena().then(m => m.memberHandleToggleQuestionPeek())
   ),
   'arena-projector-zoom': (el, ev, ds) => (
     ds.arenaRole === 'admin'
       ? getArenaHost().then(h => h.adminToggleProjectorZoom(true))
-      : getMember().then(m => m.memberOpenProjectorZoom())
+      : getMemberArena().then(m => m.memberOpenProjectorZoom())
   ),
   'arena-camera-zoom-in': (el, ev, ds) => getArenaCam().then(c => c.zoomArenaCamera(ds.arenaRole, 0.15)),
   'arena-camera-zoom-out': (el, ev, ds) => getArenaCam().then(c => c.zoomArenaCamera(ds.arenaRole, -0.15)),
@@ -43,16 +43,16 @@ export const ARENA_ACTIONS = {
   'host-toggle-pause': () => getArenaHost().then(h => h.adminTogglePauseArena()),
   'host-save-arena-rewards': (el) => getArenaHost().then(h => h.adminSaveAndRewardArena(el)),
   'host-set-arena-theme': () => {},
-  'arena-host-start-question': () => getMember().then(m => m.hostBroadcastNextQuestion()),
-  'arena-host-reveal': () => getMember().then(m => m.hostBroadcastReveal()),
-  'arena-host-finish': () => getMember().then(m => m.hostBroadcastFinish()),
-  'arena-host-announce-time': () => getAdmin().then(a => a.adminAnnounceArenaTime()),
-  'arena-host-remind': () => getAdmin().then(a => a.adminRemindArenaClass()),
-  'arena-host-explain': () => getAdmin().then(a => a.adminExplainArenaAnswer()),
+  'arena-host-start-question': () => getMemberArena().then(m => m.hostBroadcastNextQuestion()),
+  'arena-host-reveal': () => getMemberArena().then(m => m.hostBroadcastReveal()),
+  'arena-host-finish': () => getMemberArena().then(m => m.hostBroadcastFinish()),
+  'arena-host-announce-time': () => getArenaHost().then(a => a.adminAnnounceArenaTime()),
+  'arena-host-remind': () => getArenaHost().then(a => a.adminRemindArenaClass()),
+  'arena-host-explain': () => getArenaHost().then(a => a.adminExplainArenaAnswer()),
   'arena-close-leaderboard-overlay': (el) => (
     (el && el.dataset && el.dataset.arenaRole === 'admin')
-      ? getAdmin().then(a => a.adminCloseLeaderboardOverlay())
-      : getMember().then(m => m.memberCloseLeaderboardOverlay())
+      ? getArenaHost().then(a => a.adminCloseLeaderboardOverlay())
+      : getMemberArena().then(m => m.memberCloseLeaderboardOverlay())
   )
 };
 

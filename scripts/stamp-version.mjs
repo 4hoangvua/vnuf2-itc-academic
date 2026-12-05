@@ -73,6 +73,14 @@ helpersSrc = helpersSrc.replace(
 );
 fs.writeFileSync(apiHelpersPath, helpersSrc, 'utf-8');
 
+// 2b. Update frontend/sw.js (if present)
+const swPath = path.join(ROOT, 'frontend', 'sw.js');
+if (fs.existsSync(swPath)) {
+  let swSrc = fs.readFileSync(swPath, 'utf-8');
+  swSrc = swSrc.replace(/const APP_VERSION = '[^']+';/, `const APP_VERSION = '${nextVersion}';`);
+  fs.writeFileSync(swPath, swSrc, 'utf-8');
+}
+
 // 3. Update test_core.mjs assertion
 let testCoreSrc = fs.readFileSync(testCorePath, 'utf-8');
 testCoreSrc = testCoreSrc.replace(

@@ -25,7 +25,6 @@ import {
   renderWeeklyQuestHubHtml 
 } from '../templates.js';
 import { initDragScroll, isIdEqual, escapeHTML } from '../../utils/dom.js';
-import { loadMemberQuiz, memberQuizProfile } from './memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from '../pagination.js';
 import { getCurrentMemberUser, switchMemberTab, loadMemberData, refreshMemberData } from '../member.js';
 
@@ -299,8 +298,8 @@ export function renderMemberWeeklyQuests() {
   } catch (e) {}
 
   // 4. Streak (SSOT từ member_wallets)
-  const quizProfile = appState.quizProfile || memberQuizProfile;
-  const rawStreak = quizProfile?.streak_days ?? memberQuizProfile?.streak_days ?? user?.streak_days ?? 0;
+  const quizProfile = appState.quizProfile || null;
+  const rawStreak = quizProfile?.streak_days ?? user?.streak_days ?? 0;
   const streakDays = Math.max(0, Number(rawStreak) || 0);
 
   const quests = [
@@ -353,7 +352,7 @@ export function renderMemberWeeklyQuests() {
   const canClaimAll = claimableQuests.length > 0;
 
   // SSOT từ Supabase (appState.quizProfile / appState.user), không dùng Math.max với localStorage
-  const rawCoins = quizProfile?.coins_balance ?? memberQuizProfile?.coins_balance ?? user?.coins_balance ?? 0;
+  const rawCoins = quizProfile?.coins_balance ?? user?.coins_balance ?? 0;
   const coins = Math.max(0, Number(rawCoins) || 0);
 
   hubEl.innerHTML = renderWeeklyQuestHubHtml({
@@ -393,8 +392,8 @@ export async function handleClaimWeeklyQuests(btnEl) {
     : memberSubs;
   const hasSubmitted = relevantSubs.length > 0;
 
-  const quizProfile = appState.quizProfile || memberQuizProfile;
-  const streakDays = Math.max(0, Number(quizProfile?.streak_days ?? memberQuizProfile?.streak_days ?? user?.streak_days ?? 0) || 0);
+  const quizProfile = appState.quizProfile || null;
+  const streakDays = Math.max(0, Number(quizProfile?.streak_days ?? user?.streak_days ?? 0) || 0);
 
   const newlyClaimed = [];
   let addedCoins = 0;
@@ -444,13 +443,12 @@ export async function handleClaimWeeklyQuests(btnEl) {
 
     const serverData = (apiRes && apiRes.data && typeof apiRes.data === 'object') ? apiRes.data : null;
     const serverBalance = Number(serverData?.new_balance ?? serverData?.coins_balance ?? apiRes?.newBalance);
-    const currentCoins = Math.max(0, Number(quizProfile?.coins_balance ?? memberQuizProfile?.coins_balance ?? user?.coins_balance ?? 0) || 0);
+    const currentCoins = Math.max(0, Number(quizProfile?.coins_balance ?? user?.coins_balance ?? 0) || 0);
     const newTotal = Number.isFinite(serverBalance) ? serverBalance : (currentCoins + addedCoins);
 
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(`bht_coins_${mssv}`, String(newTotal));
     }
-    if (memberQuizProfile) memberQuizProfile.coins_balance = newTotal;
     if (appState.quizProfile) appState.quizProfile.coins_balance = newTotal;
     if (user) user.coins_balance = newTotal;
     if (appState.user && String(appState.user.mssv || '').trim().toUpperCase() === mssv) {
@@ -1021,9 +1019,9 @@ export function switchMemberSessionSubTab(tab, updateHash = true) {
     }
   });
 
-  // Tự động tải dữ liệu trắc nghiệm khi mở tab Quiz
+  // Tự động tải dữ liệu trắc nghiệm khi mở tab Quiz (nạp lười)
   if (targetTab === 'quiz' && currentMemberDetailSessionId) {
-    loadMemberQuiz(currentMemberDetailSessionId);
+    import('./memberQuiz.js').then(q => q.loadMemberQuiz(currentMemberDetailSessionId)).catch(() => {});
   }
 }
 

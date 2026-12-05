@@ -2,13 +2,13 @@
 > Đọc file này đầu tiên để định vị file và lược đồ mà không cần quét toàn bộ repo.
 
 ## 1. Cấu trúc Frontend (`frontend/` — Vanilla ES Modules, Zero Bundler)
-- `index.html`, `_headers`: App Shell, Cloudflare Pages cache/security headers, cache-busting `?v=YYYYMMDD_vX`.
+- `index.html`, `manifest.json`, `sw.js`, `_headers`: App Shell PWA, Service Worker, Cloudflare Pages headers, cache-busting `?v=YYYYMMDD_vX`.
 - `css/`:
   - `tokens.css`: Design Tokens Light/Dark (`:root`, `html.dark`).
   - `tailwind.css`, `styles.css`: Tailwind build tĩnh (`npm run build:css` từ `tailwind.input.css`) & Base components (`.bht-btn*`, `.bht-input`, `.bht-card`, `.bht-table`, `.bht-nav-item`).
   - `campaigns.css`, `arena.css`, `visualLab.css`: CSS chuyên biệt nạp lười qua `ensureStylesheetLoaded()`.
 - `app.js` & `modules/actions/`: Bootstrap & Modular Action Registry (`index.js`, `loaders.js`, `uiActions.js`, `memberActions.js`, `arenaActions.js`, `adminActions.js`, `visualLabActions.js`).
-- `types.js`, `utils/dom.js`, `utils/sound.js`: JSDoc `snake_case`, `escapeHTML`, `isIdEqual`, `formatForDateTimeLocal`, `normalizeDateTimeToVN` (`+07:00`).
+- `types.js`, `utils/dom.js`, `utils/sound.js`: JSDoc `snake_case`, `escapeHTML`, `sanitizeUrl`, `isIdEqual`, `formatForDateTimeLocal`, `normalizeDateTimeToVN` (`+07:00`).
 - `modules/store.js`, `modules/ui.js`, `modules/pagination.js`, `modules/skeleton.js`, `modules/projector.js`, `modules/zaloHelper.js`: Reactive Store (`appState`), khóa double-click, phân trang, máy chiếu PIN.
 - `modules/auth.js`, `modules/gift2010.js`, `modules/arenaCamera.js`: Đăng nhập OTP Supabase JWT, quà chiến dịch, Camera Pan/Zoom 2.5D.
 - `modules/admin.js` & `modules/admin/`:
@@ -21,7 +21,7 @@
 - `data/visual-lab/*.json` & `assets/audio/<lesson_id>-tour.mp3`: Kho bài học JSON tĩnh 3 chế độ & Audio-Guided Tour.
 - `modules/templates.js` & `modules/templates/`: `quizTemplates.js`, `arenaClassroomTemplates.js`, `mapTemplates.js`, `campaignTemplates.js` (100% `escapeHTML`, `data-action`).
 - `views/admin.html`, `views/member.html`, `views/auth.html`: Nạp lười qua `services/viewLoader.js` (`ensureViewLoaded`, `ensureStylesheetLoaded`).
-- `services/api.js` & `services/api/`: `apiConfig.js`, `apiHelpers.js`, `apiCache.js`, `domains/` (`attendanceApi.js`, `tasksDocsApi.js`, `quizzesApi.js`, `membersGamificationApi.js`).
+- `services/api.js` & `services/api/`: `apiConfig.js`, `apiHelpers.js` (`isAllowedDevHost`), `apiCache.js`, `domains/` (`attendanceApi.js`, `tasksDocsApi.js`, `quizzesApi.js`, `membersGamificationApi.js`).
 - `services/mockData.js`, `services/realtimeSync.js`, `services/seedSupabaseV2.js`, `services/visualLabLessons.js`: Mock offline `snake_case`, kênh Realtime `postgres_changes`, seed lịch sử, dữ liệu bài học Visual Lab.
 
 ## 2. Cấu trúc Google Utility Gateway (`gas-backend/` — Chỉ phục vụ tiện ích Google)

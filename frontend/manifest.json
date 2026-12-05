@@ -1,0 +1,26 @@
+{
+  "name": "Cổng Quản Lý Ban Học Thuật - CLB Tin Học VNUF2",
+  "short_name": "BHT VNUF2",
+  "description": "Cổng học tập, điểm danh, nộp bài, trắc nghiệm và Phòng Lab Trực Quan CLB Tin học VNUF2.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F6256",
+  "background_color": "#F8FAFC",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./assets/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

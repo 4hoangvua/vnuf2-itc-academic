@@ -147,14 +147,62 @@ export function getLocalCache(key, acceptExpired = false) {
   }
 }
 
+const MAX_RAM_CACHE_ENTRIES = 50;
+
 /**
- * Lưu dữ liệu vào RAM Cache trong phiên tab hiện tại (không ghi xuống localStorage)
+ * Xóa bớt các khóa cache cũ nhất theo timestamp (LRU/FIFO) để chống tràn bộ nhớ hoặc QuotaExceededError
+ */
+function evictOldestCacheEntries(targetSize = MAX_RAM_CACHE_ENTRIES) {
+  while (ramApiCache.size >= targetSize) {
+    let oldestKey = null;
+    let oldestTs = Infinity;
+    for (const [k, v] of ramApiCache.entries()) {
+      const ts = Number(v && v.timestamp) || 0;
+      if (ts < oldestTs) {
+        oldestTs = ts;
+        oldestKey = k;
+      }
+    }
+    if (!oldestKey) break;
+    ramApiCache.delete(oldestKey);
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const legacy = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('bht_cache_')) legacy.push(k);
+      }
+      legacy.forEach(k => safeStorage.removeItem(k));
+    } catch (_) {}
+  }
+}
+
+/**
+ * Lưu dữ liệu vào RAM Cache trong phiên tab hiện tại (có giới hạn tối đa 50 khóa & chống QuotaExceededError)
  */
 export function setLocalCache(key, data) {
   if (!data || typeof data !== 'object' || data.success !== true) return;
-  ramApiCache.set(key, {
-    v: CACHE_SCHEMA_VERSION,
-    timestamp: Date.now(),
-    data: data
-  });
+  try {
+    if (!ramApiCache.has(key) && ramApiCache.size >= MAX_RAM_CACHE_ENTRIES) {
+      evictOldestCacheEntries(MAX_RAM_CACHE_ENTRIES);
+    }
+    ramApiCache.delete(key);
+    ramApiCache.set(key, {
+      v: CACHE_SCHEMA_VERSION,
+      timestamp: Date.now(),
+      data: data
+    });
+  } catch (err) {
+    if (err && err.name === 'QuotaExceededError') {
+      evictOldestCacheEntries(Math.floor(MAX_RAM_CACHE_ENTRIES / 2));
+      try {
+        ramApiCache.set(key, {
+          v: CACHE_SCHEMA_VERSION,
+          timestamp: Date.now(),
+          data: data
+        });
+      } catch (_) {}
+    }
+  }
 }

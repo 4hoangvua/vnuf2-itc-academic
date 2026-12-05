@@ -82,29 +82,35 @@ async function handleSessionPostgresChange(payload) {
   }
 
   scheduleDebounced('attendance_sessions', 250, async () => {
-    const [res, memberMod, memberSessMod, adminSessMod] = await Promise.all([
-      callApi('getAttendanceSessions', {}, { skipCache: true }),
-      import('../modules/member.js'),
-      import('../modules/member/memberSessions.js'),
-      import('../modules/admin/adminSessions.js')
-    ]);
-    if (!res || !res.success) return;
-
-    const nextList = res.data || [];
-    if (!isDataEqual(appState.attendance, nextList)) {
-      appState.attendance = nextList;
-    }
-    markDataSynced();
-
-    const quizMod = await import('../modules/member/memberQuiz.js');
-    if (quizMod.isTakingMemberQuiz || (quizMod.isMemberInRealtimeArena && quizMod.isMemberInRealtimeArena())) return;
-
-    if (isMemberContext()) {
+    if (appState._isTakingMemberQuiz || appState._isArenaConnected) return;
+    const isMember = isMemberContext();
+    if (isMember) {
+      const [res, memberMod, memberSessMod] = await Promise.all([
+        callApi('getAttendanceSessions', {}, { skipCache: true }),
+        import('../modules/member.js'),
+        import('../modules/member/memberSessions.js')
+      ]);
+      if (!res || !res.success) return;
+      const nextList = res.data || [];
+      if (!isDataEqual(appState.attendance, nextList)) {
+        appState.attendance = nextList;
+      }
+      markDataSynced();
       memberMod.renderMemberDashboard();
       if (memberSessMod.currentMemberDetailSessionId && isIdEqual(memberSessMod.currentMemberDetailSessionId, newRow.id)) {
         memberSessMod.openMemberSessionDetail(memberSessMod.currentMemberDetailSessionId, false);
       }
     } else {
+      const [res, adminSessMod] = await Promise.all([
+        callApi('getAttendanceSessions', {}, { skipCache: true }),
+        import('../modules/admin/adminSessions.js')
+      ]);
+      if (!res || !res.success) return;
+      const nextList = res.data || [];
+      if (!isDataEqual(appState.attendance, nextList)) {
+        appState.attendance = nextList;
+      }
+      markDataSynced();
       adminSessMod.renderAdminAttendanceGrid();
       if (adminSessMod.currentAdminActiveSessionId && isIdEqual(adminSessMod.currentAdminActiveSessionId, newRow.id)) {
         adminSessMod.openAdminSessionDetail(adminSessMod.currentAdminActiveSessionId, false);
@@ -213,38 +219,46 @@ async function handleAttendeePostgresChange(payload) {
   if (eventType !== 'INSERT' && eventType !== 'UPDATE' && eventType !== 'DELETE') return;
 
   const row = (eventType === 'DELETE' ? payload.old : payload.new) || {};
+  const isMember = isMemberContext();
+  const myMssv = String((appState.user && appState.user.mssv) || '').trim().toUpperCase();
+  const rowMssv = String(row.mssv || '').trim().toUpperCase();
+
+  // Chống Thundering Herd: Member không tự fetch lại toàn bộ danh sách nếu sự kiện thuộc về MSSV khác
+  if (isMember && rowMssv && myMssv && rowMssv !== myMssv) return;
+
   invalidateCache(['getAttendanceSessions', 'getSessionAttendees', 'getAppInitData']);
 
   scheduleDebounced('session_attendees', 400, async () => {
-    const [res, memberMod, memberSessMod, adminMod, adminSessMod] = await Promise.all([
-      callApi('getAttendanceSessions', {}, { skipCache: true }),
-      import('../modules/member.js'),
-      import('../modules/member/memberSessions.js'),
-      import('../modules/admin.js'),
-      import('../modules/admin/adminSessions.js')
-    ]);
-    if (!res || !res.success) return;
-
-    const nextList = res.data || [];
-    if (!isDataEqual(appState.attendance, nextList)) {
-      appState.attendance = nextList;
-    }
-    markDataSynced();
-
-    const quizMod = await import('../modules/member/memberQuiz.js');
-    if (quizMod.isTakingMemberQuiz || (quizMod.isMemberInRealtimeArena && quizMod.isMemberInRealtimeArena())) return;
-
+    if (appState._isTakingMemberQuiz || appState._isArenaConnected) return;
     if (isMemberContext()) {
-      const myMssv = String((appState.user && appState.user.mssv) || '').trim().toUpperCase();
-      const rowMssv = String(row.mssv || '').trim().toUpperCase();
-      if (!rowMssv || rowMssv === myMssv) {
-        memberMod.renderMemberDashboard();
-        if (memberSessMod.currentMemberDetailSessionId &&
-            (!row.session_id || isIdEqual(memberSessMod.currentMemberDetailSessionId, row.session_id))) {
-          memberSessMod.openMemberSessionDetail(memberSessMod.currentMemberDetailSessionId, false);
-        }
+      const [res, memberMod, memberSessMod] = await Promise.all([
+        callApi('getAttendanceSessions', {}, { skipCache: true }),
+        import('../modules/member.js'),
+        import('../modules/member/memberSessions.js')
+      ]);
+      if (!res || !res.success) return;
+      const nextList = res.data || [];
+      if (!isDataEqual(appState.attendance, nextList)) {
+        appState.attendance = nextList;
+      }
+      markDataSynced();
+      memberMod.renderMemberDashboard();
+      if (memberSessMod.currentMemberDetailSessionId &&
+          (!row.session_id || isIdEqual(memberSessMod.currentMemberDetailSessionId, row.session_id))) {
+        memberSessMod.openMemberSessionDetail(memberSessMod.currentMemberDetailSessionId, false);
       }
     } else {
+      const [res, adminMod, adminSessMod] = await Promise.all([
+        callApi('getAttendanceSessions', {}, { skipCache: true }),
+        import('../modules/admin.js'),
+        import('../modules/admin/adminSessions.js')
+      ]);
+      if (!res || !res.success) return;
+      const nextList = res.data || [];
+      if (!isDataEqual(appState.attendance, nextList)) {
+        appState.attendance = nextList;
+      }
+      markDataSynced();
       adminSessMod.renderAdminAttendanceGrid();
       adminMod.updateAdminStats();
       if (adminSessMod.currentAdminActiveSessionId &&
@@ -267,9 +281,12 @@ async function handleSubmissionPostgresChange(payload) {
   const myMssv = String((appState.user && appState.user.mssv) || '').trim().toUpperCase();
   const rowMssv = String((newRow.mssv || oldRow.mssv) || '').trim().toUpperCase();
 
+  const isMember = isMemberContext();
+  if (isMember && rowMssv && myMssv && rowMssv !== myMssv) return;
+
   invalidateCache(['getAllSubmissions', 'getMemberSubmissions', 'getAllTasks']);
 
-  if (isMemberContext() && eventType === 'UPDATE' && myMssv && rowMssv === myMssv && oldRow.status !== newRow.status) {
+  if (isMember && eventType === 'UPDATE' && myMssv && rowMssv === myMssv && oldRow.status !== newRow.status) {
     if (newRow.status === 'approved') {
       showToast('🎉 Bài nộp của bạn đã được Admin duyệt Đạt!', 'success');
     } else if (newRow.status === 'rejected') {
@@ -278,33 +295,37 @@ async function handleSubmissionPostgresChange(payload) {
   }
 
   scheduleDebounced('submissions', 400, async () => {
-    const res = await callApi('getAllSubmissions', {}, { skipCache: true });
-    if (!res || !res.success) return;
-
-    const nextSubs = res.data || [];
-    if (!isDataEqual(appState.submissions, nextSubs)) {
-      appState.submissions = nextSubs;
-    }
-    markDataSynced();
-
-    const quizMod = await import('../modules/member/memberQuiz.js');
-    if (quizMod.isTakingMemberQuiz || (quizMod.isMemberInRealtimeArena && quizMod.isMemberInRealtimeArena())) return;
+    if (appState._isTakingMemberQuiz || appState._isArenaConnected) return;
 
     if (isMemberContext()) {
-      const [memberMod, memberSessMod] = await Promise.all([
+      const [res, memberMod, memberSessMod] = await Promise.all([
+        callApi('getMemberSubmissions', myMssv ? { mssv: myMssv } : {}, { skipCache: true }),
         import('../modules/member.js'),
         import('../modules/member/memberSessions.js')
       ]);
+      if (!res || !res.success) return;
+      const nextSubs = res.data || [];
+      if (!isDataEqual(appState.submissions, nextSubs)) {
+        appState.submissions = nextSubs;
+      }
+      markDataSynced();
       memberMod.renderMemberDashboard();
       if (memberSessMod.currentMemberDetailSessionId) {
         memberSessMod.openMemberSessionDetail(memberSessMod.currentMemberDetailSessionId, false);
       }
     } else {
-      const [adminMod, adminSubMod, adminSessMod] = await Promise.all([
+      const [res, adminMod, adminSubMod, adminSessMod] = await Promise.all([
+        callApi('getAllSubmissions', {}, { skipCache: true }),
         import('../modules/admin.js'),
         import('../modules/admin/adminSubmissions.js'),
         import('../modules/admin/adminSessions.js')
       ]);
+      if (!res || !res.success) return;
+      const nextSubs = res.data || [];
+      if (!isDataEqual(appState.submissions, nextSubs)) {
+        appState.submissions = nextSubs;
+      }
+      markDataSynced();
       adminSubMod.renderAdminSubmissionsTable();
       adminMod.updateAdminStats();
       if (adminSessMod.currentAdminActiveSessionId) {
@@ -326,9 +347,12 @@ async function handleAbsencePostgresChange(payload) {
   const myMssv = String((appState.user && appState.user.mssv) || '').trim().toUpperCase();
   const rowMssv = String((newRow.mssv || oldRow.mssv) || '').trim().toUpperCase();
 
-  invalidateCache(['getAllAbsenceRequests', 'getAttendanceSessions', 'getAppInitData']);
+  const isMember = isMemberContext();
+  if (isMember && rowMssv && myMssv && rowMssv !== myMssv) return;
 
-  if (isMemberContext() && eventType === 'UPDATE' && myMssv && rowMssv === myMssv && oldRow.status !== newRow.status) {
+  invalidateCache(['getAllAbsenceRequests', 'getMemberAbsenceRequests', 'getAttendanceSessions', 'getAppInitData']);
+
+  if (isMember && eventType === 'UPDATE' && myMssv && rowMssv === myMssv && oldRow.status !== newRow.status) {
     if (newRow.status === 'approved') {
       showToast('✅ Đơn xin vắng của bạn đã được duyệt!', 'success');
     } else if (newRow.status === 'rejected') {
@@ -337,32 +361,36 @@ async function handleAbsencePostgresChange(payload) {
   }
 
   scheduleDebounced('absence_requests', 400, async () => {
-    const res = await callApi('getAllAbsenceRequests', {}, { skipCache: true });
-    if (!res || !res.success) return;
-
-    const nextAbs = res.data || [];
-    if (!isDataEqual(appState.absences, nextAbs)) {
-      appState.absences = nextAbs;
-    }
-    markDataSynced();
-
-    const quizMod = await import('../modules/member/memberQuiz.js');
-    if (quizMod.isTakingMemberQuiz || (quizMod.isMemberInRealtimeArena && quizMod.isMemberInRealtimeArena())) return;
+    if (appState._isTakingMemberQuiz || appState._isArenaConnected) return;
 
     if (isMemberContext()) {
-      const [memberMod, memberSessMod] = await Promise.all([
+      const [res, memberMod, memberSessMod] = await Promise.all([
+        callApi('getMemberAbsenceRequests', myMssv ? { mssv: myMssv } : {}, { skipCache: true }),
         import('../modules/member.js'),
         import('../modules/member/memberSessions.js')
       ]);
+      if (!res || !res.success) return;
+      const nextAbs = res.data || [];
+      if (!isDataEqual(appState.absences, nextAbs)) {
+        appState.absences = nextAbs;
+      }
+      markDataSynced();
       memberMod.renderMemberDashboard();
       if (memberSessMod.currentMemberDetailSessionId) {
         memberSessMod.openMemberSessionDetail(memberSessMod.currentMemberDetailSessionId, false);
       }
     } else {
-      const [adminMod, adminSessMod] = await Promise.all([
+      const [res, adminMod, adminSessMod] = await Promise.all([
+        callApi('getAllAbsenceRequests', {}, { skipCache: true }),
         import('../modules/admin.js'),
         import('../modules/admin/adminSessions.js')
       ]);
+      if (!res || !res.success) return;
+      const nextAbs = res.data || [];
+      if (!isDataEqual(appState.absences, nextAbs)) {
+        appState.absences = nextAbs;
+      }
+      markDataSynced();
       adminSessMod.renderAdminAttendanceGrid();
       adminMod.updateAdminStats();
       if (adminSessMod.currentAdminActiveSessionId) {

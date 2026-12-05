@@ -18,9 +18,9 @@ description: Quy trình kiểm tra toàn diện trước khi deploy hệ thống
 | **Toàn vẹn dữ liệu Supabase Live** | 0 orphan records, đủ 16 bảng + 4 views + 6 RPC | `npm run verify:live` |
 | **Bảo mật Khóa & JWT** | `frontend/` chỉ chứa `anon` key; GAS cấu hình `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` và tắt `ALLOW_DEV_OTP` (`'false'`) | Kiểm tra ScriptProperties GAS |
 | **Chính sách RLS & Triggers V2.2** | Đã chạy `supabase/02_rls_policies.sql` & `supabase/migrations/` (ẩn `pin_code`/`email`, RPC xác thực `jwt_mssv()`/`jwt_is_admin()`, 3 trigger khóa `coins_balance`/`submissions`/`quiz_results`) | Supabase SQL Editor |
-| **Chống XSS & Event Delegation** | 0 `onclick` inline, 0 `window.*`, 100% biến động bọc `escapeHTML()` | Tự động kiểm tra trong `test_audit_v22.mjs` |
+| **Chống XSS & Event Delegation** | 0 `onclick` inline, 0 `window.*`, 100% biến động bọc `escapeHTML()` & `href` động qua `sanitizeUrl()` | Tự động kiểm tra trong `test_audit_v22.mjs` |
 | **CSS Tĩnh & Bảo mật Auth** | Đã build `frontend/css/tailwind.css` (`npm run build:css`) và tắt Public Signups trên Supabase Auth | `npm run build:css` & Supabase Auth Settings |
-| **Cloudflare Pages `_headers` & Cache Busting** | `_headers` cấu hình `no-cache` HTML, `must-revalidate` JS/CSS, `immutable` `/assets/*`, security headers; chạy `npm run stamp:version` đồng bộ `TARGET_VER`, `APP_VERSION` và `test_core.mjs` | `npm run stamp:version` |
+| **Cloudflare Pages `_headers` & Cache Busting** | `_headers` cấu hình `CSP`, `X-Frame-Options: DENY`, `no-cache` HTML, `must-revalidate` JS/CSS, `immutable` `/assets/*`; khóa `isAllowedDevHost()` không cho `?dev=1`/`?mock` chạy trên Production; chạy `npm run stamp:version` | `npm run stamp:version` |
 
 ---
 

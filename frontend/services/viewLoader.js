@@ -15,6 +15,7 @@ const VIEW_PATHS = {
 };
 
 const viewCache = new Map();
+const inFlightViewRequests = new Map();
 const mountedViews = new Set();
 const loadedStylesheets = new Set();
 
@@ -50,25 +51,35 @@ export async function fetchViewHtml(viewKey) {
   if (viewCache.has(viewKey)) {
     return viewCache.get(viewKey);
   }
+  if (inFlightViewRequests.has(viewKey)) {
+    return inFlightViewRequests.get(viewKey);
+  }
 
   const path = VIEW_PATHS[viewKey];
   if (!path) {
     throw new Error(`Đường dẫn view không hợp lệ: "${viewKey}"`);
   }
 
-  try {
-    const versionSuffix = encodeURIComponent(APP_VERSION || 'v1');
-    const response = await fetch(`${path}?v=${versionSuffix}`, { cache: 'default' });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status} khi tải view "${path}"`);
+  const reqPromise = (async () => {
+    try {
+      const versionSuffix = encodeURIComponent(APP_VERSION || 'v1');
+      const response = await fetch(`${path}?v=${versionSuffix}`, { cache: 'default' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} khi tải view "${path}"`);
+      }
+      const html = await response.text();
+      viewCache.set(viewKey, html);
+      return html;
+    } catch (err) {
+      console.error(`Lỗi khi tải view partial [${viewKey}]:`, err);
+      throw err;
+    } finally {
+      inFlightViewRequests.delete(viewKey);
     }
-    const html = await response.text();
-    viewCache.set(viewKey, html);
-    return html;
-  } catch (err) {
-    console.error(`Lỗi khi tải view partial [${viewKey}]:`, err);
-    throw err;
-  }
+  })();
+
+  inFlightViewRequests.set(viewKey, reqPromise);
+  return reqPromise;
 }
 
 /**

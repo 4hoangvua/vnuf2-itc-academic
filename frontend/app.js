@@ -7,7 +7,7 @@
 // 3. Kết nối Reactive Store điều phối luồng dữ liệu một chiều.
 // ====================================================================
 
-import { isMockMode, migrateAppVersionIfNeeded } from './services/api.js';
+import { APP_VERSION, isMockMode, isAllowedDevHost, migrateAppVersionIfNeeded, getSupabaseClient } from './services/api.js';
 import { ensureViewLoaded } from './services/viewLoader.js';
 import {
   store,
@@ -59,6 +59,20 @@ async function bootstrapApp() {
     popover.classList.add('hidden');
   });
 
+  // 2c. Đóng modal đang mở gần nhất khi nhấn phím Escape
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const modals = Array.from(document.querySelectorAll('[id*="modal"]:not(.hidden), [role="dialog"]:not(.hidden)'));
+    if (modals.length === 0) return;
+    const topModal = modals[modals.length - 1];
+    const closeBtn = topModal.querySelector('[data-action^="close-"]');
+    if (closeBtn && typeof closeBtn.click === 'function') {
+      closeBtn.click();
+    } else {
+      topModal.classList.add('hidden');
+    }
+  });
+
   // 3. Lắng nghe sự kiện token hết hạn từ api.js để tự động điều hướng về login
   window.addEventListener('bht_auth_expired', async () => {
     await ensureViewLoaded('auth');
@@ -93,20 +107,31 @@ async function bootstrapApp() {
       ? 'member'
       : 'auth';
 
-  await ensureViewLoaded(initialView);
-  if (cachedRole) {
-    getGift().then(g => g.syncCornerFlower()).catch(() => {});
-  }
+  const viewLoadPromise = ensureViewLoaded(initialView);
+  getSupabaseClient().catch(() => {});
+  const authPromise = checkAuthSession();
+
+  await viewLoadPromise;
   initSidebar();
   initHorizontalDragScroll();
 
   // 6. Hiển thị thanh Dev Helper ở góc phải màn hình phục vụ kiểm thử
   renderDevHelperBanner();
 
-  // 7. Kiểm tra phiên đăng nhập an toàn & tự nối lại Đấu trường Realtime nếu đang dở trận
-  checkAuthSession();
+  // 7. Chờ kiểm tra phiên đăng nhập & tự nối lại Đấu trường Realtime hoặc hiệu ứng lễ hội khi rảnh
+  await authPromise;
+  if (cachedRole) {
+    setTimeout(() => {
+      getGift().then(g => g.syncCornerFlower()).catch(() => {});
+    }, 1200);
+  }
   if (cachedRole || sessionStorage.getItem('bht_arena_reconnect')) {
     getMember().then(m => m.checkAutoReconnectArena()).catch(() => {});
+  }
+
+  // 7b. Đăng ký Service Worker PWA (bỏ qua trên file://)
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol !== 'file:') {
+    navigator.serviceWorker.register(`./sw.js?v=${encodeURIComponent(APP_VERSION)}`).catch(() => {});
   }
 
   // 8. Lắng nghe thay đổi URL Hash cho điều hướng SPA mượt mà
@@ -153,15 +178,10 @@ if (typeof document !== 'undefined') {
 
 /**
  * Hiển thị thanh Dev Helper nhỏ dưới góc phải màn hình (không che Sidebar và Logout)
- * CHỈ HIỂN THỊ KHI CHẠY Ở MÔI TRƯỜNG LOCAL (localhost, 127.0.0.1, file://)
+ * CHỈ HIỂN THỊ KHI CHẠY Ở MÔI TRƯỜNG DEV ĐƯỢC PHÉP (localhost, 127.0.0.1, file://, anshin28.drayddns.com)
  */
 export function renderDevHelperBanner() {
-  const isLocal = typeof window !== 'undefined' && (
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    window.location.protocol === 'file:' ||
-    new URLSearchParams(window.location.search).has('dev')
-  );
+  const isLocal = isAllowedDevHost();
 
   if (!isLocal) {
     const existing = document.getElementById('dev-mode-indicator');

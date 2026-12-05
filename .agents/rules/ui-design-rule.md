@@ -56,4 +56,4 @@ description: Quy chuẩn thiết kế giao diện Editorial Academic Studio, h�
 
 1. **Skeleton Loading chuẩn mực:** Khi nạp dữ liệu mạng, hiển thị khung Skeleton Shimmer (`.bht-skeleton`) khớp kích thước component thật. Chỉ áp dụng cho vùng dữ liệu động, **bảo toàn 100% khung tĩnh (Header, Toolbar, Bộ lọc)** để triệt tiêu hiện tượng giật giao diện (CLS = 0).
 2. **Empty State học thuật:** Khi danh sách trống, bắt buộc render khối Empty State trang nhã (`uiEmptyState`), cấm để màn hình trắng hoặc làm mất layout.
-3. **Chống XSS 100%:** Cấm viết HTML thô trong controller (`admin/*.js`, `member/*.js`). Mọi thành phần hiển thị phải qua component chuẩn trong `templates.js` và toàn bộ chuỗi từ người dùng/API **bắt buộc bọc qua `escapeHTML()`**.
+3. **Chống XSS 100%:** Cấm viết HTML thô trong controller (`admin/*.js`, `member/*.js`). Mọi thành phần hiển thị phải qua component chuẩn trong `templates.js`, toàn bộ chuỗi từ người dùng/API **bắt buộc bọc qua `escapeHTML()`**, và mọi liên kết `href`/`src` động phải đi qua `sanitizeUrl()` để chặn `javascript:`/`data:`.

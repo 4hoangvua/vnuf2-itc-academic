@@ -4,11 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cổng Quản Lý Ban Học Thuật - CLB Tin Học VNUF2</title>
+  <meta name="theme-color" content="#0F6256">
+  <link rel="manifest" href="./manifest.json">
 
   <!-- Favicon & Brand Icons -->
-  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261202_v204">
-  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261202_v204">
-  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261202_v204">
+  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261205_v206">
+  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261205_v206">
+  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261205_v206">
 
   <!-- Anti-FOUC Theme Script (Chống chớp trắng giao diện khi tải trang) -->
   <script>
@@ -48,11 +50,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-  <link rel="preconnect" href="https://esm.sh" crossorigin>
-  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://esm.sh">
 
   <!-- Modulepreload cho cụm JS cốt lõi (Phá vỡ thác nước HTTP Waterfall) -->
-  <link rel="modulepreload" href="app.js?v=20261202_v204">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm" crossorigin>
+  <link rel="modulepreload" href="app.js?v=20261205_v206">
   <link rel="modulepreload" href="modules/auth.js">
   <link rel="modulepreload" href="modules/ui.js">
   <link rel="modulepreload" href="modules/store.js">
@@ -65,15 +68,19 @@
   <!-- Google Fonts: Newsreader, Plus Jakarta Sans, JetBrains Mono (swap tránh chặn hiển thị chữ) -->
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Newsreader:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- Font Awesome 6 với CDN Fallback (cdnjs -> jsdelivr) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-        onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css';">
+  <!-- Font Awesome 6 không chặn render (Preload + CDN Fallback) -->
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        onload="this.onload=null;this.rel='stylesheet'"
+        onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css';this.rel='stylesheet';">
+  <noscript>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  </noscript>
 
   <!-- Self-Healing Cache Recovery: Tự động ép nạp lại sub-module JS nếu máy cũ còn disk cache lệch phiên bản -->
   <script>
     (function() {
       var RECOVERY_KEY = 'bht_auto_recover_ts';
-      var TARGET_VER = '20261202_v204';
+      var TARGET_VER = '20261205_v206';
       var CORE_MODULES = [
         'app.js?v=' + TARGET_VER,
         'services/api.js',
@@ -87,14 +94,9 @@
         'modules/store.js',
         'modules/zaloHelper.js',
         'modules/member.js',
-        'modules/member/memberArenaClient.js',
         'modules/member/memberNotifications.js',
         'modules/actions/index.js',
-        'modules/admin.js',
-        'modules/arenaCamera.js',
         'modules/templates.js',
-        'modules/templates/arenaClassroomTemplates.js',
-        'modules/templates/quizTemplates.js',
         'utils/dom.js'
       ];
       window.__bhtTargetVersion = TARGET_VER;
@@ -152,11 +154,11 @@
   </script>
 
   <!-- Custom Design Tokens & Base Components Stylesheets -->
-  <link rel="stylesheet" href="css/tokens.css?v=20261202_v204">
-  <link rel="stylesheet" href="css/styles.css?v=20261202_v204">
+  <link rel="stylesheet" href="css/tokens.css?v=20261205_v206">
+  <link rel="stylesheet" href="css/styles.css?v=20261205_v206">
 
   <!-- Tailwind CSS Static Build (Đặt sau styles.css để utility classes như pl-10, pr-10, h-11 luôn thắng default của .bht-input) -->
-  <link rel="stylesheet" href="css/tailwind.css?v=20261202_v204">
+  <link rel="stylesheet" href="css/tailwind.css?v=20261205_v206">
 </head>
 <body class="bg-canvas text-ink min-h-screen selection:bg-accent selection:text-white">
 
@@ -264,14 +266,13 @@
       var bootApp = function() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'app.js?v=20261202_v204';
+        s.src = 'app.js?v=20261205_v206';
         document.body.appendChild(s);
       };
       try {
         var prevVer = localStorage.getItem('bht_app_version');
-        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261202_v204') && typeof window.__bhtPurgeModuleCache === 'function') {
-          window.__bhtPurgeModuleCache().then(bootApp, bootApp);
-          return;
+        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261205_v206') && typeof window.__bhtPurgeModuleCache === 'function') {
+          setTimeout(function() { window.__bhtPurgeModuleCache(); }, 2500);
         }
       } catch (e) {}
       bootApp();
