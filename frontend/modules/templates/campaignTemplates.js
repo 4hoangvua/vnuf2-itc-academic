@@ -6,7 +6,7 @@
  * 3. Thống kê & phát gửi thư hàng loạt (Bulk Dispatch Queue)
  */
 
-import { escapeHTML, formatForDateTimeLocal } from '../../utils/dom.js';
+import { escapeHTML, sanitizeUrl, formatForDateTimeLocal } from '../../utils/dom.js';
 
 /**
  * Chuẩn hóa bản ghi chiến dịch từ lược đồ Supabase v2.2 (campaign_id, title, start_date, end_date, is_active, config)
@@ -149,7 +149,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
     .replace(/\{HoTen\}|\{hoTen\}/gi, `<strong>${escapeHTML(sampleMember.full_name || '')}</strong>`)
     .replace(/\{MSSV\}|\{mssv\}/gi, `<code class="font-mono text-accent font-semibold">${escapeHTML(sampleMember.mssv || '')}</code>`)
     .replace(/\{TenSuKien\}|\{tenChienDich\}/gi, `<strong>${escapeHTML(currentCamp.title || '')}</strong>`)
-    .replace(/\{LinkWeb\}|\{linkWeb\}/gi, `<a href="${escapeHTML(webLink)}" target="_blank" rel="noopener noreferrer" class="text-accent underline font-mono break-all">${escapeHTML(webLink)}</a>`)
+    .replace(/\{LinkWeb\}|\{linkWeb\}/gi, `<a href="${escapeHTML(sanitizeUrl(webLink))}" target="_blank" rel="noopener noreferrer" class="text-accent underline font-mono break-all">${escapeHTML(webLink)}</a>`)
     .replace(/\{loiChuc\}/gi, `<em>${escapeHTML(currentCamp.greeting || '')}</em>`)
     .replace(/\n/g, '<br>');
 
@@ -496,7 +496,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
                 <div class="pt-1">
                   <a 
                     id="email-preview-cta-btn"
-                    href="${escapeHTML(webLink)}" 
+                    href="${escapeHTML(sanitizeUrl(webLink))}" 
                     target="_blank" 
                     rel="noopener noreferrer"
                     style="background-color: #0F6256; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: bold; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px;"

@@ -5,7 +5,6 @@
 import { callApi, hydrateAppFromBootstrap } from '../services/api.js';
 import { markDataSynced } from '../services/realtimeSync.js';
 import { getReadNotificationIds, saveReadNotificationIds, renderMemberNotificationsUI, setNotificationUserResolver } from './member/memberNotifications.js';
-import { setArenaMemberBridge } from './member/memberArenaClient.js';
 import { appState, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, isIdEqual, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError } from './ui.js';
 import {
   renderMemberDrlWidget,
@@ -28,28 +27,8 @@ import {
 } from './member/memberSessions.js';
 import { handleSearchDocs, renderMemberDocs, applyDocsFilter } from './member/memberDocs.js';
 import { handleFileSelected } from './member/memberSubmissions.js';
-import { isTakingMemberQuiz, loadMemberQuiz, checkAutoReconnectArena, realtimeArenaState, joinRealtimeQuizArena } from './member/memberQuiz.js';
 import { paginate, renderPagination, resetPagination } from './pagination.js';
-import { getMemberVisualLab } from './actions/loaders.js';
-import {
-  renderGift2010Banner,
-  renderGift2010ModalContent,
-  claimGiftForUser,
-  isFemaleMember,
-  getClaimedGift,
-  resetGiftForUser,
-  switchGiftTypeForUser,
-  FEMALE_IT_WISHES_2010,
-  MALE_IT_WISHES_2010,
-  triggerCelebrationBurst,
-  initVoucher3DTilt,
-  startTypewriter,
-  triggerClickBlossom,
-  startGiftCardShuffleAnimation,
-  stopGiftCardShuffleAnimation,
-  getDeterministicGiftForUser,
-  openPrivilegeShopModal
-} from './gift2010.js';
+import { getMemberVisualLab, getMemberQuiz, getGift } from './actions/loaders.js';
 
 
 /**
@@ -272,8 +251,7 @@ export function initMemberView(silent = true, fetchApi = true) {
 
     let syncThrottleTimer = null;
     const triggerSync = (src) => {
-      // Bảo vệ phiên làm bài: Không làm gián đoạn khi người dùng đang thi/ôn luyện Zen Arena hoặc đang trong Đấu trường trực tiếp
-      if (isTakingMemberQuiz || (realtimeArenaState && realtimeArenaState.isConnected)) {
+      if (appState._isTakingMemberQuiz || appState._isArenaConnected) {
         console.log(`[Sync] Bỏ qua reload (${src}) vì người dùng đang trong phiên thi / Đấu trường trực tiếp.`);
         return;
       }
@@ -284,7 +262,7 @@ export function initMemberView(silent = true, fetchApi = true) {
         console.log(`[Sync] Nhận tín hiệu cập nhật (${src}), tự động đồng bộ dữ liệu chuyên đề mới...`);
         loadMemberData(true, true); // Silent reload, bỏ qua cache
         if (currentMemberDetailSessionId) {
-          loadMemberQuiz(currentMemberDetailSessionId);
+          getMemberQuiz().then(q => q.loadMemberQuiz(currentMemberDetailSessionId)).catch(() => {});
         }
       }
     };
@@ -418,7 +396,7 @@ export async function loadMemberData(silent = true, skipCache = false) {
     }).catch(() => {});
 
     // Nếu đang mở xem chi tiết một buổi học và KHÔNG trong phòng thi trắc nghiệm, cập nhật lại chi tiết
-    if (currentMemberDetailSessionId && !isTakingMemberQuiz) {
+    if (currentMemberDetailSessionId && !appState._isTakingMemberQuiz) {
       const activeSession = (appState.attendance || []).find(s =>
         isIdEqual(s.id, currentMemberDetailSessionId)
       );
@@ -444,7 +422,9 @@ export async function loadMemberData(silent = true, skipCache = false) {
     }
 
     // Sau khi đã nạp danh sách buổi học & mở đúng chi tiết buổi học, kiểm tra tự động kết nối lại Đấu trường (nếu F5 trong phòng)
-    checkAutoReconnectArena();
+    if (sessionStorage.getItem('bht_arena_reconnect')) {
+      getMemberQuiz().then(q => q.checkAutoReconnectArena()).catch(() => {});
+    }
   } catch (err) {
     hideGlobalLoading();
     console.error('Lỗi tải dữ liệu thành viên:', err);
@@ -628,10 +608,13 @@ export function renderMemberDashboard() {
     spotlightContainer.innerHTML = renderMemberSpotlightCard(targetSession, userAttended, userAbsence);
   }
 
-  // Render Banner 20/10 (Tự động cá nhân hóa theo giới tính)
+  // Render Banner 20/10 (Tự động cá nhân hóa theo giới tính - nạp lười)
   const oct20Container = document.getElementById('member-oct20-banner-container');
   if (oct20Container) {
-    oct20Container.innerHTML = renderGift2010Banner(user);
+    getGift().then(g => {
+      const targetEl = document.getElementById('member-oct20-banner-container');
+      if (targetEl) targetEl.innerHTML = g.renderGift2010Banner(user);
+    }).catch(() => {});
   }
 
   // 2. Render Widget Tiến Độ ĐRL & Thống kê
@@ -878,36 +861,11 @@ export * from './member/memberDocs.js';
 // ====================================================================
 export * from './member/memberSessions.js';
 
-// ====================================================================
-// MODULE TRẮC NGHIỆM & ÔN TẬP THÀNH VIÊN (MEMBER QUIZ & ZEN ARENA)
-// Re-export từ ./member/memberQuiz.js để tinh giản kích thước module
-// ====================================================================
-export * from './member/memberQuiz.js';
-
 setNotificationUserResolver(() => getCurrentMemberUser());
-setArenaMemberBridge({
-  getUser: () => getCurrentMemberUser(),
-  switchSubTab: (tab) => switchMemberSessionSubTab(tab),
-  getDetailSessionId: () => getCurrentMemberDetailSessionId()
-});
 
-
-// Phân hệ Đấu Trường Trắc Nghiệm Trực Tiếp (Supabase Realtime Arena)
-export {
-  joinRealtimeQuizArena,
-  leaveRealtimeQuizArena,
-  submitRealtimeArenaAnswer,
-  hostBroadcastNextQuestion,
-  hostBroadcastReveal,
-  hostBroadcastFinish,
-  ARENA_MASCOTS,
-  getMemberArenaAvatar,
-  getMemberArenaAvatarIcon,
-  setMemberArenaAvatar,
-  memberToggleArenaSound,
-  memberCloseLeaderboardOverlay,
-  checkAutoReconnectArena
-} from './member/memberQuiz.js';
-
+export function checkAutoReconnectArena() {
+  if (!sessionStorage.getItem('bht_arena_reconnect')) return Promise.resolve();
+  return getMemberQuiz().then(q => q.checkAutoReconnectArena());
+}
 
 export * from './member/memberNotifications.js';

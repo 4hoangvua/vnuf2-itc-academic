@@ -2,26 +2,26 @@
 // ACTION REGISTRY: CỔNG QUẢN TRỊ VIÊN (ADMIN PORTAL & PROJECTOR)
 // ====================================================================
 
-import { getAdmin, getProjector } from './loaders.js';
+import { getAdmin, getAdminCampaigns, getAdminQuiz, getProjector } from './loaders.js';
 
 export const ADMIN_ACTIONS = {
   'refresh-admin-data': () => getAdmin().then(a => a.refreshAdminData()),
   'switch-admin-tab': (el, ev, ds) => getAdmin().then(a => a.switchAdminTab(ds.tab || ds.id)),
-  'switch-admin-campaign': (el, ev, ds) => getAdmin().then(a => a.handleSwitchAdminCampaign(ds.campaignId, el)),
-  'select-admin-campaign': (el, ev, ds) => getAdmin().then(a => a.handleSelectAdminCampaign(ds.campaignId, el)),
-  'save-campaign-schedule': (el, ev, ds) => getAdmin().then(a => a.handleSaveCampaignSchedule(ds.campaignId, el)),
-  'switch-admin-campaign-subtab': (el, ev, ds) => getAdmin().then(a => a.handleSwitchAdminCampaignSubTab(ds.subtab)),
-  'filter-admin-gifts': (el, ev, ds) => getAdmin().then(a => a.handleFilterAdminGifts(ds.status)),
-  'save-privilege-box-config': (el) => getAdmin().then(a => a.handleSavePrivilegeBoxConfig(el)),
-  'admin-update-gift-status': (el, ev, ds) => getAdmin().then(a => a.handleAdminUpdateGiftStatus({ id: ds.id, claimCode: ds.claimCode, status: ds.status }, el)),
-  'admin-grant-member-gift': (el) => getAdmin().then(a => a.handleAdminGrantMemberGift(el)),
-  'insert-campaign-email-tag': (el, ev, ds) => getAdmin().then(a => a.handleInsertCampaignEmailTag(ds.tag)),
-  'update-campaign-email-preview': () => getAdmin().then(a => a.handleUpdateCampaignEmailPreview()),
-  'toggle-campaign-recipient-checkbox': (el) => getAdmin().then(a => a.handleToggleCampaignRecipientCheckbox(el.dataset.mssv, el.checked)),
-  'toggle-campaign-select-all': (el) => getAdmin().then(a => a.handleToggleCampaignSelectAll(el.checked)),
-  'campaign-select-all-recipients': () => getAdmin().then(a => a.handleSelectAllCampaignRecipients()),
-  'campaign-deselect-all-recipients': () => getAdmin().then(a => a.handleDeselectAllCampaignRecipients()),
-  'dispatch-campaign-bulk-email': (el, ev, ds) => getAdmin().then(a => a.handleDispatchCampaignBulkEmail(ds.campaignId, el)),
+  'switch-admin-campaign': (el, ev, ds) => getAdminCampaigns().then(a => a.handleSwitchAdminCampaign(ds.campaignId, el)),
+  'select-admin-campaign': (el, ev, ds) => getAdminCampaigns().then(a => a.handleSelectAdminCampaign(ds.campaignId, el)),
+  'save-campaign-schedule': (el, ev, ds) => getAdminCampaigns().then(a => a.handleSaveCampaignSchedule(ds.campaignId, el)),
+  'switch-admin-campaign-subtab': (el, ev, ds) => getAdminCampaigns().then(a => a.handleSwitchAdminCampaignSubTab(ds.subtab)),
+  'filter-admin-gifts': (el, ev, ds) => getAdminCampaigns().then(a => a.handleFilterAdminGifts(ds.status)),
+  'save-privilege-box-config': (el) => getAdminCampaigns().then(a => a.handleSavePrivilegeBoxConfig(el)),
+  'admin-update-gift-status': (el, ev, ds) => getAdminCampaigns().then(a => a.handleAdminUpdateGiftStatus({ id: ds.id, claimCode: ds.claimCode, status: ds.status }, el)),
+  'admin-grant-member-gift': (el) => getAdminCampaigns().then(a => a.handleAdminGrantMemberGift(el)),
+  'insert-campaign-email-tag': (el, ev, ds) => getAdminCampaigns().then(a => a.handleInsertCampaignEmailTag(ds.tag)),
+  'update-campaign-email-preview': () => getAdminCampaigns().then(a => a.handleUpdateCampaignEmailPreview()),
+  'toggle-campaign-recipient-checkbox': (el) => getAdminCampaigns().then(a => a.handleToggleCampaignRecipientCheckbox(el.dataset.mssv, el.checked)),
+  'toggle-campaign-select-all': (el) => getAdminCampaigns().then(a => a.handleToggleCampaignSelectAll(el.checked)),
+  'campaign-select-all-recipients': () => getAdminCampaigns().then(a => a.handleSelectAllCampaignRecipients()),
+  'campaign-deselect-all-recipients': () => getAdminCampaigns().then(a => a.handleDeselectAllCampaignRecipients()),
+  'dispatch-campaign-bulk-email': (el, ev, ds) => getAdminCampaigns().then(a => a.handleDispatchCampaignBulkEmail(ds.campaignId, el)),
   'filter-submission-status': (el, ev, ds) => getAdmin().then(a => a.setSubmissionStatusFilter(ds.status || ds.id)),
   'review-submission': (el, ev, ds) => getAdmin().then(a => a.handleReviewSubmission(ds.id, ds.status, el)),
   'open-review-drawer': (el, ev, ds) => getAdmin().then(a => a.openReviewDrawer(ds.id)),
@@ -84,14 +84,14 @@ export const ADMIN_ACTIONS = {
   'filter-admin-attendance': (el, ev, ds) => getAdmin().then(a => a.handleFilterAdminAttendance(ds.cat || ds.category)),
 
   // --- TRẮC NGHIỆM ADMIN (ADMIN QUIZ ACTIONS) ---
-  'toggle-admin-quiz-status': (el, ev, ds) => getAdmin().then(a => a.handleToggleAdminQuizStatus(ds.sessionId, ds.quizId, ds.status)),
-  'open-create-quiz-modal': (el, ev, ds) => getAdmin().then(a => a.handleOpenCreateQuizModal(ds.sessionId)),
-  'open-edit-quiz-modal': (el, ev, ds) => getAdmin().then(a => a.handleOpenEditQuizModal(ds.sessionId, ds.quizId)),
-  'close-edit-quiz-modal': () => getAdmin().then(a => a.handleCloseEditQuizModal()),
-  'insert-quiz-template-sample': () => getAdmin().then(a => a.handleInsertQuizTemplateSample()),
-  'delete-admin-quiz': (el, ev, ds) => getAdmin().then(a => a.handleDeleteAdminQuiz(ds.sessionId, ds.quizId)),
-  'reset-member-quiz-submission': (el, ev, ds) => getAdmin().then(a => a.handleResetMemberQuizSubmission(ds.sessionId, ds.quizId, ds.mssv)),
-  'reset-all-quiz-submissions': (el, ev, ds) => getAdmin().then(a => a.handleResetAllQuizSubmissions(ds.sessionId, ds.quizId)),
+  'toggle-admin-quiz-status': (el, ev, ds) => getAdminQuiz().then(a => a.handleToggleAdminQuizStatus(ds.sessionId, ds.quizId, ds.status)),
+  'open-create-quiz-modal': (el, ev, ds) => getAdminQuiz().then(a => a.handleOpenCreateQuizModal(ds.sessionId)),
+  'open-edit-quiz-modal': (el, ev, ds) => getAdminQuiz().then(a => a.handleOpenEditQuizModal(ds.sessionId, ds.quizId)),
+  'close-edit-quiz-modal': () => getAdminQuiz().then(a => a.handleCloseEditQuizModal()),
+  'insert-quiz-template-sample': () => getAdminQuiz().then(a => a.handleInsertQuizTemplateSample()),
+  'delete-admin-quiz': (el, ev, ds) => getAdminQuiz().then(a => a.handleDeleteAdminQuiz(ds.sessionId, ds.quizId)),
+  'reset-member-quiz-submission': (el, ev, ds) => getAdminQuiz().then(a => a.handleResetMemberQuizSubmission(ds.sessionId, ds.quizId, ds.mssv)),
+  'reset-all-quiz-submissions': (el, ev, ds) => getAdminQuiz().then(a => a.handleResetAllQuizSubmissions(ds.sessionId, ds.quizId)),
 
   // --- MÁY CHIẾU PIN (PROJECTOR MODE) ---
   'open-projector-mode': (el, ev, ds) => getProjector().then(p => p.openProjectorMode(ds.id)),
@@ -106,6 +106,6 @@ export const ADMIN_FORM_ACTIONS = {
   'update-task': (form, ev) => getAdmin().then(a => a.handleUpdateTask(ev)),
   'add-member': (form, ev) => getAdmin().then(a => a.handleAddMember(ev)),
   'save-document': (form, ev) => getAdmin().then(a => a.handleSaveDocument(ev)),
-  'submit-edit-quiz': (form, ev) => getAdmin().then(a => a.handleSubmitEditQuizForm(ev)),
+  'submit-edit-quiz': (form, ev) => getAdminQuiz().then(a => a.handleSubmitEditQuizForm(ev)),
   'submit-admin-manual-checkin': (form, ev) => getAdmin().then(a => a.handleAdminManualCheckIn(ev))
 };

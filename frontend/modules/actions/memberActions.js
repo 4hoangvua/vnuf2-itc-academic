@@ -3,7 +3,7 @@
 // ====================================================================
 
 import { showToast } from '../ui.js';
-import { getMember } from './loaders.js';
+import { getMember, getMemberQuiz, getGift } from './loaders.js';
 
 export const MEMBER_ACTIONS = {
   'refresh-member-data': () => getMember().then(m => m.refreshMemberData()),
@@ -36,9 +36,9 @@ export const MEMBER_ACTIONS = {
   'set-member-notif-filter': (el, ev, ds) => getMember().then(m => m.setMemberNotifFilter(ds.filter)),
   'load-more-member-notifications': () => getMember().then(m => m.loadMoreMemberNotifications()),
   'click-member-notification': (el, ev, ds) => getMember().then(m => m.handleClickMemberNotification(ds)),
-  'open-privilege-shop': () => getMember().then(m => m.openPrivilegeShopModal()),
-  'close-privilege-shop': () => getMember().then(m => m.closePrivilegeShopModal()),
-  'redeem-coins-privilege': (el, ev, ds) => getMember().then(m => m.handleRedeemCoinsPrivilege(ds.giftId, ds.cost)),
+  'open-privilege-shop': () => getGift().then(g => g.openPrivilegeShopModal()),
+  'close-privilege-shop': () => getGift().then(g => g.closePrivilegeShopModal()),
+  'redeem-coins-privilege': (el, ev, ds) => getGift().then(g => g.handleRedeemCoinsPrivilege(ds.giftId, ds.cost)),
   'view-member-session-detail': (el, ev, ds) => getMember().then(m => m.openMemberSessionDetail(ds.id)),
   'filter-sessions-category': (el, ev, ds) => getMember().then(m => m.filterSessionsByCategory(ds.category || ds.cat)),
   'filter-docs-category': (el, ev, ds) => getMember().then(m => m.filterDocsByCategory(ds.category || ds.cat)),
@@ -55,28 +55,26 @@ export const MEMBER_ACTIONS = {
   'show-drl-notice': () => {
     showToast('Điểm Rèn Luyện học kỳ sẽ được Ban Học Thuật tổng kết và công bố chính thức vào cuối kỳ.', 'info');
   },
-  'start-member-quiz': (el, ev, ds) => getMember().then(m => m.handleStartMemberQuiz(ds.sessionId, ds.quizId)),
-  'start-official-quiz': (el, ev, ds) => getMember().then(m => m.handleStartOfficialQuiz(ds.sessionId, ds.quizId)),
-  'start-practice-quiz': (el, ev, ds) => getMember().then(m => m.handleStartPracticeQuiz(ds.sessionId, ds.quizId)),
-  'open-quiz-review-drawer': () => getMember().then(m => m.handleOpenQuizReviewDrawer()),
-  'select-quiz-option': (el, ev, ds) => getMember().then(m => m.handleSelectQuizOption(ds.questionId, ds.optionIndex)),
-  'submit-member-quiz': (el, ev, ds) => getMember().then(m => m.handleSubmitMemberQuiz(ds.sessionId, ds.quizId, el)),
-  'retake-member-quiz': (el, ev, ds) => getMember().then(m => m.handleRetakeMemberQuiz(ds.sessionId, ds.quizId)),
-  'prev-quiz-question': () => getMember().then(m => m.handlePrevQuizQuestion()),
-  'next-quiz-question': () => getMember().then(m => m.handleNextQuizQuestion()),
-  'jump-quiz-question': (el, ev, ds) => getMember().then(m => m.handleJumpQuizQuestion(ds.index)),
-  'toggle-quiz-auto-next': (el, ev) => getMember().then(m => m.handleToggleQuizAutoNext(ev)),
-  'toggle-quiz-bookmark': (el, ev, ds) => getMember().then(m => m.handleToggleQuizBookmark(ds.questionId)),
-  'switch-quiz-pool': (el, ev, ds) => getMember().then(m => m.handleSwitchQuizPool(ds.pool)),
-  'clear-wrong-history': () => getMember().then(m => m.handleClearWrongHistory()),
-  'open-quiz-grid-modal': () => getMember().then(m => m.handleOpenQuizGridModal()),
-  'close-quiz-grid-modal': () => getMember().then(m => m.handleCloseQuizGridModal()),
-  'exit-taking-quiz': () => getMember().then(m => m.handleExitTakingQuiz()),
+  'start-member-quiz': (el, ev, ds) => getMemberQuiz().then(m => m.handleStartMemberQuiz(ds.sessionId, ds.quizId)),
+  'start-official-quiz': (el, ev, ds) => getMemberQuiz().then(m => m.handleStartOfficialQuiz(ds.sessionId, ds.quizId)),
+  'start-practice-quiz': (el, ev, ds) => getMemberQuiz().then(m => m.handleStartPracticeQuiz(ds.sessionId, ds.quizId)),
+  'open-quiz-review-drawer': () => getMemberQuiz().then(m => m.handleOpenQuizReviewDrawer()),
+  'select-quiz-option': (el, ev, ds) => getMemberQuiz().then(m => m.handleSelectQuizOption(ds.questionId, ds.optionIndex)),
+  'submit-member-quiz': (el, ev, ds) => getMemberQuiz().then(m => m.handleSubmitMemberQuiz(ds.sessionId, ds.quizId, el)),
+  'retake-member-quiz': (el, ev, ds) => getMemberQuiz().then(m => m.handleRetakeMemberQuiz(ds.sessionId, ds.quizId)),
+  'prev-quiz-question': () => getMemberQuiz().then(m => m.handlePrevQuizQuestion()),
+  'next-quiz-question': () => getMemberQuiz().then(m => m.handleNextQuizQuestion()),
+  'jump-quiz-question': (el, ev, ds) => getMemberQuiz().then(m => m.handleJumpQuizQuestion(ds.index)),
+  'toggle-quiz-auto-next': (el, ev) => getMemberQuiz().then(m => m.handleToggleQuizAutoNext(ev)),
+  'toggle-quiz-bookmark': (el, ev, ds) => getMemberQuiz().then(m => m.handleToggleQuizBookmark(ds.questionId)),
+  'switch-quiz-pool': (el, ev, ds) => getMemberQuiz().then(m => m.handleSwitchQuizPool(ds.pool)),
+  'clear-wrong-history': () => getMemberQuiz().then(m => m.handleClearWrongHistory()),
+  'open-quiz-grid-modal': () => getMemberQuiz().then(m => m.handleOpenQuizGridModal()),
+  'close-quiz-grid-modal': () => getMemberQuiz().then(m => m.handleCloseQuizGridModal()),
+  'exit-taking-quiz': () => getMemberQuiz().then(m => m.handleExitTakingQuiz()),
   'open-gift-modal': (el, ev) => {
-    getMember().then(m => {
-      m.triggerClickBlossom(el, ev);
-      m.handleOpenGiftModal();
-    });
+    getGift().then(g => g.triggerClickBlossom(el, ev)).catch(() => {});
+    getMember().then(m => m.handleOpenGiftModal());
   },
   'close-gift-modal': () => getMember().then(m => m.handleCloseGiftModal()),
   'copy-gift-code': (el, ev, ds) => {
@@ -87,22 +85,22 @@ export const MEMBER_ACTIONS = {
   },
   'random-male-wish': (el, ev) => {
     getMember().then(m => {
-      m.triggerClickBlossom(el, ev);
+      getGift().then(g => g.triggerClickBlossom(el, ev)).catch(() => {});
       m.handleRandomMaleWish();
     });
   },
   'shuffle-2010-wish': (el, ev) => {
     getMember().then(m => {
-      m.triggerClickBlossom(el, ev);
+      getGift().then(g => g.triggerClickBlossom(el, ev)).catch(() => {});
       m.handleShuffle2010Wish();
     });
   },
   'reset-gift-2010': () => getMember().then(m => m.handleResetGift()),
   'preview-gift-2010': (el, ev, ds) => getMember().then(m => m.handlePreviewGift(ds.giftId)),
-  'apply-quiz-bonus-voucher': (el, ev, ds) => getMember().then(m => m.handleApplyQuizBonusVoucher(ds.sessionId, ds.giftCode)),
+  'apply-quiz-bonus-voucher': (el, ev, ds) => getMemberQuiz().then(m => m.handleApplyQuizBonusVoucher(ds.sessionId, ds.giftCode)),
   'replay-gift-unboxing': (el, ev) => {
     getMember().then(m => {
-      m.triggerClickBlossom(el, ev);
+      getGift().then(g => g.triggerClickBlossom(el, ev)).catch(() => {});
       m.handleReplayGiftUnboxing();
     });
   },

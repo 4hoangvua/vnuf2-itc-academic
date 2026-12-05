@@ -139,9 +139,21 @@ export function safePostgresId(val) {
   return (!isNaN(num) && Number.isInteger(num)) ? num : str;
 }
 
+const DEV_ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', 'anshin28.drayddns.com']);
+
+/**
+ * Kiểm tra môi trường chạy có nằm trong danh sách host Dev/Test được phép hay không.
+ * Chỉ cho phép localhost, 127.0.0.1, file:// hoặc tên miền test anshin28.drayddns.com.
+ */
+export function isAllowedDevHost() {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const host = String(window.location.hostname || '').trim().toLowerCase();
+  return window.location.protocol === 'file:' || DEV_ALLOWED_HOSTS.has(host);
+}
+
 // Tự động áp dụng hoặc reset môi trường Supabase/GAS qua query URL (?supa_url=...&supa_key=... hoặc ?env=prod)
 function syncEnvironmentOverridesFromUrl() {
-  if (typeof window === 'undefined' || !window.location || !window.location.search) return;
+  if (!isAllowedDevHost() || !window.location.search) return;
   try {
     const params = new URLSearchParams(window.location.search);
     const envMode = String(params.get('env') || '').trim().toLowerCase();
@@ -173,7 +185,7 @@ function syncEnvironmentOverridesFromUrl() {
     }
 
     let changed = false;
-    if (supaUrl && /^https:\/\/.+\.supabase\.co\/?$/i.test(supaUrl.trim())) {
+    if (supaUrl && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(supaUrl.trim())) {
       safeStorage.setItem('bht_supabase_url', supaUrl.trim().replace(/\/+$/, ''));
       changed = true;
     }
@@ -181,7 +193,7 @@ function syncEnvironmentOverridesFromUrl() {
       safeStorage.setItem('bht_supabase_anon_key', supaKey.trim());
       changed = true;
     }
-    if (gasUrl && gasUrl.trim()) {
+    if (gasUrl && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/i.test(gasUrl.trim())) {
       safeStorage.setItem('bht_api_url', gasUrl.trim());
       changed = true;
     }
@@ -528,8 +540,8 @@ export function setApiUrl(url) {
 export function isMockMode() {
   const currentUrl = getApiUrl();
 
-  // Kiểm tra cờ ép buộc thủ công qua URL query ?mock=true
-  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mock')) {
+  // Kiểm tra cờ ép buộc thủ công qua URL query ?mock=true (chỉ cho phép trên host Dev)
+  if (isAllowedDevHost() && new URLSearchParams(window.location.search).has('mock')) {
     return true;
   }
 
@@ -554,9 +566,10 @@ export function isMockMode() {
 }
 
 /**
- * Bật / Tắt chế độ Mock Data thủ công (Hữu ích khi test offline)
+ * Bật / Tắt chế độ Mock Data thủ công (Hữu ích khi test offline trên host Dev)
  */
 export function toggleMockMode(force = null) {
+  if (!isAllowedDevHost()) return false;
   const current = isMockMode();
   const next = force !== null ? force : !current;
   safeStorage.setItem('bht_force_mock', String(next));
@@ -567,10 +580,12 @@ export function toggleMockMode(force = null) {
 /**
  * Kiểm tra xem hệ thống có đang chạy ở chế độ Dev Mode (trực tiếp Supabase, bỏ qua GAS) hay không.
  * Hỗ trợ ?dev=1 / ?dev=true (lưu vào sessionStorage 'bht_dev_mode') và ?dev=0 / ?dev=false (tắt).
+ * Bắt buộc khóa chỉ hoạt động trên host Dev được phép (localhost, 127.0.0.1, file://, anshin28.drayddns.com).
  */
 export function isDevMode() {
+  if (!isAllowedDevHost()) return false;
   try {
-    if (typeof window !== 'undefined' && window.location && typeof window.location.search === 'string') {
+    if (typeof window.location.search === 'string') {
       const params = new URLSearchParams(window.location.search);
       const devParam = params.get('dev');
       if (devParam !== null) {
@@ -617,6 +632,7 @@ export function isDevMode() {
  * Bật / Tắt chế độ Dev Mode thủ công (trực tiếp Supabase, bỏ qua GAS)
  */
 export function toggleDevMode(force = null) {
+  if (!isAllowedDevHost()) return false;
   const current = isDevMode();
   const next = force !== null ? Boolean(force) : !current;
   try {
@@ -640,7 +656,7 @@ export function toggleDevMode(force = null) {
   return next;
 }
 
-export const APP_VERSION = '20261202_v204';
+export const APP_VERSION = '20261205_v206';
 export const CACHE_SCHEMA_VERSION = 'v2.2_20261126';
 
 /**

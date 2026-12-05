@@ -25,7 +25,6 @@ import {
   handleSearchAdminAttendance, 
   renderAdminAttendanceGrid 
 } from './admin/adminSessions.js';
-import { syncCornerFlower } from './gift2010.js';
 import { ensureViewLoaded } from '../services/viewLoader.js';
 
 /**
@@ -222,7 +221,9 @@ export async function loadAdminData(silent = true, skipCache = false) {
 
     renderAdminDashboard();
     markDataSynced();
-    syncCornerFlower();
+    setTimeout(() => {
+      import('./gift2010.js').then(g => g.syncCornerFlower()).catch(() => {});
+    }, 800);
 
     // Nếu Admin đang đứng ở tab Tài liệu (VD qua URL #docs), tải ngay tài liệu
     const docsTabEl = document.getElementById('admin-tab-docs');
@@ -522,13 +523,4 @@ export async function returnToAdminView() {
   initAdminView(true);
   showToast('Đã quay lại Cổng Quản Trị Viên', 'success');
 }
-
-export * from './admin/adminCampaigns.js';
-
-export {
-  adminCloseLeaderboardOverlay,
-  adminAnnounceArenaTime,
-  adminRemindArenaClass,
-  adminExplainArenaAnswer
-} from './admin/adminArenaHost.js';
 

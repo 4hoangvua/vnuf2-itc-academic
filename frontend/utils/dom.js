@@ -30,6 +30,34 @@ export function escapeHTML(str) {
 export const escapeHtml = escapeHTML;
 
 /**
+ * Làm sạch URL trước khi gán vào href/src để chặn XSS qua giao thức nguy hiểm
+ * (chỉ cho phép https:, http:, mailto: hoặc đường dẫn tương đối an toàn /, ./, ../, #).
+ * @param {string|any} url
+ * @param {string} [fallback='#']
+ * @returns {string}
+ */
+export function sanitizeUrl(url, fallback = '#') {
+  if (url === null || url === undefined) return fallback;
+  const trimmed = String(url).trim();
+  if (!trimmed) return fallback;
+
+  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  if (/^(javascript|data|vbscript):/i.test(normalized)) {
+    return fallback;
+  }
+
+  if (/^(\/(?!\/)|\.\/|\.\.\/|#)/.test(normalized)) {
+    return trimmed;
+  }
+
+  if (/^(https?:|mailto:)/i.test(normalized)) {
+    return trimmed;
+  }
+
+  return fallback;
+}
+
+/**
  * So sánh định danh linh hoạt giữa Number và String (vd: 1 và "1", hoặc 'MEET_01' và 'MEET_01')
  * @param {string|number|any} id1
  * @param {string|number|any} id2

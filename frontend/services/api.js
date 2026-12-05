@@ -61,7 +61,8 @@ export {
   isMockMode,
   toggleMockMode,
   isDevMode,
-  toggleDevMode
+  toggleDevMode,
+  isAllowedDevHost
 } from './api/apiHelpers.js';
 import {
   safeStorage,

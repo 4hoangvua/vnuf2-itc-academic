@@ -282,24 +282,24 @@ export async function handleMembersGamificationSupabase(action, payload, client)
     const currentRole = String((payload && (payload.role || payload.Role)) || safeStorage.getItem('bht_role') || '').trim().toLowerCase();
     const isAdmin = currentRole === 'admin';
 
-    let subsQuery = client.from('submissions').select('*, members(full_name, email), tasks(title)').order('submitted_at', { ascending: false });
+    let subsQuery = client.from('submissions').select('*, members(full_name, email), tasks(title)').order('submitted_at', { ascending: false }).limit(isAdmin ? 500 : 200);
     if (!isAdmin && currentMssv) {
       subsQuery = subsQuery.eq('mssv', currentMssv);
     }
 
-    let absQuery = client.from('absence_requests').select('*, members!absence_requests_mssv_fkey(full_name, email)').neq('status', 'cancelled').order('submitted_at', { ascending: false });
+    let absQuery = client.from('absence_requests').select('*, members!absence_requests_mssv_fkey(full_name, email)').neq('status', 'cancelled').order('submitted_at', { ascending: false }).limit(isAdmin ? 300 : 100);
     if (!isAdmin && currentMssv) {
       absQuery = absQuery.eq('mssv', currentMssv);
     }
 
     const [tasksRes, attRes, docsRes, subsRes, absRes, campRes, memsRes] = await Promise.all([
-      client.from('tasks').select('*').order('created_at', { ascending: false }),
-      client.from('attendance_sessions').select('*, session_attendees(*), tasks(*)').order('session_date', { ascending: false }),
-      client.from('documents').select('*').order('created_at', { ascending: false }),
+      client.from('tasks').select('*').order('created_at', { ascending: false }).limit(200),
+      client.from('attendance_sessions').select('*, session_attendees(*), tasks(*)').order('session_date', { ascending: false }).limit(60),
+      client.from('documents').select('*').order('created_at', { ascending: false }).limit(200),
       subsQuery,
       absQuery,
       client.from('campaigns').select('*').eq('is_active', true).maybeSingle(),
-      isAdmin ? client.from('members').select('*, member_wallets(coins_balance), member_gifts(*, gifts_catalog(*))').order('full_name', { ascending: true }) : Promise.resolve({ data: [] })
+      isAdmin ? client.from('members').select('*, member_wallets(coins_balance), member_gifts(*, gifts_catalog(*))').order('full_name', { ascending: true }).limit(500) : Promise.resolve({ data: [] })
     ]);
 
     const normalizedAbsences = (absRes.data || []).map(row => {

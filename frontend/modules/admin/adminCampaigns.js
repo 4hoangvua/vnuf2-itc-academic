@@ -20,6 +20,7 @@ import {
 } from '../../services/api.js';
 import { appState } from '../store.js';
 import { showToast, setButtonLoading } from '../ui.js';
+import { escapeHTML, sanitizeUrl } from '../../utils/dom.js';
 import { renderAdminCampaignTabContent } from '../templates/campaignTemplates.js';
 import { renderAdminCampaignSelector, syncCornerFlower } from '../gift2010.js';
 import { renderCampaignTabSkeleton } from '../skeleton.js';
@@ -539,7 +540,7 @@ export function handleUpdateCampaignEmailPreview() {
     .replace(/\{HoTen\}/g, `<strong>${sampleName}</strong>`)
     .replace(/\{MSSV\}/g, `<code class="font-mono text-accent font-semibold">${sampleMssv}</code>`)
     .replace(/\{TenSuKien\}/g, `<strong>${currentCamp.title}</strong>`)
-    .replace(/\{LinkWeb\}/g, `<a href="${webLink}" target="_blank" rel="noopener noreferrer" class="text-accent underline font-mono break-all">${webLink}</a>`)
+    .replace(/\{LinkWeb\}/g, `<a href="${escapeHTML(sanitizeUrl(webLink))}" target="_blank" rel="noopener noreferrer" class="text-accent underline font-mono break-all">${escapeHTML(webLink)}</a>`)
     .replace(/\n/g, '<br>');
 
   previewBodyEl.innerHTML = formattedBody;
