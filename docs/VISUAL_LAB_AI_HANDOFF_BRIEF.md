@@ -22,8 +22,8 @@
    - Hỗ trợ đồng bộ Realtime 3 chế độ (`follow`, `local`, `free`), chế độ Máy chiếu (`body.presenter-mode`), phím tắt (`← →`, `R`, `Space`, `Esc`).
 3. **Tầng 3 — Block Registry (`frontend/modules/visualLab/blockRegistry.js`):**
    - Mọi Block export `mount(container, config, context)` trả về đúng 3 method: `applyRemoteState(state)`, `setInteractive(enabled)`, `destroy()`.
-   - **9 Block đang có:** `concept`, `flow_block`, `scene_canvas` (Isometric 2.5D SVG), `visual_web`, `puzzle_block`, `try_it_html`, `challenge`, `request_lab`, `flexbox_lab`.
-   - **Phase 2 Reserved (chưa triển khai):** `visual_sql_filter`, `visual_sql_join`, `try_it_sql`, `challenge_sql` (xem thêm `docs/PLAN_PHASE3_CODE_LAB.md`).
+   - **12 Block đang có:** `concept`, `flow_block`, `scene_canvas` (26 SVG Isometric 2.5D), `visual_web`, `puzzle_block`, `try_it_html`, `challenge`, `request_lab`, `flexbox_lab`, `try_it_sql`, `challenge_sql`, `visual_sql_filter` (cụm SQL dùng Pure-JS `sqlSandbox.js` + `sqlWorkbench.js`, chạy offline 100%).
+   - **Phase 3 Reserved (chưa triển khai):** `visual_sql_join`, và Python WASM runner (`Pyodide`, xem thêm `docs/PLAN_PHASE3_CODE_LAB.md`).
 
 ---
 

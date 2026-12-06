@@ -27,7 +27,7 @@ description: Quy chuẩn thiết kế giao diện, hiệu ứng Design Pattern v
 
 ## 3. Quy Chuẩn Khối SVG Isometric 2.5D (`Silhouette-First`)
 1. **Hình dáng mang nghĩa, không trùng đế hộp:**
-   - Chia rõ 4 họ hình dạng: **Thiết bị** (`browser`, `monitor`, `phone`), **Máy chủ/CSDL** (`dns`, `server`, `database`), **Tài liệu/Kho mã** (`document`, `repo`), **Khái niệm** (`parser` kính lúp, `dom_tree` cây nút, `css_box` 4 lớp, `globe`, `flex_container`, `flex_items` — đặt trên đế elip mỏng). Che nhãn đi vẫn phải đoán đúng vai trò.
+   - Chia rõ 4 họ hình dạng: **Thiết bị** (`browser`, `monitor`, `phone`), **Máy chủ/CSDL** (`dns`, `server`, `database`), **Tài liệu/Kho mã** (`document`, `repo`, `excel_sheet`, `sql_table`), **Khái niệm** (`parser`, `dom_tree`, `css_box`, `globe`, `flex_container`, `flex_items`, `primary_key`, `sql_filter`, `sql_join` — đặt trên đế elip mỏng). Che nhãn đi vẫn phải đoán đúng vai trò.
 2. **Ràng buộc tọa độ & Đồng bộ MCP:**
    - Mọi SVG vẽ trong `x: -58..58`, `y: -48..46`; badge tại `(20, -42)`.
    - Khi thêm variant mới có nhãn phía trên (`labelBelow = false`), bắt buộc đồng bộ vào `TOP_LABEL_VARIANTS` ở cả `tools/visual-lab-mcp/labTools.mjs` và `labExtensions.mjs`, giữ chi tiết đồ họa không chạm hộp nhãn `y - 76`, rồi chạy `cli.mjs capabilities`, `validate`, `preview` và kiểm tra trực quan trên trình duyệt.

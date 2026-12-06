@@ -1,0 +1,693 @@
+{
+  "lesson_id": "sql-01-select-where-insert",
+  "chapter_title": "Buổi 6: CSDL & SQL 1 — Từ Excel Đến Bảng Dữ Liệu",
+  "title": "Bài 2: Đọc, Lọc & Ghi Dữ Liệu Cơ Bản (SELECT, WHERE, INSERT)",
+  "subtitle": "Làm quen 3 câu lệnh SQL thiết yếu qua phép so sánh trực tiếp với bộ lọc Filter và thao tác thêm dòng trong Excel.",
+  "topic": "sql",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "deliverable": {
+    "title": "Bảng Tra Cứu & Thực Hành SQL Cơ Bản",
+    "filename": "thuc_hanh_sql_co_ban.html",
+    "mime_type": "text/html",
+    "description": "Tài liệu tổng hợp 3 lệnh SELECT, WHERE, INSERT và ORDER BY kèm bảng kết quả minh họa cho người mới."
+  },
+  "learn_outcomes": [
+    "Đọc đúng các cột cần thiết từ bảng bằng câu lệnh SELECT ... FROM ...",
+    "Lọc dữ liệu theo điều kiện bằng WHERE (tương đương nút Filter trong Excel) và sắp xếp bằng ORDER BY",
+    "Hiểu cách lệnh INSERT INTO thêm một dòng hồ sơ mới từ Form Web vào bảng"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "app_form",
+            "label": "Form / Người dùng",
+            "sub": "Yêu cầu đọc hoặc gửi",
+            "badge": "WEB",
+            "variant": "browser",
+            "x": 100,
+            "y": 228,
+            "detail": {
+              "en_term": "User Query / Form Action",
+              "concept": "Nơi người dùng bấm xem danh sách, lọc theo lớp hoặc bấm Gửi hồ sơ mới trên trang web.",
+              "purpose": "Khởi tạo yêu cầu đọc dữ liệu (SELECT) hoặc ghi thêm dữ liệu mới (INSERT).",
+              "input": "Thao tác bấm nút tìm kiếm hoặc điền biểu mẫu.",
+              "output": "Yêu cầu gửi sang tầng xử lý câu lệnh SQL.",
+              "snippet": "Tìm sinh viên lớp KT01 có điểm >= 8\nhoặc gửi hồ sơ sinh viên mới.",
+              "key_note": "Mọi nút bấm tìm kiếm hay gửi biểu mẫu trên web đều biến thành lệnh đọc/ghi dữ liệu ở phía sau."
+            }
+          },
+          {
+            "id": "tbl_sv",
+            "label": "Bảng SinhVien",
+            "sub": "Kho hồ sơ gốc",
+            "badge": "TBL",
+            "variant": "sql_table",
+            "x": 240,
+            "y": 228,
+            "detail": {
+              "en_term": "Source Table",
+              "concept": "Bảng dữ liệu chuẩn đã có Khóa chính mssv, lưu toàn bộ thành viên hiện có.",
+              "purpose": "Là nguồn dữ liệu để đọc ra danh sách hoặc nơi tiếp nhận dòng mới được ghi vào.",
+              "input": "Câu lệnh SQL truy vấn hoặc chèn dòng mới.",
+              "output": "Tập các dòng dữ liệu thô hoặc xác nhận đã lưu dòng mới.",
+              "snippet": "mssv | ho_ten | lop | diem\n257480104007 | Nguyễn Văn An | KT01 | 8.5",
+              "key_note": "Tên bảng sau từ khóa FROM hoặc INTO phải viết đúng chính xác tên bảng đang có."
+            }
+          },
+          {
+            "id": "sql_select",
+            "label": "Lệnh SELECT",
+            "sub": "Chọn cột muốn xem",
+            "badge": "ĐỌC",
+            "variant": "parser",
+            "x": 240,
+            "y": 104,
+            "detail": {
+              "en_term": "SELECT Statement",
+              "concept": "Câu lệnh lấy dữ liệu từ bảng. Bạn có thể chọn từng cột cụ thể hoặc dùng dấu * để lấy tất cả cột.",
+              "purpose": "Chỉ hiển thị đúng những thông tin cần thiết thay vì tải cả bảng nặng nề.",
+              "input": "Tên các cột muốn xem và tên bảng sau FROM.",
+              "output": "Bảng kết quả chỉ gồm các cột đã chọn.",
+              "snippet": "SELECT ho_ten, diem\nFROM SinhVien;",
+              "key_note": "Cấu trúc đọc như tiếng Việt: CHỌN (cột) TỪ (bảng)."
+            }
+          },
+          {
+            "id": "sql_where",
+            "label": "Lệnh WHERE",
+            "sub": "Lọc như Filter",
+            "badge": "LỌC",
+            "variant": "sql_filter",
+            "x": 388,
+            "y": 104,
+            "detail": {
+              "en_term": "WHERE Clause",
+              "concept": "Mệnh đề lọc các dòng thỏa mãn điều kiện cụ thể, hoạt động giống hệt nút Filter trong Excel/Sheets.",
+              "purpose": "Thu hẹp kết quả theo lớp, theo điểm số hoặc theo mã số sinh viên.",
+              "input": "Biểu thức so sánh (=, >=, <, AND, OR).",
+              "output": "Chỉ giữ lại các dòng đạt điều kiện, ẩn các dòng còn lại.",
+              "snippet": "SELECT ho_ten, diem\nFROM SinhVien\nWHERE lop = 'KT01' AND diem >= 8;",
+              "key_note": "Chuỗi chữ trong SQL đặt trong dấu nháy đơn (ví dụ 'KT01'), còn số viết bình thường."
+            }
+          },
+          {
+            "id": "sql_insert",
+            "label": "Lệnh INSERT",
+            "sub": "Thêm 1 dòng mới",
+            "badge": "GHI",
+            "variant": "dns",
+            "x": 528,
+            "y": 104,
+            "detail": {
+              "en_term": "INSERT INTO Statement",
+              "concept": "Câu lệnh chèn thêm 1 dòng dữ liệu mới vào cuối bảng, tương ứng với hành động bấm Gửi Form.",
+              "purpose": "Lưu hồ sơ mới của thành viên vào bảng CSDL.",
+              "input": "Tên bảng, danh sách cột và giá trị tương ứng trong VALUES (...).",
+              "output": "Bảng có thêm 1 dòng mới với Khóa chính không trùng.",
+              "snippet": "INSERT INTO SinhVien (mssv, ho_ten, lop, diem)\nVALUES ('257480104088', 'Trần Thị Bình', 'KT02', 9.0);",
+              "key_note": "Thứ tự giá trị trong VALUES phải khớp đúng thứ tự các cột đã liệt kê."
+            }
+          },
+          {
+            "id": "result_view",
+            "label": "Bảng kết quả",
+            "sub": "Danh sách trả về",
+            "badge": "KQ",
+            "variant": "screen",
+            "x": 460,
+            "y": 228,
+            "detail": {
+              "en_term": "Query Result Set",
+              "concept": "Danh sách các dòng sau khi đã chọn cột (SELECT), lọc (WHERE) và sắp xếp (ORDER BY).",
+              "purpose": "Hiển thị dữ liệu sạch lên màn hình trang web hoặc bảng thống kê.",
+              "input": "Dữ liệu đã qua lọc và sắp xếp.",
+              "output": "Bảng hiển thị gọn gàng cho người dùng xem.",
+              "snippet": "-- Kết quả sau ORDER BY diem DESC:\n1. Trần Thị Bình (9.0)\n2. Nguyễn Văn An (8.5)",
+              "key_note": "Luôn thêm ORDER BY nếu bạn muốn danh sách xếp cố định theo điểm hoặc theo tên."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "app_form",
+            "to": "tbl_sv",
+            "direction": "one_way",
+            "label": "Truy cập bảng",
+            "labelOffset": {
+              "x": 0,
+              "y": -52
+            }
+          },
+          {
+            "id": "e2",
+            "from": "tbl_sv",
+            "to": "sql_select",
+            "direction": "one_way",
+            "label": "Chọn cột",
+            "labelOffset": {
+              "x": -44,
+              "y": 0
+            }
+          },
+          {
+            "id": "e3",
+            "from": "sql_select",
+            "to": "sql_where",
+            "direction": "one_way",
+            "label": "Lọc điều kiện",
+            "labelOffset": {
+              "x": 0,
+              "y": 48
+            }
+          },
+          {
+            "id": "e4",
+            "from": "sql_where",
+            "to": "result_view",
+            "direction": "one_way",
+            "label": "Trả kết quả",
+            "labelOffset": {
+              "x": -48,
+              "y": 14
+            }
+          },
+          {
+            "id": "e5",
+            "from": "sql_insert",
+            "to": "tbl_sv",
+            "direction": "one_way",
+            "label": "Thêm dòng mới",
+            "labelOffset": {
+              "x": 52,
+              "y": -14
+            }
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Yêu cầu từ Web"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Câu lệnh SQL"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Bảng & Kết quả"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "sql1-learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Bước 1/5",
+          "badge_tone": "learn",
+          "short_label": "Nguồn bảng",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Kết nối tới Bảng SinhVien",
+          "key_idea": "Mọi thao tác tìm kiếm hay lưu hồ sơ đều bắt đầu từ việc chỉ định đúng tên bảng chứa dữ liệu (ví dụ bảng SinhVien).",
+          "config": {
+            "visible_nodes": [
+              "app_form",
+              "tbl_sv"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
+            "metrics": [
+              {
+                "k": "Bảng đích",
+                "v": "SinhVien"
+              },
+              {
+                "k": "Khóa chính",
+                "v": "mssv"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql1-learn-2",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 2/5",
+          "badge_tone": "learn",
+          "short_label": "Lệnh SELECT",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Chọn cột cần xem bằng SELECT ... FROM",
+          "what_changed": "SELECT chọn các cột muốn lấy (như ẩn bớt cột thừa trong Excel), còn FROM chỉ ra lấy từ bảng nào.",
+          "config": {
+            "visible_nodes": [
+              "app_form",
+              "tbl_sv",
+              "sql_select"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
+            "metrics": [
+              {
+                "k": "Cú pháp",
+                "v": "SELECT cột FROM bảng"
+              },
+              {
+                "k": "Lấy hết",
+                "v": "SELECT *"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql1-learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 3/5",
+          "badge_tone": "learn",
+          "short_label": "Lệnh WHERE",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Lọc dữ liệu bằng WHERE (như Filter Excel)",
+          "what_changed": "WHERE giữ lại những dòng thỏa mãn điều kiện (ví dụ diem >= 8), loại bỏ các dòng không đạt để danh sách gọn gàng.",
+          "config": {
+            "visible_nodes": [
+              "app_form",
+              "tbl_sv",
+              "sql_select",
+              "sql_where"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
+            "metrics": [
+              {
+                "k": "Tương đương",
+                "v": "Filter trong Excel"
+              },
+              {
+                "k": "Ví dụ",
+                "v": "WHERE diem >= 8"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql1-learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 4/5",
+          "badge_tone": "learn",
+          "short_label": "ORDER BY",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. Sắp xếp & trả về Bảng kết quả",
+          "what_changed": "Thêm ORDER BY diem DESC để xếp điểm từ cao xuống thấp (DESC = giảm dần, ASC = tăng dần) trước khi hiển thị lên màn hình.",
+          "config": {
+            "visible_nodes": [
+              "app_form",
+              "tbl_sv",
+              "sql_select",
+              "sql_where",
+              "result_view"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
+            "metrics": [
+              {
+                "k": "Tương đương",
+                "v": "Sort trong Excel"
+              },
+              {
+                "k": "Mẹo nhớ",
+                "v": "DESC = Giảm dần"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql1-learn-5",
+          "primm_stage": "run",
+          "mode_group": "learn",
+          "badge": "Bước 5/5",
+          "badge_tone": "learn",
+          "short_label": "Lệnh INSERT",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Thêm dòng mới từ Form bằng INSERT INTO",
+          "what_changed": "Khi sinh viên bấm Gửi trên Form Web, máy chủ chạy lệnh INSERT INTO SinhVien (...) VALUES (...) để ghi thêm 1 dòng mới vào bảng.",
+          "config": {
+            "visible_nodes": [
+              "app_form",
+              "tbl_sv",
+              "sql_select",
+              "sql_where",
+              "result_view",
+              "sql_insert"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4",
+              "e5"
+            ],
+            "active_edges": [
+              "e5"
+            ],
+            "metrics": [
+              {
+                "k": "Tác dụng",
+                "v": "Ghi 1 dòng mới"
+              },
+              {
+                "k": "Khớp",
+                "v": "Thứ tự cột = VALUES"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "sql1-prac-1",
+          "primm_stage": "investigate",
+          "mode_group": "practice",
+          "badge": "Chạy thử SQL",
+          "badge_tone": "practice",
+          "short_label": "Chạy SELECT",
+          "type": "try_it_sql",
+          "default_sync_mode": "local",
+          "title": "1. Làm quen trình chạy SQL: Lấy danh sách lớp KT01",
+          "prompt": "Thử sửa danh sách cột hoặc đổi điều kiện WHERE lop = 'KT01' sang 'KT02', rồi bấm Chạy SQL để xem bảng kết quả và nhận Xu.",
+          "what_changed": "Bạn có thể chuyển qua tab Bảng dữ liệu gốc ở cột phải bất cứ lúc nào để xem tên cột và dữ liệu mẫu.",
+          "coins": 10,
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5), ('257480104019', 'Phạm Minh Đức', 'KT02', 7.2), ('257480104031', 'Lê Thu Hà', 'KT01', 9.2), ('257480104045', 'Vũ Hoàng Nam', 'KT02', 8.4);",
+            "starter_sql": "SELECT mssv, ho_ten, lop, diem\nFROM SinhVien\nWHERE lop = 'KT01';",
+            "quickSnippets": [
+              {
+                "label": "SELECT *",
+                "insert": "SELECT * FROM SinhVien;"
+              },
+              {
+                "label": "WHERE diem >= 8",
+                "insert": "\nWHERE diem >= 8"
+              },
+              {
+                "label": "ORDER BY diem DESC",
+                "insert": "\nORDER BY diem DESC"
+              }
+            ],
+            "hint": "Mỗi chuỗi chữ như 'KT01' cần đặt trong dấu nháy đơn."
+          }
+        },
+        {
+          "id": "sql1-prac-2",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Thử thách SQL",
+          "badge_tone": "practice",
+          "short_label": "Lọc & Sắp xếp",
+          "type": "challenge_sql",
+          "default_sync_mode": "local",
+          "title": "2. Thử thách lọc sinh viên giỏi lớp KT01",
+          "prompt": "Viết câu lệnh lấy 2 cột ho_ten, diem của các bạn lớp 'KT01' có diem >= 8, sắp xếp theo điểm từ cao xuống thấp (ORDER BY diem DESC).",
+          "what_changed": "Thứ tự chuẩn trong SQL: SELECT → FROM → WHERE → ORDER BY.",
+          "coins": 10,
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5), ('257480104012', 'Đỗ Gia Bảo', 'KT01', 6.8), ('257480104019', 'Phạm Minh Đức', 'KT02', 8.9), ('257480104031', 'Lê Thu Hà', 'KT01', 9.2);",
+            "starter_sql": "SELECT ho_ten, diem\nFROM SinhVien\n",
+            "expected_sql": "SELECT ho_ten, diem FROM SinhVien WHERE lop = 'KT01' AND diem >= 8 ORDER BY diem DESC;",
+            "quickSnippets": [
+              {
+                "label": "WHERE lop = 'KT01'",
+                "insert": "WHERE lop = 'KT01'"
+              },
+              {
+                "label": "AND diem >= 8",
+                "insert": " AND diem >= 8"
+              },
+              {
+                "label": "ORDER BY diem DESC",
+                "insert": "\nORDER BY diem DESC"
+              }
+            ],
+            "test_cases": [
+              {
+                "type": "no_error",
+                "description": "Câu lệnh SQL chạy không lỗi"
+              },
+              {
+                "type": "sql_contains",
+                "pattern": "\\bWHERE\\b",
+                "hint": "WHERE",
+                "description": "Có dùng mệnh đề WHERE để lọc"
+              },
+              {
+                "type": "sql_contains",
+                "pattern": "\\bORDER\\s+BY\\b",
+                "hint": "ORDER BY",
+                "description": "Có dùng ORDER BY để sắp xếp"
+              },
+              {
+                "type": "result_match",
+                "expected_sql": "SELECT ho_ten, diem FROM SinhVien WHERE lop = 'KT01' AND diem >= 8 ORDER BY diem DESC;",
+                "order_sensitive": true,
+                "description": "Đúng 2 cột (ho_ten, diem), đủ 2 bạn lớp KT01 và xếp giảm dần"
+              }
+            ],
+            "hint": "Ghép thêm: WHERE lop = 'KT01' AND diem >= 8 ORDER BY diem DESC;"
+          }
+        },
+        {
+          "id": "sql1-prac-3",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thử thách INSERT",
+          "badge_tone": "practice",
+          "short_label": "Ghi dữ liệu",
+          "type": "challenge_sql",
+          "default_sync_mode": "local",
+          "title": "3. Thử thách thêm hồ sơ sinh viên mới bằng INSERT INTO",
+          "prompt": "Viết lệnh INSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES (...) để thêm sinh viên mới: mssv '257480104088', ho_ten 'Trần Thị Bình', lop 'KT02', diem 9.0.",
+          "what_changed": "Đây chính là thao tác mà máy chủ thực hiện khi người dùng bấm Gửi biểu mẫu trên trang web.",
+          "coins": 10,
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5);",
+            "starter_sql": "INSERT INTO SinhVien (mssv, ho_ten, lop, diem)\nVALUES ('257480104088', '', '', 0);",
+            "quickSnippets": [
+              {
+                "label": "'Trần Thị Bình'",
+                "insert": "'Trần Thị Bình'"
+              },
+              {
+                "label": "'KT02'",
+                "insert": "'KT02'"
+              },
+              {
+                "label": "9.0",
+                "insert": "9.0"
+              }
+            ],
+            "test_cases": [
+              {
+                "type": "no_error",
+                "description": "Lệnh INSERT chạy không lỗi"
+              },
+              {
+                "type": "sql_contains",
+                "pattern": "\\bINSERT\\s+INTO\\b",
+                "hint": "INSERT INTO",
+                "description": "Sử dụng đúng lệnh INSERT INTO"
+              },
+              {
+                "type": "table_has_row",
+                "table": "SinhVien",
+                "match": {
+                  "mssv": "257480104088",
+                  "ho_ten": "Trần Thị Bình",
+                  "lop": "KT02",
+                  "diem": 9
+                },
+                "description": "Bảng SinhVien có đủ dòng mới của Trần Thị Bình (9.0)"
+              }
+            ],
+            "hint": "Điền đúng: VALUES ('257480104088', 'Trần Thị Bình', 'KT02', 9.0);"
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "sql1-dlab-1",
+          "primm_stage": "investigate",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm",
+          "badge_tone": "concept",
+          "short_label": "Lọc & Sắp xếp",
+          "type": "visual_sql_filter",
+          "default_sync_mode": "free",
+          "title": "Thử Nghiệm: Bấm Chọn Cột, Filter (WHERE) & Sort (ORDER BY)",
+          "prompt": "Chọn các cột muốn xem, bộ lọc điều kiện và cách sắp xếp giống như trên Excel để xem câu lệnh SQL tự sinh và bảng kết quả tức thì.",
+          "what_changed": "Câu lệnh SQL quyết định chính xác cột nào hiển thị, dòng nào được giữ lại và thứ tự sắp xếp.",
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5), ('257480104019', 'Phạm Minh Đức', 'KT02', 7.2), ('257480104031', 'Lê Thu Hà', 'KT01', 9.2), ('257480104045', 'Vũ Hoàng Nam', 'KT02', 8.4);",
+            "table_name": "SinhVien",
+            "columns": [
+              {
+                "key": "mssv",
+                "label": "mssv",
+                "default": true
+              },
+              {
+                "key": "ho_ten",
+                "label": "ho_ten",
+                "default": true
+              },
+              {
+                "key": "lop",
+                "label": "lop",
+                "default": true
+              },
+              {
+                "key": "diem",
+                "label": "diem",
+                "default": true
+              }
+            ],
+            "filters": [
+              {
+                "key": "all",
+                "label": "Tất cả sinh viên (không lọc)",
+                "where_sql": "",
+                "default": true
+              },
+              {
+                "key": "kt01",
+                "label": "Chỉ lớp KT01 (lop = 'KT01')",
+                "where_sql": "lop = 'KT01'"
+              },
+              {
+                "key": "high",
+                "label": "Điểm giỏi >= 8.0 (diem >= 8)",
+                "where_sql": "diem >= 8"
+              },
+              {
+                "key": "kt01_high",
+                "label": "Lớp KT01 và điểm >= 8.0",
+                "where_sql": "lop = 'KT01' AND diem >= 8"
+              }
+            ],
+            "sorts": [
+              {
+                "key": "none",
+                "label": "Chưa sắp xếp (thứ tự gốc)",
+                "order_sql": "",
+                "default": true
+              },
+              {
+                "key": "diem_desc",
+                "label": "Điểm cao → thấp (diem DESC)",
+                "order_sql": "diem DESC"
+              },
+              {
+                "key": "diem_asc",
+                "label": "Điểm thấp → cao (diem ASC)",
+                "order_sql": "diem ASC"
+              },
+              {
+                "key": "name_asc",
+                "label": "Họ tên A → Z (ho_ten ASC)",
+                "order_sql": "ho_ten ASC"
+              }
+            ],
+            "highlightRule": "Ghi nhớ nhanh: SELECT chọn cột, FROM chọn bảng, WHERE lọc dòng (Filter), ORDER BY sắp xếp (Sort)."
+          }
+        }
+      ]
+    }
+  },
+  "audio_tour": {
+    "url": "./assets/audio/sql-01-select-where-insert-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Kết nối tới Bảng SinhVien",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 9.61,
+        "caption": "Chọn cột muốn xem bằng SELECT",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 16.58,
+        "caption": "Lọc điều kiện bằng WHERE",
+        "mode": "learn",
+        "step_index": 2
+      },
+      {
+        "time_sec": 23.33,
+        "caption": "Mở Sổ tay chi tiết khối Lệnh WHERE",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "sql_where",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 29.26,
+        "caption": "Xem tab Dòng chảy & Ví dụ lọc WHERE",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "sql_where",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 34.91,
+        "caption": "Sắp xếp kết quả với ORDER BY",
+        "mode": "learn",
+        "step_index": 3,
+        "detail_open": false
+      },
+      {
+        "time_sec": 42.29,
+        "caption": "Ghi dòng mới bằng INSERT INTO",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
+  }
+}

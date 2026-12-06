@@ -39,7 +39,10 @@ const TOP_LABEL_VARIANTS = new Set([
   'dns',
   'server',
   'dom_tree',
-  'repo'
+  'repo',
+  'primary_key',
+  'sql_filter',
+  'sql_join'
 ]);
 
 export function getNodeBoxes(node) {
@@ -124,10 +127,10 @@ export async function listLabCapabilities() {
   const sceneSrc = fs.readFileSync(scenePath, 'utf-8');
 
   const svgVariants = new Set(['file']);
-  const variantRe = /variant\s*===\s*['"]([a-z0-9_-]+)['"]/g;
+  const variantRe = /(?:variant\s*===\s*['"]([a-z0-9_-]+)['"]|^\s*([a-z0-9_-]+)\s*:\s*\{\s*shell\s*:)/gm;
   let m;
   while ((m = variantRe.exec(sceneSrc)) !== null) {
-    svgVariants.add(m[1]);
+    svgVariants.add(m[1] || m[2]);
   }
 
   const existingLessons = (lessonsMod.getVisualLabLessons() || []).map((l) => ({

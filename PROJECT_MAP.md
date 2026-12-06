@@ -17,8 +17,8 @@
 - `modules/member.js` & `modules/member/`:
   - `memberSessions.js`, `memberSubmissions.js`, `memberDocs.js`: Lịch sinh hoạt, nộp bài Drive, tra cứu học liệu.
   - `memberQuiz.js`, `memberArenaClient.js`, `memberNotifications.js`, `memberVisualLab.js`: Thi/Zen Focus, Đấu trường 2.5D, Thông báo & Quà, Phòng Lab tương tác.
-- `modules/visualLab/`: `lessonPlayer.js`, `blockRegistry.js`, `htmlSandbox.js` & `blocks/` (`conceptBlock`, `flowBlock`, `sceneCanvasBlock`, `visualWebBlock`, `puzzleBlock`, `tryItHtmlBlock`, `challengeBlock`, `requestLabBlock`, `flexboxLabBlock`).
-- `data/visual-lab/*.json` & `assets/audio/<lesson_id>-tour.mp3`: Kho bài học JSON tĩnh 3 chế độ & Audio-Guided Tour.
+- `modules/visualLab/`: `lessonPlayer.js`, `blockRegistry.js`, `htmlSandbox.js`, `sqlSandbox.js`, `sqlWorkbench.js`, `expandModal.js` & `blocks/` (`conceptBlock`, `flowBlock`, `sceneCanvasBlock` [26 SVG], `visualWebBlock`, `puzzleBlock`, `tryItHtmlBlock`, `challengeBlock`, `requestLabBlock`, `flexboxLabBlock`, `tryItSqlBlock`, `challengeSqlBlock`, `visualSqlFilterBlock`).
+- `data/visual-lab/*.json` & `assets/audio/<lesson_id>-tour.mp3`: Kho bài học JSON tĩnh 3 chế độ (6 Web + 3 SQL) & Audio-Guided Tour.
 - `modules/templates.js` & `modules/templates/`: `quizTemplates.js`, `arenaClassroomTemplates.js`, `mapTemplates.js`, `campaignTemplates.js` (100% `escapeHTML`, `data-action`).
 - `views/admin.html`, `views/member.html`, `views/auth.html`: Nạp lười qua `services/viewLoader.js` (`ensureViewLoaded`, `ensureStylesheetLoaded`).
 - `services/api.js` & `services/api/`: `apiConfig.js`, `apiHelpers.js` (`isAllowedDevHost`), `apiCache.js`, `domains/` (`attendanceApi.js`, `tasksDocsApi.js`, `quizzesApi.js`, `membersGamificationApi.js`).
@@ -43,7 +43,7 @@
 
 ## 4. Tự động hóa, Tài liệu & Kế hoạch Tiếp theo
 - `scripts/stamp-version.mjs`: Đồng bộ phiên bản `?v=...` & `APP_VERSION` (`npm run stamp:version`); `npm run build:css` xuất `tailwind.css` tĩnh.
-- `docs/docx/`: Kho lưu trữ tập trung toàn bộ tài liệu Word (`.docx`); `video_production/`: Tài nguyên video hướng dẫn.
+- `docs/docx/`: Kho lưu trữ tài liệu Word (`.docx`, gồm Buổi 4–6); `video_production/`: Tài nguyên video & Audio Tour (`generate_all_sql_audio_tours.py`).
 - `npm run verify` (`npm run build:cf`): Chạy `test_core.mjs` + `test_audit_v22.mjs` (0 lỗi); `npm run verify:live` đối soát Supabase REST.
 - `docs/PLAN_PHASE3_CODE_LAB.md`: Thiết kế Giai đoạn 3 (Web/SQL/Python Client-side Code Lab).
 - `docs/VISUAL_LAB_GUIDE_AND_PROGRESS.md`, `tools/visual-lab-mcp/` & `.agents/skills/visual-lab-factory/SKILL.md`: Tài liệu tiến trình, MCP kiểm chuẩn/xuất bài Lab nội bộ (`vnuf2-visual-lab-mcp`) và quy trình đa chuyên gia 5 vai trò.

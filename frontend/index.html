@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -8,9 +8,9 @@
   <link rel="manifest" href="./manifest.json">
 
   <!-- Favicon & Brand Icons -->
-  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261205_v208">
-  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261205_v208">
-  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261205_v208">
+  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261206_v230">
+  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261206_v230">
+  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261206_v230">
 
   <!-- Anti-FOUC Theme Script (Chống chớp trắng giao diện khi tải trang) -->
   <script>
@@ -55,7 +55,7 @@
 
   <!-- Modulepreload cho cụm JS cốt lõi (Phá vỡ thác nước HTTP Waterfall) -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm" crossorigin>
-  <link rel="modulepreload" href="app.js?v=20261205_v208">
+  <link rel="modulepreload" href="app.js?v=20261206_v230">
   <link rel="modulepreload" href="modules/auth.js">
   <link rel="modulepreload" href="modules/ui.js">
   <link rel="modulepreload" href="modules/store.js">
@@ -80,7 +80,7 @@
   <script>
     (function() {
       var RECOVERY_KEY = 'bht_auto_recover_ts';
-      var TARGET_VER = '20261205_v208';
+      var TARGET_VER = '20261206_v230';
       var CORE_MODULES = [
         'app.js?v=' + TARGET_VER,
         'services/api.js',
@@ -154,16 +154,16 @@
   </script>
 
   <!-- Custom Design Tokens & Base Components Stylesheets -->
-  <link rel="stylesheet" href="css/tokens.css?v=20261205_v208">
-  <link rel="stylesheet" href="css/styles.css?v=20261205_v208">
+  <link rel="stylesheet" href="css/tokens.css?v=20261206_v230">
+  <link rel="stylesheet" href="css/styles.css?v=20261206_v230">
 
   <!-- Tailwind CSS Static Build (Đặt sau styles.css để utility classes như pl-10, pr-10, h-11 luôn thắng default của .bht-input) -->
-  <link rel="stylesheet" href="css/tailwind.css?v=20261205_v208">
+  <link rel="stylesheet" href="css/tailwind.css?v=20261206_v230">
 </head>
 <body class="bg-canvas text-ink min-h-screen selection:bg-accent selection:text-white">
 
   <!-- 1. OVERLAY LOADING TOÀN CỤC -->
-  <div id="global-loading-overlay" class="fixed inset-0 z-50 bg-canvas/85 backdrop-blur-sm hidden flex flex-col items-center justify-center">
+  <div id="global-loading-overlay" class="fixed inset-0 z-50 bg-canvas/85 hidden flex flex-col items-center justify-center">
     <div class="bht-card px-6 py-5 flex items-center gap-4 shadow-lg border border-hairline bg-surface">
       <i class="fa-solid fa-circle-notch fa-spin text-accent text-xl"></i>
       <div class="flex flex-col">
@@ -174,7 +174,7 @@
   </div>
 
   <!-- 2. TOAST NOTIFICATION TOÀN CỤC (Editorial Float Notification) -->
-  <div id="global-toast" class="fixed bottom-20 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:right-6 z-50 px-4 py-3.5 rounded-lg shadow-[var(--shadow-float)] flex items-center gap-3 transition-all duration-300 transform translate-y-8 opacity-0 pointer-events-none bg-elevated text-ink max-w-sm sm:max-w-md border border-hairline backdrop-blur-md">
+  <div id="global-toast" class="fixed bottom-20 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:right-6 z-50 px-4 py-3.5 rounded-lg shadow-[var(--shadow-float)] flex items-center gap-3 transition-all duration-300 transform translate-y-8 opacity-0 pointer-events-none bg-elevated text-ink max-w-sm sm:max-w-md border border-hairline">
     <i id="global-toast-icon" class="fa-solid fa-circle-info text-accent text-base flex-shrink-0"></i>
     <span id="global-toast-text" class="text-xs font-medium leading-relaxed flex-1">Thông báo</span>
     <button data-action="hide-toast" class="text-ink-muted hover:text-ink transition-colors ml-1 p-1 flex-shrink-0" title="Đóng">
@@ -211,7 +211,7 @@
   </div>
 
   <!-- 3b. MODAL ĐỔI MẬT KHẨU DÙNG CHUNG (MEMBER & ADMIN) -->
-  <div id="modal-change-password" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+  <div id="modal-change-password" class="fixed inset-0 z-50 bg-black/50 hidden flex items-center justify-center p-4">
     <div class="bht-card max-w-md w-full p-6 bg-surface border border-hairline shadow-xl space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-hairline">
         <h3 class="bht-heading-serif text-lg font-bold text-ink flex items-center gap-2">
@@ -266,12 +266,12 @@
       var bootApp = function() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'app.js?v=20261205_v208';
+        s.src = 'app.js?v=20261206_v230';
         document.body.appendChild(s);
       };
       try {
         var prevVer = localStorage.getItem('bht_app_version');
-        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261205_v208') && typeof window.__bhtPurgeModuleCache === 'function') {
+        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261206_v230') && typeof window.__bhtPurgeModuleCache === 'function') {
           setTimeout(function() { window.__bhtPurgeModuleCache(); }, 2500);
         }
       } catch (e) {}

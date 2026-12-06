@@ -1,0 +1,334 @@
+{
+  "lesson_id": "gas-01-sheets-webapp",
+  "chapter_title": "Buổi 7: Google Apps Script (GAS) & Nối Web Form",
+  "title": "Bài 7: Google Apps Script — Biến Google Sheets Thành API",
+  "subtitle": "Hiểu vai trò Google Apps Script làm cầu nối an toàn nhận dữ liệu từ Web và ghi thẳng vào bảng Google Sheets.",
+  "topic": "web",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "deliverable": {
+    "title": "Mã Nguồn Form Kiểm Thử Kết Nối GAS",
+    "filename": "test_gas_webapp.html",
+    "mime_type": "text/html",
+    "description": "Trang HTML mẫu gửi gói tin JSON từ biểu mẫu tới địa chỉ Web App của Google Apps Script."
+  },
+  "learn_outcomes": [
+    "Hiểu vì sao trình duyệt không tự mở file Google Sheets để ghi mà phải đi qua Google Apps Script",
+    "Phân biệt vai trò hai hàm cốt lõi: doGet(e) để đọc dữ liệu và doPost(e) để ghi dòng mới",
+    "Nắm đúng 4 bước xuất bản Google Apps Script thành Web App lấy đường dẫn nhận dữ liệu"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "sheet",
+            "label": "Google Sheets",
+            "sub": "Kho bảng Buổi 6",
+            "badge": "SHEET",
+            "variant": "excel_sheet",
+            "x": 104,
+            "y": 228,
+            "detail": {
+              "en_term": "Google Sheets Storage",
+              "concept": "Trang tính Google Sheets đã thiết kế chuẩn cột và Khóa chính ở Buổi 6, đóng vai trò nơi lưu dữ liệu thật.",
+              "purpose": "Lưu trữ miễn phí, dễ mở xem và xuất Excel ngay trên Google Drive.",
+              "input": "Dòng dữ liệu sạch gồm mssv, ho_ten, lop, email.",
+              "output": "Bảng danh sách thành viên cập nhật theo thời gian thực.",
+              "snippet": "Trang tính: ThanhVien\nmssv | ho_ten | lop | email",
+              "key_note": "Không chia sẻ quyền Sửa công khai file Sheets; hãy để Google Apps Script làm người gác cổng."
+            }
+          },
+          {
+            "id": "script_code",
+            "label": "Mã Google Apps Script",
+            "sub": "Hàm doPost & doGet",
+            "badge": "GAS",
+            "variant": "document",
+            "x": 244,
+            "y": 228,
+            "detail": {
+              "en_term": "Google Apps Script (Code.gs)",
+              "concept": "Đoạn mã JavaScript chạy ngay trên máy chủ của Google, gắn liền với file Google Sheets của bạn.",
+              "purpose": "Đọc gói tin JSON từ Web gửi lên và gọi appendRow() để ghi thêm 1 dòng vào trang tính.",
+              "input": "Tham số sự kiện e chứa dữ liệu gửi tới từ trình duyệt.",
+              "output": "Dòng mới được ghi vào Sheets và phản hồi JSON báo thành công.",
+              "snippet": "function doPost(e) {\n  var data = JSON.parse(e.postData.contents);\n  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ThanhVien');\n  sheet.appendRow([data.mssv, data.ho_ten, data.lop]);\n}",
+              "key_note": "Mỗi khi sửa mã trong Code.gs, bạn cần tạo phiên bản xuất bản mới để đường dẫn Web App cập nhật theo."
+            }
+          },
+          {
+            "id": "gas_server",
+            "label": "Máy chủ Google",
+            "sub": "Thực thi an toàn",
+            "badge": "CLOUD",
+            "variant": "server",
+            "x": 244,
+            "y": 104,
+            "detail": {
+              "en_term": "Google Cloud Execution Runtime",
+              "concept": "Môi trường máy chủ của Google chạy đoạn mã GAS bằng chính quyền tài khoản của bạn.",
+              "purpose": "Giúp người dùng ngoài mạng gửi biểu mẫu mà không cần đăng nhập Google hay biết mật khẩu Drive.",
+              "input": "Yêu cầu HTTP GET hoặc POST gửi từ trang web.",
+              "output": "Thực thi hàm doGet hoặc doPost và trả kết quả JSON.",
+              "snippet": "Quyền thực thi: Execute as Me\nQuyền truy cập: Anyone",
+              "key_note": "Chọn đúng Execute as Me và Who has access: Anyone thì trang GitHub Pages mới gọi được."
+            }
+          },
+          {
+            "id": "webapp_url",
+            "label": "Đường dẫn Web App",
+            "sub": "https://script.google...",
+            "badge": "URL",
+            "variant": "dns",
+            "x": 400,
+            "y": 104,
+            "detail": {
+              "en_term": "Published Web App Endpoint",
+              "concept": "Địa chỉ web duy nhất (kết thúc bằng /exec) do Google cấp sau khi bạn bấm Xuất bản → Bản triển khai mới.",
+              "purpose": "Làm cổng tiếp nhận để hàm fetch() trong JavaScript gửi dữ liệu từ trang web tới đúng file Sheets.",
+              "input": "Thao tác xuất bản (Xuất bản → Bản triển khai mới → Web app).",
+              "output": "Một đường dẫn HTTPS sẵn sàng gắn vào mã nguồn trang web.",
+              "snippet": "const GAS_URL = 'https://script.google.com/macros/s/AKfycb.../exec';",
+              "key_note": "Luôn dùng đường dẫn kết thúc bằng /exec (không dùng /dev khi chia sẻ cho người khác)."
+            }
+          },
+          {
+            "id": "web_client",
+            "label": "Trang Web CLB",
+            "sub": "Gọi fetch(GAS_URL)",
+            "badge": "WEB",
+            "variant": "browser",
+            "x": 524,
+            "y": 228,
+            "detail": {
+              "en_term": "Frontend Web Client",
+              "concept": "Trang web cá nhân hoặc biểu mẫu đăng ký của bạn đang chạy trên trình duyệt hoặc GitHub Pages.",
+              "purpose": "Thu thập thông tin người dùng và gửi tới GAS_URL qua lệnh fetch().",
+              "input": "Dữ liệu người dùng nhập vào ô biểu mẫu.",
+              "output": "Thông báo đã lưu thành công sau khi GAS phản hồi.",
+              "snippet": "fetch(GAS_URL, {\n  method: 'POST',\n  body: JSON.stringify({ mssv: '257480104007', ho_ten: 'An' })\n});",
+              "key_note": "Đây là cầu nối khép kín từ Buổi 5 (Web Form) → Buổi 6 (Bảng dữ liệu) → Buổi 7 (GAS)."
+            }
+          }
+        ],
+        "edges": [
+          { "id": "e1", "from": "sheet", "to": "script_code", "direction": "one_way", "label": "Mở Extensions", "labelOffset": { "x": 0, "y": -52 } },
+          { "id": "e2", "from": "script_code", "to": "gas_server", "direction": "one_way", "label": "Chạy trên cloud", "labelOffset": { "x": -52, "y": 0 } },
+          { "id": "e3", "from": "gas_server", "to": "webapp_url", "direction": "one_way", "label": "Xuất bản /exec", "labelOffset": { "x": 0, "y": 48 } },
+          { "id": "e4", "from": "web_client", "to": "webapp_url", "direction": "two_way", "label_go": "Gửi dữ liệu", "label_back": "Báo JSON", "labelOffset": { "x": 42, "y": -14 } }
+        ],
+        "legend": [
+          { "cls": "is-request", "label": "Gửi & nhận API" },
+          { "cls": "is-parser", "label": "Xử lý Google Cloud" },
+          { "cls": "is-dom", "label": "Kho Google Sheets" }
+        ]
+      },
+      "steps": [
+        {
+          "id": "gas1-learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Bước 1/5",
+          "badge_tone": "learn",
+          "short_label": "Kho Sheets",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Mở trình soạn thảo GAS từ Google Sheets",
+          "key_idea": "Từ file Google Sheets chuẩn cột ở Buổi 6, bạn chọn Extensions → Apps Script để mở trình viết mã gắn trực tiếp với bảng tính này.",
+          "config": {
+            "visible_nodes": ["sheet", "script_code"],
+            "visible_edges": ["e1"],
+            "active_edges": ["e1"],
+            "metrics": [
+              { "k": "Vị trí mở", "v": "Extensions → Apps Script" },
+              { "k": "Tệp mã", "v": "Code.gs" }
+            ]
+          }
+        },
+        {
+          "id": "gas1-learn-2",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 2/5",
+          "badge_tone": "learn",
+          "short_label": "Hàm doPost",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Viết hàm doPost(e) & chạy trên máy chủ Google",
+          "what_changed": "Hàm doPost(e) nhận gói dữ liệu gửi tới, mở đúng trang tính ThanhVien và chèn thêm một dòng mới bằng lệnh appendRow().",
+          "config": {
+            "visible_nodes": ["sheet", "script_code", "gas_server"],
+            "visible_edges": ["e1", "e2"],
+            "active_edges": ["e2"],
+            "metrics": [
+              { "k": "Đọc dữ liệu", "v": "doGet(e)" },
+              { "k": "Ghi dữ liệu", "v": "doPost(e)" }
+            ]
+          }
+        },
+        {
+          "id": "gas1-learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 3/5",
+          "badge_tone": "learn",
+          "short_label": "Xuất bản URL",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Xuất bản thành Web App lấy đường dẫn /exec",
+          "what_changed": "Chọn Xuất bản → Bản triển khai mới → Web app, đặt quyền truy cập Anyone để nhận một đường dẫn HTTPS kết thúc bằng /exec.",
+          "config": {
+            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url"],
+            "visible_edges": ["e1", "e2", "e3"],
+            "active_edges": ["e3"],
+            "metrics": [
+              { "k": "Loại", "v": "Web app" },
+              { "k": "Quyền", "v": "Anyone" }
+            ]
+          }
+        },
+        {
+          "id": "gas1-learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 4/5",
+          "badge_tone": "learn",
+          "short_label": "Nối từ Web",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. Trang Web gọi fetch() gửi gói tin tới GAS",
+          "what_changed": "Trình duyệt không chạm trực tiếp vào file Drive mà chỉ gửi gói JSON tới đường dẫn Web App, máy chủ Google xác thực rồi mới ghi vào Sheets.",
+          "config": {
+            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url", "web_client"],
+            "visible_edges": ["e1", "e2", "e3", "e4"],
+            "active_edges": ["e4"],
+            "metrics": [
+              { "k": "Giao tiếp", "v": "JSON qua HTTPS" },
+              { "k": "Bảo mật", "v": "Không lộ quyền Drive" }
+            ]
+          }
+        },
+        {
+          "id": "gas1-learn-5",
+          "primm_stage": "run",
+          "mode_group": "learn",
+          "badge": "Bước 5/5",
+          "badge_tone": "learn",
+          "short_label": "Hoàn tất API",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Khép kín luồng Web Form → GAS → Google Sheets",
+          "what_changed": "Từ đây trang web tĩnh trên GitHub Pages đã có thể lưu và đọc dữ liệu thật mà không cần thuê máy chủ.",
+          "config": {
+            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url", "web_client"],
+            "visible_edges": ["e1", "e2", "e3", "e4"],
+            "active_edges": ["e1", "e4"],
+            "metrics": [
+              { "k": "Chi phí", "v": "0 đồng" },
+              { "k": "Bước tiếp", "v": "Thực hành & Thử nghiệm" }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "gas1-prac-1",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Quy trình GAS",
+          "badge_tone": "practice",
+          "short_label": "Xuất bản Web App",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Sắp xếp đúng 4 bước xuất bản Google Apps Script thành Web App",
+          "prompt": "Chạm chọn đúng thứ tự thao tác từ lúc viết mã trên Google Sheets đến khi lấy được đường dẫn /exec.",
+          "what_changed": "Thiếu bước chọn quyền Anyone hoặc lấy nhầm đường dẫn /dev sẽ khiến người khác không gửi được biểu mẫu.",
+          "coins": 15,
+          "config": {
+            "tokens": [
+              "Viết hàm doPost(e) trong Code.gs",
+              "Bấm Xuất bản → Bản triển khai mới",
+              "Chọn Web app và quyền Anyone",
+              "Sao chép đường dẫn /exec gắn vào JS",
+              "Chia sẻ quyền Sửa Google Sheets công khai"
+            ],
+            "expected": [
+              "Viết hàm doPost(e) trong Code.gs",
+              "Bấm Xuất bản → Bản triển khai mới",
+              "Chọn Web app và quyền Anyone",
+              "Sao chép đường dẫn /exec gắn vào JS"
+            ],
+            "hintWrong": "Tuyệt đối không chia sẻ quyền Sửa Google Sheets công khai; thứ tự đúng là viết hàm → Xuất bản → chọn Web app & Anyone → lấy đường dẫn /exec.",
+            "previewHtml": "<div style='font-family:monospace;font-size:12px;'><strong>Đầu ra:</strong> https://script.google.com/macros/s/AKfycb.../exec</div>"
+          }
+        },
+        {
+          "id": "gas1-prac-2",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Chạy thử JS",
+          "badge_tone": "practice",
+          "short_label": "Gói tin gửi GAS",
+          "type": "try_it_html",
+          "default_sync_mode": "local",
+          "title": "2. Thử nghiệm đóng gói JSON gửi tới điểm cuối GAS",
+          "prompt": "Sửa họ tên và mã số sinh viên trong đoạn mã mẫu bên dưới rồi bấm Chạy thử để quan sát gói tin JSON chuẩn bị gửi qua fetch().",
+          "what_changed": "Dữ liệu trước khi gửi tới GAS phải được chuyển sang chuỗi JSON bằng JSON.stringify().",
+          "coins": 15,
+          "config": {
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Kiểm tra gói tin GAS</title>\n</head>\n<body style=\"font-family:sans-serif;padding:16px;\">\n  <h3>Gói tin gửi Google Apps Script</h3>\n  <pre id=\"ket-qua\" style=\"background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;\"></pre>\n  <script>\n    const hoSo = {\n      mssv: '257480104007',\n      ho_ten: 'Nguyễn Văn An',\n      lop: 'KT01'\n    };\n    document.getElementById('ket-qua').textContent = JSON.stringify(hoSo, null, 2);\n  </script>\n</body>\n</html>",
+            "quickSnippets": [
+              { "label": "Thêm email", "insert": ",\n      email: 'an@vnuf2.edu.vn'" },
+              { "label": "Tên mới", "insert": "'Trần Thị Bình'" }
+            ],
+            "hint": "Thử sửa tên hoặc chèn thêm trường email vào đối tượng hoSo rồi bấm Chạy thử."
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "gas1-dlab-1",
+          "primm_stage": "investigate",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm",
+          "badge_tone": "concept",
+          "short_label": "Lắp Form GAS",
+          "type": "visual_web",
+          "default_sync_mode": "free",
+          "title": "Thử Nghiệm: Lắp Ghép Biểu Mẫu Kết Nối Google Apps Script",
+          "prompt": "Bật từng thành phần để xem cấu trúc hoàn chỉnh của một trang HTML gửi dữ liệu tới Google Apps Script.",
+          "what_changed": "Một biểu mẫu nối GAS hoàn chỉnh gồm giao diện nhập liệu, hàm fetch() gửi POST và hộp thông báo trạng thái.",
+          "config": {
+            "filename": "test_gas_webapp.html",
+            "documentTitle": "Biểu mẫu gửi dữ liệu tới Google Apps Script",
+            "exportable": true,
+            "baseCss": "body { font-family: system-ui, sans-serif; padding: 16px; color: #0f172a; }\nform { max-width: 420px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; }\ninput { width: 100%; padding: 8px; margin: 6px 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }\nbutton { background: #0f766e; color: #ffffff; border: 0; padding: 9px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }\np { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: #ecfdf5; color: #065f46; font-size: 13px; }",
+            "toggles": [
+              {
+                "key": "form_ui",
+                "label": "1. Khung Biểu mẫu nhập MSSV & Họ tên",
+                "default": true,
+                "codeSnippet": "<form>\n  <h3>Đăng ký CLB Tin học</h3>\n  <input placeholder=\"Nhập MSSV (ví dụ 257480104007)\">\n  <input placeholder=\"Nhập Họ và tên\">\n  <button type=\"button\">Gửi lên Sheets</button>\n</form>",
+                "renderHtml": "<div style='max-width:420px;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin-bottom:10px;'><h3 style='margin:0 0 10px;font-size:15px;'>Đăng ký CLB Tin học</h3><input style='width:100%;padding:8px;margin:0 0 8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;' placeholder='Nhập MSSV (ví dụ 257480104007)'><input style='width:100%;padding:8px;margin:0 0 10px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;' placeholder='Nhập Họ và tên'><button style='background:#0f766e;color:#ffffff;border:0;padding:9px 14px;border-radius:6px;font-weight:600;' type='button'>Gửi lên Sheets</button></div>"
+              },
+              {
+                "key": "status_box",
+                "label": "2. Hộp trạng thái phản hồi từ máy chủ Google",
+                "default": true,
+                "codeSnippet": "<p>Đã ghi dòng mới vào trang tính ThanhVien thành công.</p>",
+                "renderHtml": "<div style='max-width:420px;padding:8px 10px;border-radius:6px;background:#ecfdf5;color:#065f46;font-size:13px;'>Đã ghi dòng mới vào trang tính ThanhVien thành công.</div>"
+              }
+            ],
+            "highlightRule": "Luôn hiển thị trạng thái chờ và kết quả thành công để người dùng không bấm gửi lặp lại nhiều lần."
+          }
+        }
+      ]
+    }
+  }
+}

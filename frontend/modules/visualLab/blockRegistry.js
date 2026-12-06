@@ -17,6 +17,9 @@ import * as tryItHtmlBlock from './blocks/tryItHtmlBlock.js';
 import * as challengeBlock from './blocks/challengeBlock.js';
 import * as requestLabBlock from './blocks/requestLabBlock.js';
 import * as flexboxLabBlock from './blocks/flexboxLabBlock.js';
+import * as tryItSqlBlock from './blocks/tryItSqlBlock.js';
+import * as challengeSqlBlock from './blocks/challengeSqlBlock.js';
+import * as visualSqlFilterBlock from './blocks/visualSqlFilterBlock.js';
 
 const BLOCK_REGISTRY = {
   concept: conceptBlock,
@@ -27,14 +30,14 @@ const BLOCK_REGISTRY = {
   try_it_html: tryItHtmlBlock,
   challenge: challengeBlock,
   request_lab: requestLabBlock,
-  flexbox_lab: flexboxLabBlock
+  flexbox_lab: flexboxLabBlock,
+  try_it_sql: tryItSqlBlock,
+  challenge_sql: challengeSqlBlock,
+  visual_sql_filter: visualSqlFilterBlock
 
   // ====================================================================
-  // PHASE 2 RESERVED BLOCKS (CHƯA TRIỂN KHAI - CHỜ SQL.JS WORKER)
-  // - visual_sql_filter : Mô phỏng lọc dữ liệu bảng SQL trực quan
-  // - visual_sql_join   : Mô phỏng ghép bảng JOIN trực quan
-  // - try_it_sql        : Chạy thử SQLite WASM trong Dedicated Web Worker
-  // - challenge_sql     : Chấm bài SQL tự động so sánh result-set
+  // PHASE 2 RESERVED BLOCKS (CHỜ MỞ RỘNG NẾU CẦN)
+  // - visual_sql_join   : Mô phỏng ghép bảng JOIN trực quan riêng
   // ====================================================================
 };
 

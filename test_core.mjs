@@ -3137,7 +3137,7 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
   const { CACHE_SCHEMA_VERSION, APP_VERSION: curAppVer } = await import('./frontend/services/api/apiHelpers.js');
   const { getLocalCache: readCacheShield, setLocalCache: writeCacheShield, ramApiCache } = await import('./frontend/services/api/apiCache.js');
 
-  assert('APP_VERSION is synced to 20261205_v208', curAppVer === '20261205_v208');
+  assert('APP_VERSION is synced to 20261206_v230', curAppVer === '20261206_v230');
 
   writeCacheShield('bht_cache_test_valid', { success: true, data: [{ id: 1 }] });
   const validEntry = readCacheShield('bht_cache_test_valid');
@@ -3251,13 +3251,13 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
     vlabLessonsMod.getLessonModeSteps(html01, 'practice').length === 4 &&
     vlabLessonsMod.getLessonModeSteps(html01, 'design_lab').length === 1 &&
     html01.total_coins === 40);
-  assert('Block Registry registers all Phase 1 blocks including scene_canvas cleanly',
-    ['concept', 'flow_block', 'scene_canvas', 'visual_web', 'puzzle_block', 'try_it_html', 'challenge'].every(t => regTypes.includes(t)));
+  assert('Block Registry registers all Phase 1 & SQL blocks including scene_canvas cleanly',
+    ['concept', 'flow_block', 'scene_canvas', 'visual_web', 'puzzle_block', 'try_it_html', 'challenge', 'try_it_sql', 'challenge_sql', 'visual_sql_filter'].every(t => regTypes.includes(t)));
   const sql01 = await vlabLessonsMod.ensureVisualLabLessonLoaded('sql-01-select-join');
-  assert('sql-01-select-join validates with 5 Learn steps and 1 Practice step',
+  assert('sql-01-select-join validates with 5 Learn steps and 2 Practice steps',
     sql01 && vlabLessonsMod.validateVisualLabLesson(sql01).valid &&
     vlabLessonsMod.getLessonModeSteps(sql01, 'learn').length === 5 &&
-    vlabLessonsMod.getLessonModeSteps(sql01, 'practice').length === 1);
+    vlabLessonsMod.getLessonModeSteps(sql01, 'practice').length === 2);
   const web00 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-00-request-lifecycle');
   const web01 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-01-html-css-github-pages');
   const web03 = await vlabLessonsMod.ensureVisualLabLessonLoaded('web-03-flexbox-responsive');
@@ -3272,7 +3272,7 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
     vlabLessonsMod.getLessonsForSession({ title: 'Bí Kíp Làm Chủ AI' }).lessons.length === 0 &&
     vlabLessonsMod.getLessonsForSession({ title: 'Thực hành HTML & Web' }).lessons.length >= 3 &&
     vlabLessonsMod.getLessonsForSession({ title: 'Thực hành HTML & Web' }).lessons.every(l => l.topic !== 'sql') &&
-    vlabLessonsMod.getLessonsForSession({ title: 'Truy vấn SQL CSDL' }).lessons.length === 1);
+    vlabLessonsMod.getLessonsForSession({ title: 'Truy vấn SQL CSDL' }).lessons.length >= 3);
   assert('getRelatedLessonsForTopic separates Web and SQL trees cleanly',
     vlabLessonsMod.getRelatedLessonsForTopic(html01).every(l => l.topic !== 'sql') &&
     vlabLessonsMod.getRelatedLessonsForTopic(sql01).every(l => l.topic === 'sql'));
@@ -3308,6 +3308,38 @@ console.log('\n--- 38. Testing 2.5D Classroom Arena VNUF2, Mascot Moods & Overla
     !gapCheck.valid &&
     gapCheck.missing_capabilities.missing_blocks.includes('fake_block') &&
     gapCheck.missing_capabilities.missing_svg_variants.includes('fake_icon'));
+
+  // Pure-JS SQL Sandbox & Buổi 6 SQL Lessons checks
+  const sqlSandboxMod = await import('./frontend/modules/visualLab/sqlSandbox.js');
+  const seedSv = "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5), ('257480104012', 'Đỗ Gia Bảo', 'KT01', 6.8), ('257480104031', 'Lê Thu Hà', 'KT01', 9.2);";
+
+  const sqlSelectRes = sqlSandboxMod.runSqlSession(seedSv, "SELECT ho_ten, diem FROM SinhVien WHERE lop = 'KT01' AND diem >= 8 ORDER BY diem DESC;");
+  assert('sqlSandbox executes SELECT/WHERE/ORDER BY DESC accurately',
+    sqlSelectRes.ok &&
+    sqlSelectRes.columns.join(',') === 'ho_ten,diem' &&
+    sqlSelectRes.rows.length === 2 &&
+    sqlSelectRes.rows[0][0] === 'Lê Thu Hà' &&
+    sqlSelectRes.rows[1][0] === 'Nguyễn Văn An');
+
+  const sqlDupPk = sqlSandboxMod.runSqlSession(seedSv, "INSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Trùng Mã', 'KT01', 7.0);");
+  assert('sqlSandbox rejects duplicate PRIMARY KEY with Vietnamese diagnostic',
+    !sqlDupPk.ok && /Khóa chính|PRIMARY KEY/i.test(sqlDupPk.error));
+
+  const sqlUnquoted = sqlSandboxMod.runSqlSession(seedSv, 'SELECT * FROM SinhVien WHERE lop = KT01;');
+  assert('sqlSandbox detects missing single quotes and hints in Vietnamese',
+    !sqlUnquoted.ok && /nháy đơn/i.test(sqlUnquoted.error));
+
+  const sql00 = await vlabLessonsMod.ensureVisualLabLessonLoaded('sql-00-excel-to-table');
+  const sql01Basic = await vlabLessonsMod.ensureVisualLabLessonLoaded('sql-01-select-where-insert');
+  const evalJoin = sqlSandboxMod.evaluateSqlChallenge(
+    sql01.modes.practice.steps[1].config.seed_sql,
+    'select sv.ho_ten, d.diem from SinhVien sv inner join Diem d on sv.mssv = d.mssv where d.diem >= 8.5 order by d.diem desc;',
+    sql01.modes.practice.steps[1].config
+  );
+  assert('Buổi 6 SQL lessons load cleanly and challenge_sql evaluates JOIN result-set',
+    sql00 && vlabLessonsMod.validateVisualLabLesson(sql00).valid &&
+    sql01Basic && vlabLessonsMod.validateVisualLabLesson(sql01Basic).valid &&
+    evalJoin.allPassed === true);
 
 }
 

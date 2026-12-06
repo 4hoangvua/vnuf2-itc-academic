@@ -1,4 +1,4 @@
-<!-- GIAO DIỆN QUẢN TRỊ VIÊN (VIEW ADMIN - EDITORIAL APP SHELL) -->
+﻿<!-- GIAO DIỆN QUẢN TRỊ VIÊN (VIEW ADMIN - EDITORIAL APP SHELL) -->
 <div id="view-admin" class="hidden min-h-screen bg-canvas bht-dot-grid flex flex-col md:flex-row pb-20 md:pb-0">
 
   <!-- ==================== SIDEBAR TRÁI (DESKTOP / TABLET >= 768px) ==================== -->
@@ -29,7 +29,7 @@
 
     <!-- Navigation Menu (Notion-style vertical tabs) -->
     <nav class="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto overflow-x-hidden">
-      <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-faint sidebar-section-title">Quản trị học thuật</div>
+      <div class="px-2.5 py-1 text-[10px] font-bold text-ink-faint sidebar-section-title">Quản trị học thuật</div>
 
       <button 
         data-action="switch-admin-tab"
@@ -164,7 +164,7 @@
   </aside>
 
   <!-- ==================== MOBILE TOPBAR (< 768px) ==================== -->
-  <header class="md:hidden sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-hairline px-4 h-14 flex items-center justify-between">
+  <header class="md:hidden sticky top-0 z-30 bg-surface/95 border-b border-hairline px-4 h-14 flex items-center justify-between">
     <div class="flex items-center gap-2">
       <div class="relative w-8 h-8 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center shrink-0 shadow-sm">
         <img src="./assets/images/logo-clb.png" alt="Admin Portal - CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
@@ -197,7 +197,7 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 backdrop-blur border-t border-hairline grid grid-cols-5 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 border-t border-hairline grid grid-cols-5 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
     <button 
       data-action="switch-admin-tab"
       data-tab="submissions"
@@ -251,25 +251,25 @@
     <!-- Editorial Metric Strip (4-cell continuous ledger) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline bht-card bg-surface overflow-hidden mb-6">
       <div class="p-4 sm:p-5">
-        <p class="text-[11px] font-mono uppercase tracking-wider text-ink-muted font-semibold">Nhân sự Ban</p>
+        <p class="text-[11px] font-mono text-ink-muted font-semibold">Nhân sự Ban</p>
         <p id="admin-stat-members" class="font-mono text-2xl sm:text-3xl font-bold text-ink mt-1">0</p>
       </div>
 
       <div class="p-4 sm:p-5">
-        <p class="text-[11px] font-mono uppercase tracking-wider text-ink-muted font-semibold">Task Active</p>
+        <p class="text-[11px] font-mono text-ink-muted font-semibold">Task Active</p>
         <p id="admin-stat-tasks" class="font-mono text-2xl sm:text-3xl font-bold text-ink mt-1">0</p>
       </div>
 
       <div class="p-4 sm:p-5">
         <div class="flex items-center justify-between">
-          <p class="text-[11px] font-mono uppercase tracking-wider text-warn font-semibold">Chờ duyệt</p>
+          <p class="text-[11px] font-mono text-warn font-semibold">Chờ duyệt</p>
           <span class="w-2 h-2 rounded-full bg-warn animate-pulse"></span>
         </div>
         <p id="admin-stat-pending" class="font-mono text-2xl sm:text-3xl font-bold text-warn mt-1">0</p>
       </div>
 
       <div class="p-4 sm:p-5">
-        <p class="text-[11px] font-mono uppercase tracking-wider text-ok font-semibold">Đã duyệt đạt</p>
+        <p class="text-[11px] font-mono text-ok font-semibold">Đã duyệt đạt</p>
         <p id="admin-stat-approved" class="font-mono text-2xl sm:text-3xl font-bold text-ok mt-1">0</p>
       </div>
     </div>
@@ -549,7 +549,7 @@
         <!-- Bảng Danh Sách Sinh Viên Đã Điểm Danh Rộng Rãi -->
         <div class="bht-card p-0 overflow-hidden border border-hairline">
           <div class="p-3.5 bg-surface border-b border-hairline flex flex-wrap items-center justify-between gap-2.5">
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+            <h4 class="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
               <i class="fa-solid fa-users text-accent"></i>
               <span>Danh sách sinh viên có mặt</span>
             </h4>
@@ -613,7 +613,7 @@
         <div class="bht-card p-0 overflow-hidden border border-hairline">
           <div class="p-3.5 bg-surface border-b border-hairline flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
-              <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+              <h4 class="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
                 <i class="fa-solid fa-envelope-open-text text-amber-500"></i>
                 <span>Đơn xin vắng mặt (<span id="admin-detail-absence-count">0</span>)</span>
               </h4>
@@ -688,7 +688,7 @@
         <!-- Bảng bài nộp của sinh viên cho bài tập này -->
         <div id="admin-detail-submissions-panel" class="bht-card p-0 overflow-hidden border border-hairline space-y-0">
           <div class="p-3.5 bg-surface border-b border-hairline flex items-center justify-between">
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+            <h4 class="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
               <i class="fa-solid fa-file-signature text-accent"></i>
               <span>Danh sách bài nộp của sinh viên</span>
             </h4>
@@ -728,7 +728,7 @@
     <!-- ==================== TAB 3: QUẢN LÝ THÀNH VIÊN ==================== -->
     <section id="admin-tab-members" class="hidden space-y-4">
       <!-- Banner Thống Kê & Đặc Quyền Quà 20/10 Dành Cho Nữ -->
-      <div id="admin-gift-2010-stat-card" class="bht-card p-4 bg-gradient-to-r from-rose-500/10 via-pink-500/5 to-teal-500/10 border border-rose-400/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+      <div id="admin-gift-2010-stat-card" class="bht-card p-4 bg-subtle border border-rose-400/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-600 dark:text-pink-400 flex items-center justify-center text-xl shrink-0 border border-pink-500/25">
             🌸
@@ -861,7 +861,7 @@
 <!-- ==================== MODALS ==================== -->
 
 <!-- Modal Tạo Nhiệm Vụ Mới -->
-<div id="modal-create-task" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-create-task" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-lg w-full p-0 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -925,7 +925,7 @@
 </div>
 
 <!-- Modal Thêm Thành Viên -->
-<div id="modal-add-member" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-add-member" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-md w-full p-0 overflow-hidden animate-fade-in relative border border-hairline shadow-[var(--shadow-float)]">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -986,7 +986,7 @@
 </div>
 
 <!-- Modal Tạo Buổi Sinh Hoạt Mới & Post Chuyên Đề -->
-<div id="modal-create-attendance" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-create-attendance" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-lg w-full p-0 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -1092,7 +1092,7 @@
 </div>
 
 <!-- Modal Popup PIN Điểm Danh Nhanh & Trình Chiếu Cho Admin (Compact & Focused PIN Hub) -->
-<div id="modal-admin-pin-quickview" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-admin-pin-quickview" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-md w-full p-0 overflow-hidden animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] text-center">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between text-left">
       <div>
@@ -1167,7 +1167,7 @@
 
   <!-- Center Content: Giant PIN Canvas -->
   <div class="text-center my-auto py-8">
-    <p class="text-xs sm:text-sm uppercase tracking-widest text-[#2DD4BF] font-mono font-semibold mb-3">Chuyên đề buổi sinh hoạt</p>
+    <p class="text-xs sm:text-sm text-[#2DD4BF] font-mono font-semibold mb-3">Chuyên đề buổi sinh hoạt</p>
     <h2 id="projector-title" class="bht-heading-serif text-2xl sm:text-4xl md:text-5xl font-bold text-[#F3F1EC] max-w-4xl mx-auto leading-tight mb-8">
       Chủ đề buổi họp
     </h2>
@@ -1231,7 +1231,7 @@
     <!-- Card Thông tin Sinh viên & Nhiệm vụ -->
     <div class="bht-card p-4 bg-subtle/40 space-y-2 border border-hairline">
       <div class="flex items-center justify-between">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Sinh viên</span>
+        <span class="text-[11px] font-bold text-ink-muted">Sinh viên</span>
         <span id="drawer-sub-status" class="bht-badge bht-badge-warn text-[10px]">Chờ duyệt</span>
       </div>
       <div class="flex items-center gap-3 pt-1">
@@ -1250,7 +1250,7 @@
     </div>
 
     <!-- Card Huy hiệu & Đặc quyền 20/10 (Tự động hiển thị nếu bài nộp có áp dụng quà) -->
-    <div id="drawer-gift-2010-container" class="hidden bht-card p-4 bg-gradient-to-r from-rose-500/10 via-pink-500/5 to-teal-500/10 border border-rose-400/40 space-y-2.5 animate-fade-in shadow-xs">
+    <div id="drawer-gift-2010-container" class="hidden bht-card p-4 bg-subtle border border-rose-400/40 space-y-2.5 animate-fade-in">
       <div class="flex items-center justify-between">
         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/30">
           <span>🌸</span>
@@ -1280,7 +1280,7 @@
 
     <!-- Tệp nộp & Thời gian -->
     <div class="bht-card p-4 bg-surface space-y-2.5 border border-hairline">
-      <span class="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Tệp sản phẩm</span>
+      <span class="text-[11px] font-bold text-ink-muted">Tệp sản phẩm</span>
       <div class="p-3 rounded-lg bg-subtle/50 border border-hairline flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 overflow-hidden">
           <i class="fa-solid fa-file-code text-accent text-lg shrink-0"></i>
@@ -1335,7 +1335,7 @@
 </aside>
 
 <!-- Modal Sửa Buổi Sinh Hoạt -->
-<div id="modal-edit-attendance" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-edit-attendance" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-lg w-full p-0 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -1446,7 +1446,7 @@
 </div>
 
 <!-- Modal Sửa Bài Tập / Nhiệm Vụ -->
-<div id="modal-edit-task" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-edit-task" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-lg w-full p-0 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -1521,7 +1521,7 @@
 </div>
 
 <!-- Modal Thêm / Sửa Tài Liệu Học Thuật -->
-<div id="modal-edit-doc" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="modal-edit-doc" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
   <div class="bht-card bg-elevated max-w-lg w-full p-0 animate-fade-in relative border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
       <div>
@@ -1595,7 +1595,7 @@
 </div>
 
 <!-- ==================== MODAL: SOẠN & SỬA ĐỀ TRẮC NGHIỆM ==================== -->
-<div id="modal-edit-quiz" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm hidden">
+<div id="modal-edit-quiz" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 hidden">
   <div class="bht-card w-full max-w-2xl bg-surface p-0 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden">
     <div class="bht-modal-header-grid px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between">
       <div class="flex items-center gap-2">
@@ -1714,7 +1714,7 @@
 </div>
 
 <!-- Modal Hộp Quà 20/10 Dành Cho Nữ (Dành cho Admin xem / test trực tiếp) -->
-<div id="modal-gift-2010" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-2.5 sm:p-4 md:p-6">
+<div id="modal-gift-2010" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-2.5 sm:p-4 md:p-6">
   <div class="bht-card bg-elevated max-w-2xl sm:max-w-3xl lg:max-w-4xl w-full p-3.5 sm:p-6 md:p-8 lg:p-10 shadow-[var(--shadow-float)] border border-rose-400/30 relative animate-fade-in overflow-hidden max-h-[92vh] overflow-y-auto">
     <button type="button" data-action="close-gift-modal" class="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 z-20 bht-btn bht-btn-ghost bht-btn-icon text-ink-muted hover:text-ink" title="Đóng">
       <i class="fa-solid fa-xmark text-sm"></i>
@@ -1726,7 +1726,7 @@
 </div>
 
 <!-- Modal Xét duyệt Đơn Xin Vắng Mặt -->
-<div id="modal-admin-review-absence" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4">
+<div id="modal-admin-review-absence" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-3 sm:p-4">
   <div class="bht-card bg-surface max-w-lg w-full p-0 overflow-hidden shadow-[var(--shadow-float)] border border-hairline relative animate-fade-in max-h-[90vh] overflow-y-auto">
     <div class="bht-modal-header-grid px-5 sm:px-6 py-4 flex items-start justify-between">
       <div>
@@ -1774,7 +1774,7 @@
       <!-- Lý do & Giải trình chi tiết -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-ink uppercase tracking-wider">Lý do xin vắng:</span>
+          <span class="text-xs font-semibold text-ink">Lý do xin vắng:</span>
           <span class="bht-badge bg-subtle text-ink font-medium text-[11px]" id="modal-review-absence-reason">—</span>
         </div>
         <div>

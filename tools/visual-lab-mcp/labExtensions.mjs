@@ -149,7 +149,10 @@ export function suggestSceneLayout(nodes = [], edges = [], layout = 'linear') {
       'dns',
       'server',
       'dom_tree',
-      'repo'
+      'repo',
+      'primary_key',
+      'sql_filter',
+      'sql_join'
     ]);
     const hasTopVariants = nodes.some((nd) => TOP_LABEL_VARIANTS.has(nd.variant));
     const hasBottomVariants = nodes.some((nd) => !TOP_LABEL_VARIANTS.has(nd.variant));

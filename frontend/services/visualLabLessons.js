@@ -95,16 +95,68 @@ const DEFAULT_VISUAL_LAB_CATALOG = [
     file: './data/visual-lab/web-05-api-connect.json'
   },
   {
-    lesson_id: 'sql-01-select-join',
+    lesson_id: 'gas-01-sheets-webapp',
+    session_order: 7,
+    chapter_title: 'Buổi 7: Google Apps Script (GAS) & Nối Web Form',
+    title: 'Bài 7: Google Apps Script — Biến Google Sheets Thành API',
+    subtitle: 'Hiểu vai trò Google Apps Script làm cầu nối an toàn nhận dữ liệu từ Web và ghi thẳng vào bảng Google Sheets.',
+    topic: 'web',
+    duration_label: '15 phút',
+    level_label: 'Cơ bản',
+    total_coins: 30,
+    mode_counts: { learn: 5, practice: 2, design_lab: 1 },
+    file: './data/visual-lab/gas-01-sheets-webapp.json'
+  },
+  {
+    lesson_id: 'gas-02-form-to-sheets',
+    session_order: 7,
+    chapter_title: 'Buổi 7: Google Apps Script (GAS) & Nối Web Form',
+    title: 'Bài 8: Nối Web Form Với Google Sheets & Đọc Danh Sách',
+    subtitle: 'Hoàn thiện quy trình 2 chiều: gửi biểu mẫu lưu thật vào Google Sheets (POST) và tải danh sách về trang web (GET).',
+    topic: 'web',
+    duration_label: '15 phút',
+    level_label: 'Cơ bản',
+    total_coins: 30,
+    mode_counts: { learn: 5, practice: 2, design_lab: 1 },
+    file: './data/visual-lab/gas-02-form-to-sheets.json'
+  },
+  {
+    lesson_id: 'sql-00-excel-to-table',
     session_order: 6,
-    chapter_title: 'Buổi 6: CSDL & SQL 1 — Thiết kế & Truy vấn',
-    title: 'Bài 1: Truy vấn SQL, Khóa ngoại & Ghép bảng JOIN',
-    subtitle: 'Quan sát cách 2 bảng Sinh viên và Điểm thi liên kết qua Khóa ngoại mssv và ghép dữ liệu bằng INNER JOIN.',
+    chapter_title: 'Buổi 6: CSDL & SQL 1 — Từ Excel Đến Bảng Dữ Liệu',
+    title: 'Bài 1: Từ Excel / Google Sheets Đến Bảng CSDL & Khóa Chính',
+    subtitle: 'Hiểu vì sao bảng tính gộp ô dễ lỗi và cách tổ chức bảng chuẩn với Khóa chính (PK) trước khi nối Google Sheets.',
     topic: 'sql',
     duration_label: '15 phút',
     level_label: 'Cơ bản',
     total_coins: 30,
-    mode_counts: { learn: 5, practice: 1, design_lab: 1 },
+    mode_counts: { learn: 5, practice: 2, design_lab: 1 },
+    file: './data/visual-lab/sql-00-excel-to-table.json'
+  },
+  {
+    lesson_id: 'sql-01-select-where-insert',
+    session_order: 6,
+    chapter_title: 'Buổi 6: CSDL & SQL 1 — Từ Excel Đến Bảng Dữ Liệu',
+    title: 'Bài 2: Đọc, Lọc & Ghi Dữ Liệu Cơ Bản (SELECT, WHERE, INSERT)',
+    subtitle: 'Làm quen 3 câu lệnh SQL thiết yếu qua phép so sánh trực tiếp với bộ lọc Filter và thao tác thêm dòng trong Excel.',
+    topic: 'sql',
+    duration_label: '15 phút',
+    level_label: 'Cơ bản',
+    total_coins: 30,
+    mode_counts: { learn: 5, practice: 3, design_lab: 1 },
+    file: './data/visual-lab/sql-01-select-where-insert.json'
+  },
+  {
+    lesson_id: 'sql-01-select-join',
+    session_order: 6,
+    chapter_title: 'Buổi 6: CSDL & SQL 1 — Từ Excel Đến Bảng Dữ Liệu',
+    title: 'Bài 3: Khóa Ngoại & Ghép Bảng JOIN (Nâng cao)',
+    subtitle: 'Quan sát cách 2 bảng Sinh viên và Điểm thi liên kết qua Khóa ngoại mssv và ghép dữ liệu bằng INNER JOIN.',
+    topic: 'sql',
+    duration_label: '12 phút',
+    level_label: 'Nâng cao',
+    total_coins: 30,
+    mode_counts: { learn: 5, practice: 2, design_lab: 1 },
     file: './data/visual-lab/sql-01-select-join.json'
   }
 ];

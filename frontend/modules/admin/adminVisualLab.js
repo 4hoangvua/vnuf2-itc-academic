@@ -107,9 +107,7 @@ export function renderAdminSessionLabPanel(session) {
   }
 
   const { topic, lessons } = getLessonsForSession(session);
-  const topicLessons = getVisualLabLessons().filter((l) =>
-    topic === 'sql' ? l.topic === 'sql' : (l.topic === 'web' || l.topic === 'html')
-  );
+  const topicLessons = getVisualLabLessons();
   if (topic === 'none' || (topicLessons.length === 0 && lessons.length === 0)) {
     panelEl.innerHTML = '';
     panelEl.classList.add('hidden');
@@ -153,12 +151,15 @@ export function renderAdminSessionLabPanel(session) {
     : `<div class="text-xs text-ink-muted text-center py-3 border border-dashed border-hairline rounded-xl">Chưa có bài Lab nào được gắn cho buổi này.</div>`;
 
   const pickerListHtml = unassignedLessons.length > 0
-    ? unassignedLessons.map((l) => `
+    ? unassignedLessons.map((l) => {
+        const tag = l.topic === 'sql' ? 'SQL' : 'Web';
+        return `
       <button type="button" class="w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-subtle text-ink flex items-center justify-between gap-2 js-admin-lab-op" data-op="add" data-lesson-id="${escapeHTML(l.lesson_id)}">
-        <span class="truncate"><i class="fa-solid fa-plus text-[10px] text-accent mr-1.5"></i>${escapeHTML(l.title)}</span>
+        <span class="truncate"><i class="fa-solid fa-plus text-[10px] text-accent mr-1.5"></i><span class="font-mono text-[10px] px-1 py-0.5 rounded bg-subtle border border-hairline mr-1.5">${tag}</span>${escapeHTML(l.title)}</span>
       </button>
-    `).join('')
-    : `<div class="text-[11px] text-ink-muted px-2 py-1.5">Tất cả bài trong chuyên đề đã được gắn vào buổi này.</div>`;
+    `;
+      }).join('')
+    : `<div class="text-[11px] text-ink-muted px-2 py-1.5">Tất cả bài trong Phòng Lab đã được gắn vào buổi này.</div>`;
 
   panelEl.innerHTML = `
     <div class="bht-card p-5 bg-surface border border-hairline h-full flex flex-col justify-between gap-4">

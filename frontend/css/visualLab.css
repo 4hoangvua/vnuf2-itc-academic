@@ -1333,13 +1333,35 @@ body.bht-vlab-pdf-open .bht-vlab-shell * {
 
 .bht-dts-iso-svg {
   width: 100%;
-  min-width: 520px;
+  min-width: 0;
   height: auto;
   display: block;
   border-radius: 0.75rem;
   border: 1px solid var(--border-subtle);
-  background-color: var(--bg-subtle);
-  --bht-iso-stroke: #1e293b;
+  background-color: #fbf9f5;
+  --bht-stage-bg: #fbf9f5;
+  --bht-grid-stroke: #cbd5e1;
+  --bht-iso-shadow-fill: rgba(15, 23, 42, 0.14);
+  --bht-wire-color: #0f766e;
+  --bht-wire-muted: #64748b;
+  --bht-sub-bg: #ffffff;
+  --bht-sub-border: #cbd5e1;
+  --bht-sub-ink: #334155;
+  --bht-edge-label-bg: #ffffff;
+  --bht-edge-label-border: #cbd5e1;
+  --bht-edge-label-ink: #0f172a;
+}
+
+.bht-iso-tone-blue { --iso-top: #dbeafe; --iso-side: #bfdbfe; --iso-dark: #93c5fd; --iso-stroke: #2563eb; --iso-ink: #1e3a8a; }
+.bht-iso-tone-amber { --iso-top: #ffedd5; --iso-side: #fed7aa; --iso-dark: #fdba74; --iso-stroke: #d97706; --iso-ink: #7c2d12; }
+.bht-iso-tone-teal { --iso-top: #ccfbf1; --iso-side: #99f6e4; --iso-dark: #5eead4; --iso-stroke: #0f766e; --iso-ink: #134e4a; }
+.bht-iso-tone-violet { --iso-top: #ede9fe; --iso-side: #ddd6fe; --iso-dark: #c4b5fd; --iso-stroke: #7c3aed; --iso-ink: #4c1d95; }
+
+.bht-stage-canvas {
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .bht-scene-summary-card {
@@ -1399,7 +1421,49 @@ body.bht-vlab-pdf-open .bht-vlab-shell * {
 }
 
 html.dark .bht-dts-iso-svg {
-  --bht-iso-stroke: #475569;
+  background-color: #0f172a;
+  --bht-stage-bg: #0f172a;
+  --bht-grid-stroke: #334155;
+  --bht-iso-shadow-fill: rgba(2, 6, 23, 0.42);
+  --bht-wire-color: #38bdf8;
+  --bht-wire-muted: #94a3b8;
+  --bht-sub-bg: #1e293b;
+  --bht-sub-border: #475569;
+  --bht-sub-ink: #e2e8f0;
+  --bht-edge-label-bg: #1e293b;
+  --bht-edge-label-border: #475569;
+  --bht-edge-label-ink: #f8fafc;
+}
+
+html.dark .bht-iso-tone-blue { --iso-top: #234673; --iso-side: #1a3558; --iso-dark: #132844; --iso-stroke: #60a5fa; --iso-ink: #f8fafc; }
+html.dark .bht-iso-tone-amber { --iso-top: #5c3a18; --iso-side: #472c12; --iso-dark: #36200c; --iso-stroke: #fbbf24; --iso-ink: #fef3c7; }
+html.dark .bht-iso-tone-teal { --iso-top: #155e59; --iso-side: #104945; --iso-dark: #0b3734; --iso-stroke: #2dd4bf; --iso-ink: #f0fdfa; }
+html.dark .bht-iso-tone-violet { --iso-top: #442f73; --iso-side: #342359; --iso-dark: #271a44; --iso-stroke: #a78bfa; --iso-ink: #f5f3ff; }
+
+.bht-dts-iso-stage.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: var(--bg-surface);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.bht-dts-iso-stage.is-fullscreen .bht-dts-iso-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.bht-dts-iso-stage.is-fullscreen .bht-dts-iso-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+
+.bht-scene-node.is-spotlight-dim {
+  opacity: 0.52 !important;
 }
 
 @keyframes bht-wire-flow {
@@ -1409,12 +1473,26 @@ html.dark .bht-dts-iso-svg {
 }
 
 .bht-iso-wire-base {
-  stroke: var(--accent-base);
-  stroke-width: 2.5;
-  stroke-dasharray: 8 6;
+  stroke: var(--bht-wire-muted, #64748b);
+  stroke-width: 1.4;
   stroke-linecap: round;
-  opacity: 0.78;
-  animation: bht-wire-flow 1.2s linear infinite;
+  opacity: 0.85;
+}
+
+.bht-scene-edge.is-active .bht-iso-wire-base {
+  stroke: var(--bht-wire-color, #0f766e);
+  stroke-width: 1.8;
+  opacity: 1;
+}
+
+.js-scene-edge-label.is-muted,
+.js-scene-edge-label.is-dimmed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.js-scene-edge-label.is-active {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2682,4 +2760,30 @@ body.presenter-mode .bht-vlab-presenter-exit-fab {
     gap: 0.5rem;
     font-size: 0.8125rem;
   }
+}
+
+/* Typography tối ưu đọc tiếng Việt trong Phòng Lab */
+.bht-lesson-player {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bht-lesson-player h3,
+.bht-lesson-player h4 {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.bht-lesson-player p,
+.bht-lesson-player li {
+  font-size: 0.9125rem;
+  line-height: 1.72;
+  letter-spacing: 0.006em;
+  word-spacing: 0.03em;
+}
+
+.bht-lesson-player p + p {
+  margin-top: 0.75rem;
 }

@@ -1,5 +1,5 @@
 # TÀI LIỆU TIẾN TRÌNH & KIẾN TRÚC PHÒNG LAB TRỰC QUAN (VISUAL LAB)
-> **Phiên bản hiện tại:** `20261128_v120` · **Trạng thái:** Hoàn tất **Phase 1 (Core Engine + Web & SQL Mẫu)** — `743/743` (`test_core.mjs`) & `31/31` (`test_audit_v22.mjs`) + Playwright E2E 100% PASSED (0 lỗi).
+> **Phiên bản hiện tại:** `20261206_v218` · **Trạng thái:** Hoàn tất **Phase 1 + Buổi 4–6 (Web & Pure-JS SQL Lab)** — `751/751` (`test_core.mjs`) & `31/31` (`test_audit_v22.mjs`) PASSED (0 lỗi).
 
 ---
 
@@ -14,9 +14,9 @@
 
 | Tầng | File cốt lõi | Vai trò & Trạng thái |
 | :--- | :--- | :--- |
-| **Tầng 1: Dữ liệu JSON (Data-Driven)** | `frontend/services/visualLabLessons.js` | Tách 100% nội dung khỏi UI. Đã có 2 bài chuẩn: `html-01-co-ban` (`01. Nền tảng Web`, 6 Học · 3 Thực hành · 1 Thử nghiệm · `40 Xu`) & `sql-01-select-join` (`02. CSDL & SQL`, 5 Học · 1 Thực hành · 1 Thử nghiệm · `30 Xu`). |
+| **Tầng 1: Dữ liệu JSON (Data-Driven)** | `frontend/services/visualLabLessons.js` | Tách 100% nội dung khỏi UI. Đã có **9 bài chuẩn** + Audio Tour: 6 bài Web Buổi 4–5 (`web-00`..`web-05`, `html-01`) & 3 bài SQL Buổi 6 (`sql-00`, `sql-01-select-where-insert`, `sql-01-select-join`). |
 | **Tầng 2: Core Player & Điều phối** | `frontend/modules/visualLab/lessonPlayer.js`, `frontend/css/visualLab.css` | Bố cục 3 cột đối xứng (`320px/360px | 1fr | 320px/360px`), cây thư mục IT (`getRelatedLessonsForTopic` tách riêng Web/SQL), 3 mode độc lập, nhảy bước tuần tự (`1→6` / `6→1`), phím tắt (`← →`, `R`, `Space`, `Esc`), chế độ Máy chiếu (`body.presenter-mode`), lưu tiến độ `localStorage`. |
-| **Tầng 3: Block Registry & Sandbox** | `blockRegistry.js`, `htmlSandbox.js`, `blocks/*` (`7 blocks`) | `scene_canvas` (Isometric 2.5D Multi-Relation Engine), `flow_block`, `concept`, `visual_web`, `puzzle_block` (AutoAnimate), `try_it_html` & `challenge` (chấm DOM qua `<iframe sandbox="allow-scripts">`, cấm `allow-same-origin`). |
+| **Tầng 3: Block Registry & Sandbox** | `blockRegistry.js`, `htmlSandbox.js`, `sqlSandbox.js`, `sqlWorkbench.js`, `blocks/*` (`12 blocks`) | `scene_canvas` (26 SVG Isometric 2.5D), `flow_block`, `concept`, `visual_web`, `puzzle_block`, `try_it_html`, `challenge`, `request_lab`, `flexbox_lab`, cùng cụm SQL thuần JS (`try_it_sql`, `challenge_sql`, `visual_sql_filter`). |
 
 ---
 

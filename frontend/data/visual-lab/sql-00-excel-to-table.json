@@ -1,0 +1,562 @@
+{
+  "lesson_id": "sql-00-excel-to-table",
+  "chapter_title": "Buổi 6: CSDL & SQL 1 — Từ Excel Đến Bảng Dữ Liệu",
+  "title": "Bài 1: Từ Excel / Google Sheets Đến Bảng CSDL & Khóa Chính",
+  "subtitle": "Hiểu vì sao bảng tính gộp ô dễ lỗi và cách tổ chức bảng chuẩn với Khóa chính (PK) trước khi nối Google Sheets.",
+  "topic": "sql",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "deliverable": {
+    "title": "Bảng Đối Chiếu Cấu Trúc CSDL Chuẩn",
+    "filename": "cau_truc_bang_sheets.html",
+    "mime_type": "text/html",
+    "description": "Tài liệu minh họa cách chuyển từ bảng Excel lộn xộn sang bảng CSDL chuẩn có Khóa chính (PK) sẵn sàng cho Buổi 7 GAS."
+  },
+  "learn_outcomes": [
+    "Nhận ra 4 lỗi phổ biến khi lưu dữ liệu kiểu Excel tự do (gộp ô, trộn kiểu dữ liệu, nhét nhiều giá trị vào 1 ô)",
+    "Thiết kế bảng chuẩn kỷ luật cao: mỗi cột 1 kiểu dữ liệu, mỗi dòng 1 đối tượng độc lập",
+    "Hiểu vai trò Khóa chính (PK) giúp chống trùng tên và chuẩn bị liên kết sang bảng khác"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "form",
+            "label": "Form Web",
+            "sub": "Người dùng nhập",
+            "badge": "WEB",
+            "variant": "browser",
+            "x": 100,
+            "y": 228,
+            "detail": {
+              "en_term": "Web Registration Form",
+              "concept": "Biểu mẫu trên trang web (như Form đăng ký CLB ở Buổi 5) nơi sinh viên điền họ tên, mã số và lớp.",
+              "purpose": "Thu thập thông tin đầu vào có cấu trúc rõ ràng từ người dùng để gửi về nơi lưu trữ.",
+              "input": "Dữ liệu người dùng gõ vào từng ô nhập liệu riêng biệt.",
+              "output": "Gói dữ liệu JSON chuẩn bị ghi thành 1 dòng mới trong bảng.",
+              "snippet": "{\n  \"mssv\": \"257480104007\",\n  \"ho_ten\": \"Nguyễn Văn An\",\n  \"lop\": \"K70-KT01\"\n}",
+              "key_note": "Mỗi ô nhập trên Form nên tương ứng với đúng 1 cột trong bảng dữ liệu."
+            }
+          },
+          {
+            "id": "messy_sheet",
+            "label": "Sheet lộn xộn",
+            "sub": "Gộp ô, trộn kiểu",
+            "badge": "LỖI",
+            "variant": "excel_sheet",
+            "x": 240,
+            "y": 228,
+            "detail": {
+              "en_term": "Unstructured Spreadsheet",
+              "concept": "Bảng tính Excel tạo tự do: gộp ô tiêu đề (Merge cells), nhét cả tên và SĐT vào 1 ô, hoặc cột số lại gõ chữ.",
+              "purpose": "Minh họa những thói quen khiến máy tính không thể lọc, tính tổng hay tìm kiếm tự động.",
+              "input": "Dữ liệu nhập tùy hứng không theo quy tắc cột.",
+              "output": "Bảng dễ sai khi lọc (Filter), dễ trùng người khi tìm theo họ tên.",
+              "snippet": "Ô gộp: 'An - 0912345678'\nCột điểm: 8.5, 'Chưa thi', 9\n-> Máy không tính trung bình được!",
+              "key_note": "CSDL (SQL) cấm gộp ô (Merge cells) và cấm trộn nhiều kiểu dữ liệu trong cùng 1 cột."
+            }
+          },
+          {
+            "id": "clean_rule",
+            "label": "Kỷ luật cột",
+            "sub": "1 ô = 1 giá trị",
+            "badge": "CHUẨN",
+            "variant": "parser",
+            "x": 240,
+            "y": 104,
+            "detail": {
+              "en_term": "Atomic Column & Data Type Rule",
+              "concept": "Bộ quy tắc biến bảng tính thành bảng CSDL: không gộp ô, mỗi cột chỉ chứa 1 kiểu dữ liệu đồng nhất.",
+              "purpose": "Giúp phần mềm lọc, sắp xếp và thống kê chính xác 100% mà không cần sửa tay.",
+              "input": "Các trường thông tin thô từ người dùng.",
+              "output": "Các cột tách bạch: mssv (chữ), ho_ten (chữ), diem (số), ngay_nop (ngày).",
+              "snippet": "mssv         | ho_ten        | diem\n257480104007 | Nguyễn Văn An | 8.5",
+              "key_note": "Trong SQL, thứ tự các dòng không cố định; muốn xếp đúng thứ tự phải dùng ORDER BY."
+            }
+          },
+          {
+            "id": "pk_rule",
+            "label": "Khóa chính PK",
+            "sub": "Mã mssv duy nhất",
+            "badge": "PK",
+            "variant": "primary_key",
+            "x": 388,
+            "y": 104,
+            "detail": {
+              "en_term": "Primary Key (PK)",
+              "concept": "Cột định danh duy nhất cho mỗi dòng trong bảng (ví dụ: mssv hoặc ma_don), không bao giờ trùng và không được trống.",
+              "purpose": "Phân biệt chính xác 2 sinh viên trùng họ tên (như 2 bạn cùng tên Nguyễn Văn An).",
+              "input": "Mã định danh riêng của từng đối tượng.",
+              "output": "Mỗi dòng có đúng 1 chìa khóa duy nhất để tìm hoặc cập nhật không nhầm.",
+              "snippet": "PRIMARY KEY (mssv)\n-- 257480104007: Nguyễn Văn An (KT01)\n-- 257480104099: Nguyễn Văn An (KT02)",
+              "key_note": "Không bao giờ chọn Họ tên làm Khóa chính vì tên người rất dễ trùng nhau."
+            }
+          },
+          {
+            "id": "tbl_main",
+            "label": "Bảng SinhVien",
+            "sub": "Chuẩn hóa PK",
+            "badge": "TBL",
+            "variant": "sql_table",
+            "x": 388,
+            "y": 228,
+            "detail": {
+              "en_term": "Normalized Table",
+              "concept": "Bảng dữ liệu hoàn chỉnh tương ứng 1 đối tượng (Sinh viên), gồm các cột sạch và Khóa chính rõ ràng.",
+              "purpose": "Lưu danh sách thành viên gọn gàng, không lặp lại thông tin dư thừa.",
+              "input": "Dữ liệu đã kiểm tra từ Form Web.",
+              "output": "Tập hợp các dòng hồ sơ chuẩn để truy vấn nhanh.",
+              "snippet": "CREATE TABLE SinhVien (\n  mssv TEXT PRIMARY KEY,\n  ho_ten TEXT,\n  lop TEXT\n);",
+              "key_note": "Mỗi bảng chỉ nên quản lý 1 loại đối tượng (SinhVien, BuoiHoc, DonHang)."
+            }
+          },
+          {
+            "id": "db_store",
+            "label": "Kho CSDL / Sheets",
+            "sub": "Sẵn sàng nối GAS",
+            "badge": "DB",
+            "variant": "database",
+            "x": 528,
+            "y": 228,
+            "detail": {
+              "en_term": "Database / Google Sheets Backend",
+              "concept": "Nơi lưu trữ bền vững các bảng dữ liệu chuẩn hóa để Web có thể đọc và ghi bất cứ lúc nào.",
+              "purpose": "Chuẩn bị sẵn cấu trúc bảng trên Google Sheets cho Buổi 7 (Google Apps Script).",
+              "input": "Các bảng đã có cột chuẩn và Khóa chính PK.",
+              "output": "Hệ thống lưu trữ tin cậy, sẵn sàng kết nối API.",
+              "snippet": "Sheet1: SinhVien (mssv, ho_ten, lop)\nSheet2: DiemDanh (id, mssv, buoi_id)",
+              "key_note": "Thiết kế bảng đúng ngay từ đầu giúp viết GAS ở Buổi 7 rất nhàn và ít lỗi."
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "from": "form",
+            "to": "messy_sheet",
+            "direction": "one_way",
+            "label": "Lưu tùy ý",
+            "labelOffset": {
+              "x": 0,
+              "y": -52
+            }
+          },
+          {
+            "id": "e2",
+            "from": "messy_sheet",
+            "to": "clean_rule",
+            "direction": "one_way",
+            "label": "Chuẩn hóa",
+            "labelOffset": {
+              "x": -48,
+              "y": 0
+            }
+          },
+          {
+            "id": "e3",
+            "from": "clean_rule",
+            "to": "pk_rule",
+            "direction": "one_way",
+            "label": "Gắn mã",
+            "labelOffset": {
+              "x": 0,
+              "y": 48
+            }
+          },
+          {
+            "id": "e4",
+            "from": "pk_rule",
+            "to": "tbl_main",
+            "direction": "one_way",
+            "label": "Đóng khung",
+            "labelOffset": {
+              "x": 48,
+              "y": 0
+            }
+          },
+          {
+            "id": "e5",
+            "from": "tbl_main",
+            "to": "db_store",
+            "direction": "one_way",
+            "label": "Lưu trữ",
+            "labelOffset": {
+              "x": 0,
+              "y": -52
+            }
+          }
+        ],
+        "legend": [
+          {
+            "cls": "is-request",
+            "label": "Luồng dữ liệu"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Quy tắc chuẩn hóa"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Bảng lưu trữ"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "sql0-learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Bước 1/5",
+          "badge_tone": "learn",
+          "short_label": "Từ Form Web",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Dữ liệu từ Form Web đi về đâu?",
+          "key_idea": "Ở Buổi 5, khi bạn bấm Gửi trên Form Web, dữ liệu cần được lưu vào một bảng tính hoặc CSDL lâu dài thay vì biến mất khi tải lại trang.",
+          "config": {
+            "visible_nodes": [
+              "form",
+              "messy_sheet"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
+            "metrics": [
+              {
+                "k": "Nguồn dữ liệu",
+                "v": "Form Web"
+              },
+              {
+                "k": "Vấn đề",
+                "v": "Lưu tự do dễ lỗi"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql0-learn-2",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 2/5",
+          "badge_tone": "learn",
+          "short_label": "4 lỗi Excel",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Vì sao Excel tự do không phải là CSDL?",
+          "what_changed": "CSDL kỷ luật cao hơn Excel: cấm gộp ô (Merge cells), cấm nhét nhiều giá trị vào 1 ô, và cấm trộn số với chữ trong cùng 1 cột.",
+          "config": {
+            "visible_nodes": [
+              "form",
+              "messy_sheet",
+              "clean_rule"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
+            "metrics": [
+              {
+                "k": "Gộp ô",
+                "v": "Bị cấm trong SQL"
+              },
+              {
+                "k": "Kiểu cột",
+                "v": "Phải đồng nhất"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql0-learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 3/5",
+          "badge_tone": "learn",
+          "short_label": "Khóa chính PK",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Chống trùng tên bằng Khóa chính (PK)",
+          "what_changed": "Lớp có 2 bạn cùng tên Nguyễn Văn An. Cột mssv làm Khóa chính (Primary Key) giúp phân biệt duy nhất từng người và không bao giờ được để trống.",
+          "config": {
+            "visible_nodes": [
+              "form",
+              "messy_sheet",
+              "clean_rule",
+              "pk_rule"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
+            "metrics": [
+              {
+                "k": "Khóa chính",
+                "v": "Không trùng, không trống"
+              },
+              {
+                "k": "Ví dụ",
+                "v": "mssv / ma_don"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql0-learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 4/5",
+          "badge_tone": "learn",
+          "short_label": "Bảng chuẩn",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. Đóng khung thành Bảng CSDL chuẩn",
+          "what_changed": "Mỗi dòng là 1 sinh viên, mỗi cột là 1 thông tin riêng. Lưu ý: trong SQL, thứ tự dòng không cố định nếu bạn chưa yêu cầu sắp xếp (ORDER BY).",
+          "config": {
+            "visible_nodes": [
+              "form",
+              "messy_sheet",
+              "clean_rule",
+              "pk_rule",
+              "tbl_main"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
+            "metrics": [
+              {
+                "k": "1 dòng",
+                "v": "1 đối tượng"
+              },
+              {
+                "k": "1 cột",
+                "v": "1 thuộc tính"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sql0-learn-5",
+          "primm_stage": "run",
+          "mode_group": "learn",
+          "badge": "Bước 5/5",
+          "badge_tone": "learn",
+          "short_label": "Sẵn sàng GAS",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Lưu vào Kho CSDL / Google Sheets",
+          "what_changed": "Khi bảng đã có cột chuẩn và Khóa chính, Google Sheets có thể đóng vai trò như một kho dữ liệu sạch để GAS ở Buổi 7 đọc và ghi tự động.",
+          "config": {
+            "visible_nodes": [
+              "form",
+              "messy_sheet",
+              "clean_rule",
+              "pk_rule",
+              "tbl_main",
+              "db_store"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4",
+              "e5"
+            ],
+            "active_edges": [
+              "e5"
+            ],
+            "metrics": [
+              {
+                "k": "Trạng thái",
+                "v": "Sẵn sàng Buổi 7"
+              },
+              {
+                "k": "Công cụ",
+                "v": "SQL / Google Sheets"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "sql0-prac-1",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Ghép cột",
+          "badge_tone": "practice",
+          "short_label": "Chuẩn hóa cột",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Chọn bộ cột chuẩn cho bảng Thành Viên CLB",
+          "prompt": "Hãy ghép 4 cột chuẩn kỷ luật SQL (đứng đầu bằng Khóa chính, tách riêng họ tên và lớp, không gộp ô).",
+          "what_changed": "Mỗi cột chỉ chứa đúng 1 loại dữ liệu để máy lọc và sắp xếp chính xác.",
+          "coins": 15,
+          "config": {
+            "tokens": [
+              "mssv (Khóa chính)",
+              "ho_ten",
+              "lop",
+              "so_dien_thoai",
+              "ho_ten_va_sdt_gop_chung"
+            ],
+            "expected": [
+              "mssv (Khóa chính)",
+              "ho_ten",
+              "lop",
+              "so_dien_thoai"
+            ],
+            "hintWrong": "Không chọn cột gộp chung nhiều giá trị; hãy đặt Khóa chính mssv ở đầu rồi tách riêng ho_ten, lop, so_dien_thoai.",
+            "previewHtml": "<div style='font-family:monospace;font-size:12px;'><strong>Bảng SinhVien:</strong> mssv | ho_ten | lop | so_dien_thoai</div>"
+          }
+        },
+        {
+          "id": "sql0-prac-2",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thực hành SQL",
+          "badge_tone": "practice",
+          "short_label": "Thử lỗi PK",
+          "type": "try_it_sql",
+          "default_sync_mode": "local",
+          "title": "2. Thử chèn dòng mới & xử lý lỗi trùng Khóa chính (PK)",
+          "prompt": "Bấm Chạy SQL để xem hệ thống chặn mã mssv bị trùng ('257480104007'), sau đó sửa sang mã mới không trùng (ví dụ '257480104055') rồi chạy lại để nhận Xu.",
+          "what_changed": "Khóa chính (PRIMARY KEY) tự động từ chối dữ liệu trùng mã, giúp danh sách không bị ghi đè nhầm người.",
+          "coins": 15,
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01'), ('257480104099', 'Nguyễn Văn An', 'KT02');",
+            "starter_sql": "-- Thử bấm Chạy SQL để thấy lỗi trùng Khóa chính '257480104007',\n-- rồi đổi sang mã mới '257480104055' để thêm thành công:\nINSERT INTO SinhVien (mssv, ho_ten, lop)\nVALUES ('257480104007', 'Trần Minh Khôi', 'KT01');\n\nSELECT * FROM SinhVien;",
+            "quickSnippets": [
+              {
+                "label": "Mã mới hợp lệ",
+                "insert": "'257480104055'"
+              },
+              {
+                "label": "Xem cả bảng",
+                "insert": "\nSELECT * FROM SinhVien;"
+              },
+              {
+                "label": "Thêm dòng mới",
+                "insert": "\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('257480104066', 'Lê Thu Hà', 'KT01');"
+              }
+            ],
+            "hint": "Đổi '257480104007' ở dòng VALUES thành '257480104055' rồi bấm Chạy SQL."
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "sql0-dlab-1",
+          "primm_stage": "investigate",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm",
+          "badge_tone": "concept",
+          "short_label": "Kiểm tra PK",
+          "type": "visual_sql_filter",
+          "default_sync_mode": "free",
+          "title": "Thử Nghiệm: Bảng Chuẩn PK vs Lỗi Trùng Khóa Chính",
+          "prompt": "Chọn từng kịch bản để quan sát cách CSDL quản lý Khóa chính và tự động chặn dữ liệu nhập nhầm mã.",
+          "what_changed": "Bảng CSDL giữ mỗi cột 1 kiểu dữ liệu đồng nhất và dùng Khóa chính mssv để phân biệt người trùng tên.",
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop, diem) VALUES ('257480104007', 'Nguyễn Văn An', 'KT01', 8.5), ('257480104099', 'Nguyễn Văn An', 'KT02', 9.0);",
+            "table_name": "SinhVien",
+            "presets": [
+              {
+                "key": "valid_table",
+                "label": "1. Bảng chuẩn PK: Hai bạn trùng tên vẫn tách bạch nhờ mssv",
+                "sql": "SELECT mssv, ho_ten, lop, diem\nFROM SinhVien;",
+                "note": "Cả 2 bạn cùng tên Nguyễn Văn An nhưng khác mssv nên không bao giờ nhầm lẫn."
+              },
+              {
+                "key": "insert_ok",
+                "label": "2. Thêm thành viên mới với mã mssv chưa từng có",
+                "sql": "INSERT INTO SinhVien (mssv, ho_ten, lop, diem)\nVALUES ('257480104111', 'Lê Thu Hà', 'KT01', 9.2);\n\nSELECT mssv, ho_ten, lop, diem\nFROM SinhVien;",
+                "note": "Mã '257480104111' chưa tồn tại nên hệ thống cho phép ghi dòng mới thành công."
+              },
+              {
+                "key": "dup_pk_err",
+                "label": "3. Cố tình thêm trùng mssv (CSDL tự chặn bảo vệ)",
+                "sql": "INSERT INTO SinhVien (mssv, ho_ten, lop, diem)\nVALUES ('257480104007', 'Người nhập nhầm', 'KT02', 7.0);",
+                "note": "Khóa chính PRIMARY KEY tự động chặn thao tác ghi trùng mã '257480104007'."
+              }
+            ],
+            "highlightRule": "Kỷ luật SQL: Không gộp ô, mỗi cột 1 kiểu dữ liệu, luôn có Khóa chính (PK) duy nhất."
+          }
+        }
+      ]
+    }
+  },
+  "audio_tour": {
+    "url": "./assets/audio/sql-00-excel-to-table-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Dữ liệu từ Form Web đi về đâu?",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 11.08,
+        "caption": "Vì sao bảng Excel tự do dễ lỗi?",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 19.92,
+        "caption": "Chống trùng tên bằng Khóa chính",
+        "mode": "learn",
+        "step_index": 2
+      },
+      {
+        "time_sec": 28.76,
+        "caption": "Mở Sổ tay chi tiết khối Khóa chính",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "pk_rule",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 35.66,
+        "caption": "Xem tab Dòng chảy & Ví dụ Khóa chính",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "pk_rule",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 41.78,
+        "caption": "Đóng khung thành Bảng CSDL chuẩn",
+        "mode": "learn",
+        "step_index": 3,
+        "detail_open": false
+      },
+      {
+        "time_sec": 49.23,
+        "caption": "Tổng kết & Sang Thực hành / Thử nghiệm",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
+  }
+}

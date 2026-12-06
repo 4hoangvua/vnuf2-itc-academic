@@ -1,0 +1,334 @@
+{
+  "lesson_id": "gas-02-form-to-sheets",
+  "chapter_title": "Buổi 7: Google Apps Script (GAS) & Nối Web Form",
+  "title": "Bài 8: Nối Web Form Với Google Sheets & Đọc Danh Sách",
+  "subtitle": "Hoàn thiện quy trình 2 chiều: gửi biểu mẫu lưu thật vào Google Sheets (POST) và tải danh sách về trang web (GET).",
+  "topic": "web",
+  "duration_label": "15 phút",
+  "level_label": "Cơ bản",
+  "total_coins": 30,
+  "deliverable": {
+    "title": "Trang Web Form Nối Google Sheets Hoàn Chỉnh",
+    "filename": "web_form_sheets.html",
+    "mime_type": "text/html",
+    "description": "Trang HTML hoàn chỉnh có biểu mẫu nhập liệu và kịch bản fetch gửi dữ liệu về Google Apps Script."
+  },
+  "learn_outcomes": [
+    "Nắm trình tự 4 bước xử lý bên trong hàm doPost(e) để ghi dòng vào Google Sheets",
+    "Biết cách dùng fetch() với phương thức POST để ghi và GET để đọc danh sách từ Sheets",
+    "Hoàn thiện được trang Web Form đạt chuẩn để chuẩn bị cho buổi Báo cáo sản phẩm"
+  ],
+  "modes": {
+    "learn": {
+      "scene": {
+        "nodes": [
+          {
+            "id": "form_ui",
+            "label": "Biểu mẫu Web",
+            "sub": "Người dùng bấm Gửi",
+            "badge": "FORM",
+            "variant": "browser",
+            "x": 104,
+            "y": 228,
+            "detail": {
+              "en_term": "HTML Form Submission",
+              "concept": "Biểu mẫu thu thập mssv, ho_ten, lop trên trang web cá nhân của bạn.",
+              "purpose": "Ngăn tải lại trang bằng e.preventDefault() và kiểm tra không để trống trước khi gửi.",
+              "input": "Sự kiện submit khi người dùng bấm nút Gửi.",
+              "output": "Đối tượng dữ liệu sạch sẵn sàng gửi sang GAS.",
+              "snippet": "form.addEventListener('submit', async (e) => {\n  e.preventDefault();\n});",
+              "key_note": "Thiếu e.preventDefault() sẽ làm trình duyệt tải lại trang và mất thao tác gửi nền."
+            }
+          },
+          {
+            "id": "fetch_post",
+            "label": "Gửi lệnh POST",
+            "sub": "fetch(GAS_URL)",
+            "badge": "POST",
+            "variant": "server",
+            "x": 244,
+            "y": 104,
+            "detail": {
+              "en_term": "HTTP POST Request",
+              "concept": "Yêu cầu gửi dữ liệu mới từ trình duyệt lên đường dẫn /exec của Google Apps Script.",
+              "purpose": "Kích hoạt hàm doPost(e) trên máy chủ Google để ghi thêm hồ sơ.",
+              "input": "Đường dẫn GAS_URL và chuỗi JSON chứa thông tin biểu mẫu.",
+              "output": "Phản hồi JSON xác nhận đã ghi dòng mới.",
+              "snippet": "await fetch(GAS_URL, {\n  method: 'POST',\n  body: JSON.stringify({ mssv, ho_ten, lop })\n});",
+              "key_note": "Với Google Apps Script, gửi chuỗi JSON dạng text/plain giúp tránh lỗi CORS chặn tiền kiểm trên trình duyệt."
+            }
+          },
+          {
+            "id": "sheets_db",
+            "label": "Bảng ThanhVien",
+            "sub": "appendRow() ghi dòng",
+            "badge": "SHEET",
+            "variant": "excel_sheet",
+            "x": 388,
+            "y": 228,
+            "detail": {
+              "en_term": "Google Sheets Append & Read",
+              "concept": "Trang tính ThanhVien nhận dòng mới qua sheet.appendRow() và cung cấp dữ liệu qua getDataRange().getValues().",
+              "purpose": "Lưu trữ lâu dài toàn bộ lượt đăng ký từ website.",
+              "input": "Mảng giá trị khớp đúng thứ tự các cột đã thiết kế ở Buổi 6.",
+              "output": "Các dòng dữ liệu lưu vĩnh viễn trên Google Drive.",
+              "snippet": "sheet.appendRow([data.mssv, data.ho_ten, data.lop]);",
+              "key_note": "Thứ tự phần tử trong mảng appendRow([...]) phải khớp đúng thứ tự cột trên hàng tiêu đề Sheets."
+            }
+          },
+          {
+            "id": "fetch_get",
+            "label": "Đọc lệnh GET",
+            "sub": "Hàm doGet(e)",
+            "badge": "GET",
+            "variant": "parser",
+            "x": 460,
+            "y": 104,
+            "detail": {
+              "en_term": "HTTP GET & doGet(e)",
+              "concept": "Yêu cầu tải danh sách thành viên từ trang tính về trang web thông qua hàm doGet(e) trong GAS.",
+              "purpose": "Giúp trang web hiển thị lại danh sách người đã đăng ký ngay sau khi gửi thành công.",
+              "input": "Gọi fetch(GAS_URL) mặc định theo phương thức GET.",
+              "output": "Mảng JSON chứa các dòng dữ liệu từ Google Sheets.",
+              "snippet": "const res = await fetch(GAS_URL);\nconst list = await res.json();",
+              "key_note": "Trong doGet(e), nhớ cắt bỏ dòng tiêu đề đầu tiên (slice(1)) hoặc chuyển từng dòng thành đối tượng có tên cột."
+            }
+          },
+          {
+            "id": "web_list",
+            "label": "Bảng hiển thị Web",
+            "sub": "Danh sách mới nhất",
+            "badge": "WEB",
+            "variant": "screen",
+            "x": 528,
+            "y": 228,
+            "detail": {
+              "en_term": "Rendered Member List",
+              "concept": "Bảng hoặc danh sách thẻ trên giao diện web được JavaScript cập nhật từ dữ liệu JSON nhận về.",
+              "purpose": "Giúp người dùng thấy ngay tên mình vừa xuất hiện trên trang web sau khi bấm Gửi.",
+              "input": "Mảng dữ liệu JSON trả về từ doGet(e).",
+              "output": "Các hàng bảng HTML hiển thị trên màn hình.",
+              "snippet": "tbody.innerHTML = list.map(r => `<tr><td>${r.ho_ten}</td></tr>`).join('');",
+              "key_note": "Luôn làm sạch chuỗi văn bản từ người dùng trước khi chèn vào HTML để giữ an toàn cho trang web."
+            }
+          }
+        ],
+        "edges": [
+          { "id": "e1", "from": "form_ui", "to": "fetch_post", "direction": "one_way", "label": "Gửi POST", "labelOffset": { "x": -40, "y": 0 } },
+          { "id": "e2", "from": "fetch_post", "to": "sheets_db", "direction": "one_way", "label": "appendRow", "labelOffset": { "x": 44, "y": -14 } },
+          { "id": "e3", "from": "sheets_db", "to": "fetch_get", "direction": "one_way", "label": "doGet đọc bảng", "labelOffset": { "x": -48, "y": -10 } },
+          { "id": "e4", "from": "fetch_get", "to": "web_list", "direction": "one_way", "label": "Trả JSON", "labelOffset": { "x": 40, "y": 0 } }
+        ],
+        "legend": [
+          { "cls": "is-request", "label": "Luồng ghi POST" },
+          { "cls": "is-parser", "label": "Luồng đọc GET" },
+          { "cls": "is-dom", "label": "Trang tính & Hiển thị" }
+        ]
+      },
+      "steps": [
+        {
+          "id": "gas2-learn-1",
+          "primm_stage": "predict",
+          "mode_group": "learn",
+          "badge": "Bước 1/5",
+          "badge_tone": "learn",
+          "short_label": "Bắt sự kiện",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "1. Bắt sự kiện gửi Biểu mẫu bằng JavaScript",
+          "key_idea": "Khi người dùng bấm nút Gửi, hàm xử lý submit chặn tải lại trang bằng e.preventDefault() rồi gửi yêu cầu POST qua fetch().",
+          "config": {
+            "visible_nodes": ["form_ui", "fetch_post"],
+            "visible_edges": ["e1"],
+            "active_edges": ["e1"],
+            "metrics": [
+              { "k": "Sự kiện", "v": "submit" },
+              { "k": "Phương thức", "v": "POST" }
+            ]
+          }
+        },
+        {
+          "id": "gas2-learn-2",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 2/5",
+          "badge_tone": "learn",
+          "short_label": "Ghi Sheets",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "2. Hàm doPost(e) ghi dòng mới vào bảng ThanhVien",
+          "what_changed": "GAS giải mã chuỗi JSON nhận được và gọi sheet.appendRow() để chèn đúng thứ tự cột vào Google Sheets.",
+          "config": {
+            "visible_nodes": ["form_ui", "fetch_post", "sheets_db"],
+            "visible_edges": ["e1", "e2"],
+            "active_edges": ["e2"],
+            "metrics": [
+              { "k": "Lệnh GAS", "v": "appendRow([...])" },
+              { "k": "Khớp", "v": "Đúng thứ tự cột" }
+            ]
+          }
+        },
+        {
+          "id": "gas2-learn-3",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 3/5",
+          "badge_tone": "learn",
+          "short_label": "Đọc GET",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "3. Hàm doGet(e) đọc danh sách từ Google Sheets",
+          "what_changed": "Khi trang web gọi fetch(GAS_URL) bằng phương thức GET, hàm doGet(e) lấy toàn bộ dòng trong bảng và đóng gói thành JSON.",
+          "config": {
+            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get"],
+            "visible_edges": ["e1", "e2", "e3"],
+            "active_edges": ["e3"],
+            "metrics": [
+              { "k": "Phương thức", "v": "GET" },
+              { "k": "Lệnh GAS", "v": "getValues()" }
+            ]
+          }
+        },
+        {
+          "id": "gas2-learn-4",
+          "primm_stage": "investigate",
+          "mode_group": "learn",
+          "badge": "Bước 4/5",
+          "badge_tone": "learn",
+          "short_label": "Hiện lên Web",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "4. Hiển thị danh sách mới nhất lên màn hình Web",
+          "what_changed": "JavaScript nhận mảng JSON từ GAS và vẽ lại bảng danh sách trên trang web để người dùng thấy kết quả ngay.",
+          "config": {
+            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get", "web_list"],
+            "visible_edges": ["e1", "e2", "e3", "e4"],
+            "active_edges": ["e4"],
+            "metrics": [
+              { "k": "Định dạng", "v": "JSON → HTML" },
+              { "k": "Trạng thái", "v": "Đồng bộ 2 chiều" }
+            ]
+          }
+        },
+        {
+          "id": "gas2-learn-5",
+          "primm_stage": "run",
+          "mode_group": "learn",
+          "badge": "Bước 5/5",
+          "badge_tone": "learn",
+          "short_label": "Sản phẩm Chặng 1",
+          "type": "scene_canvas",
+          "default_sync_mode": "follow",
+          "title": "5. Hoàn thiện sản phẩm Web + Sheets cho Buổi Báo Cáo",
+          "what_changed": "Bạn đã ghép đủ 3 mảnh ghép Chặng 1: Giao diện Web (Buổi 4–5) + Bảng chuẩn CSDL (Buổi 6) + API Google Apps Script (Buổi 7).",
+          "config": {
+            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get", "web_list"],
+            "visible_edges": ["e1", "e2", "e3", "e4"],
+            "active_edges": ["e1", "e2", "e3", "e4"],
+            "metrics": [
+              { "k": "Sản phẩm", "v": "Web + GAS + Sheets" },
+              { "k": "Chặng 1", "v": "Hoàn tất" }
+            ]
+          }
+        }
+      ]
+    },
+    "practice": {
+      "steps": [
+        {
+          "id": "gas2-prac-1",
+          "primm_stage": "modify",
+          "mode_group": "practice",
+          "badge": "Ghép mã GAS",
+          "badge_tone": "practice",
+          "short_label": "Thứ tự doPost",
+          "type": "puzzle_block",
+          "default_sync_mode": "local",
+          "title": "1. Ghép thứ tự 4 bước xử lý trong hàm doPost(e)",
+          "prompt": "Sắp xếp đúng trình tự mà Google Apps Script thực hiện khi nhận được một biểu mẫu gửi lên.",
+          "what_changed": "Phải giải mã JSON từ e.postData.contents trước khi gọi appendRow ghi vào trang tính.",
+          "coins": 15,
+          "config": {
+            "tokens": [
+              "Đọc JSON từ e.postData.contents",
+              "Mở trang tính ThanhVien",
+              "Ghi dòng mới bằng appendRow([...])",
+              "Trả về phản hồi JSON thành công",
+              "Xóa toàn bộ dữ liệu cũ bằng clear()"
+            ],
+            "expected": [
+              "Đọc JSON từ e.postData.contents",
+              "Mở trang tính ThanhVien",
+              "Ghi dòng mới bằng appendRow([...])",
+              "Trả về phản hồi JSON thành công"
+            ],
+            "hintWrong": "Không dùng lệnh clear() xóa dữ liệu cũ; hãy đọc JSON → mở trang tính → appendRow → trả về phản hồi JSON.",
+            "previewHtml": "<div style='font-family:monospace;font-size:12px;'><strong>Phản hồi GAS:</strong> {\"ok\": true, \"message\": \"Đã lưu vào ThanhVien\"}</div>"
+          }
+        },
+        {
+          "id": "gas2-prac-2",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thử thách Web",
+          "badge_tone": "practice",
+          "short_label": "Hoàn thiện Form",
+          "type": "challenge",
+          "default_sync_mode": "local",
+          "title": "2. Hoàn thiện Biểu mẫu HTML có nút gửi & hàm fetch()",
+          "prompt": "Bổ sung thẻ <input name=\"ho_ten\">, nút <button type=\"submit\"> và gọi hàm fetch(...) bên trong <script> rồi bấm Chạy & Chấm điểm.",
+          "what_changed": "Biểu mẫu đầy đủ giúp người dùng nhập liệu và gửi tới đường dẫn GAS_URL.",
+          "coins": 15,
+          "config": {
+            "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Biểu mẫu nối Google Sheets</title>\n</head>\n<body>\n  <form id=\"reg-form\">\n    <!-- Thêm input name=\"ho_ten\" và button type=\"submit\" ở đây -->\n  </form>\n  <script>\n    const GAS_URL = 'https://script.google.com/macros/s/DEMO/exec';\n    // Gọi fetch(GAS_URL, { method: 'POST' }) khi submit\n  </script>\n</body>\n</html>",
+            "quickSnippets": [
+              { "label": "Input ho_ten", "insert": "<input name=\"ho_ten\" placeholder=\"Họ tên\" required>\n    " },
+              { "label": "Nút Submit", "insert": "<button type=\"submit\">Gửi hồ sơ</button>" },
+              { "label": "Hàm fetch()", "insert": "\ndocument.getElementById('reg-form').addEventListener('submit', (e) => { e.preventDefault(); fetch(GAS_URL, { method: 'POST' }); });" }
+            ],
+            "testCases": [
+              { "selector": "form#reg-form", "description": "Có biểu mẫu form#reg-form" },
+              { "selector": "input[name='ho_ten']", "description": "Có ô nhập liệu name=\"ho_ten\"" },
+              { "selector": "button[type='submit']", "description": "Có nút gửi type=\"submit\"" },
+              { "selector": "script", "containsText": "fetch(", "description": "Có gọi hàm fetch() trong script" }
+            ],
+            "hint": "Dùng 3 nút Chèn nhanh để thêm lần lượt Input ho_ten, Nút Submit vào trong <form> và Hàm fetch() vào trong <script>."
+          }
+        }
+      ]
+    },
+    "design_lab": {
+      "steps": [
+        {
+          "id": "gas2-dlab-1",
+          "primm_stage": "investigate",
+          "mode_group": "design_lab",
+          "badge": "Thử nghiệm API",
+          "badge_tone": "concept",
+          "short_label": "GET vs POST GAS",
+          "type": "request_lab",
+          "default_sync_mode": "free",
+          "title": "Thử Nghiệm: Mô Phỏng Gửi POST (Ghi) & GET (Đọc) Tới GAS",
+          "prompt": "Chọn phương thức GET hoặc POST để quan sát gói tin gửi đi và phản hồi JSON trả về từ Google Apps Script.",
+          "what_changed": "POST mang theo dữ liệu biểu mẫu để ghi dòng mới, còn GET lấy về danh sách hiện có trong Google Sheets.",
+          "config": {
+            "endpoint": "https://script.google.com/macros/s/AKfycb_VNUF2/exec",
+            "methods": ["GET", "POST"],
+            "default_method": "POST",
+            "sample_body": "{\n  \"mssv\": \"257480104007\",\n  \"ho_ten\": \"Nguyễn Văn An\",\n  \"lop\": \"KT01\"\n}",
+            "responses": {
+              "GET": {
+                "status": "200 OK",
+                "body": "{\n  \"ok\": true,\n  \"total\": 2,\n  \"rows\": [\n    { \"mssv\": \"257480104007\", \"ho_ten\": \"Nguyễn Văn An\", \"lop\": \"KT01\" },\n    { \"mssv\": \"257480104088\", \"ho_ten\": \"Trần Thị Bình\", \"lop\": \"KT02\" }\n  ]\n}"
+              },
+              "POST": {
+                "status": "200 OK",
+                "body": "{\n  \"ok\": true,\n  \"message\": \"Đã ghi thêm 1 dòng vào trang tính ThanhVien\"\n}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

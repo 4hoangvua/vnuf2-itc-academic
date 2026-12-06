@@ -1,11 +1,11 @@
 {
   "lesson_id": "sql-01-select-join",
   "chapter_title": "02. CSDL & SQL",
-  "title": "Bài 2: Truy vấn SQL, Khóa ngoại & Ghép bảng JOIN",
+  "title": "Bài 3: Khóa Ngoại & Ghép Bảng JOIN (Nâng cao)",
   "subtitle": "Trực quan hóa giao tiếp 2 chiều Hỏi ↔ Đáp, liên kết PK–FK và ghép bảng song song.",
   "topic": "sql",
   "duration_label": "12 phút",
-  "level_label": "Cơ bản",
+  "level_label": "Nâng cao",
   "total_coins": 30,
   "learn_outcomes": [
     "Phân biệt luồng Hỏi–Đáp 2 chiều giữa App và CSDL",
@@ -21,7 +21,7 @@
             "label": "Web / App",
             "sub": "Gửi câu truy vấn",
             "badge": "APP",
-            "variant": "file",
+            "variant": "browser",
             "x": 110,
             "y": 220,
             "detail": {
@@ -39,7 +39,7 @@
             "label": "Bảng SinhVien",
             "sub": "PK: mssv",
             "badge": "TBL",
-            "variant": "table",
+            "variant": "sql_table",
             "labelPos": "top",
             "x": 270,
             "y": 115,
@@ -58,7 +58,7 @@
             "label": "Bảng Diem",
             "sub": "FK: mssv",
             "badge": "TBL",
-            "variant": "table",
+            "variant": "sql_table",
             "labelPos": "top",
             "x": 470,
             "y": 115,
@@ -77,7 +77,7 @@
             "label": "Bảng Kết Quả",
             "sub": "Sau INNER JOIN",
             "badge": "DB",
-            "variant": "db",
+            "variant": "sql_join",
             "x": 565,
             "y": 225,
             "detail": {
@@ -175,7 +175,7 @@
                   "label": "Web / App",
                   "sub": "Gửi câu truy vấn",
                   "badge": "APP",
-                  "variant": "file",
+                  "variant": "browser",
                   "x": 110,
                   "y": 220,
                   "detail": {
@@ -193,7 +193,7 @@
                   "label": "Bảng SinhVien",
                   "sub": "PK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 270,
                   "y": 115,
@@ -212,7 +212,7 @@
                   "label": "Bảng Diem",
                   "sub": "FK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 470,
                   "y": 115,
@@ -231,7 +231,7 @@
                   "label": "Bảng Kết Quả",
                   "sub": "Sau INNER JOIN",
                   "badge": "DB",
-                  "variant": "db",
+                  "variant": "sql_join",
                   "x": 565,
                   "y": 225,
                   "detail": {
@@ -349,7 +349,7 @@
                   "label": "Web / App",
                   "sub": "Gửi câu truy vấn",
                   "badge": "APP",
-                  "variant": "file",
+                  "variant": "browser",
                   "x": 110,
                   "y": 220,
                   "detail": {
@@ -367,7 +367,7 @@
                   "label": "Bảng SinhVien",
                   "sub": "PK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 270,
                   "y": 115,
@@ -386,7 +386,7 @@
                   "label": "Bảng Diem",
                   "sub": "FK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 470,
                   "y": 115,
@@ -405,7 +405,7 @@
                   "label": "Bảng Kết Quả",
                   "sub": "Sau INNER JOIN",
                   "badge": "DB",
-                  "variant": "db",
+                  "variant": "sql_join",
                   "x": 565,
                   "y": 225,
                   "detail": {
@@ -528,7 +528,7 @@
                   "label": "Web / App",
                   "sub": "Gửi câu truy vấn",
                   "badge": "APP",
-                  "variant": "file",
+                  "variant": "browser",
                   "x": 110,
                   "y": 220,
                   "detail": {
@@ -546,7 +546,7 @@
                   "label": "Bảng SinhVien",
                   "sub": "PK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 270,
                   "y": 115,
@@ -565,7 +565,7 @@
                   "label": "Bảng Diem",
                   "sub": "FK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 470,
                   "y": 115,
@@ -584,7 +584,7 @@
                   "label": "Bảng Kết Quả",
                   "sub": "Sau INNER JOIN",
                   "badge": "DB",
-                  "variant": "db",
+                  "variant": "sql_join",
                   "x": 565,
                   "y": 225,
                   "detail": {
@@ -709,7 +709,7 @@
                   "label": "Web / App",
                   "sub": "Gửi câu truy vấn",
                   "badge": "APP",
-                  "variant": "file",
+                  "variant": "browser",
                   "x": 110,
                   "y": 220,
                   "detail": {
@@ -727,7 +727,7 @@
                   "label": "Bảng SinhVien",
                   "sub": "PK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 270,
                   "y": 115,
@@ -746,7 +746,7 @@
                   "label": "Bảng Diem",
                   "sub": "FK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 470,
                   "y": 115,
@@ -765,7 +765,7 @@
                   "label": "Bảng Kết Quả",
                   "sub": "Sau INNER JOIN",
                   "badge": "DB",
-                  "variant": "db",
+                  "variant": "sql_join",
                   "x": 565,
                   "y": 225,
                   "detail": {
@@ -895,7 +895,7 @@
                   "label": "Web / App",
                   "sub": "Gửi câu truy vấn",
                   "badge": "APP",
-                  "variant": "file",
+                  "variant": "browser",
                   "x": 110,
                   "y": 220,
                   "detail": {
@@ -913,7 +913,7 @@
                   "label": "Bảng SinhVien",
                   "sub": "PK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 270,
                   "y": 115,
@@ -932,7 +932,7 @@
                   "label": "Bảng Diem",
                   "sub": "FK: mssv",
                   "badge": "TBL",
-                  "variant": "table",
+                  "variant": "sql_table",
                   "labelPos": "top",
                   "x": 470,
                   "y": 115,
@@ -951,7 +951,7 @@
                   "label": "Bảng Kết Quả",
                   "sub": "Sau INNER JOIN",
                   "badge": "DB",
-                  "variant": "db",
+                  "variant": "sql_join",
                   "x": 565,
                   "y": 225,
                   "detail": {
@@ -1069,31 +1069,87 @@
           "id": "sql-prac-1",
           "primm_stage": "investigate",
           "mode_group": "practice",
-          "badge": "Ghép lệnh",
+          "badge": "Chạy thử JOIN",
           "badge_tone": "practice",
-          "short_label": "Ghép SQL",
-          "type": "puzzle_block",
+          "short_label": "Thử JOIN",
+          "type": "try_it_sql",
           "default_sync_mode": "local",
-          "title": "1. Ghép câu truy vấn lọc sinh viên điểm cao",
-          "prompt": "Chạm các mảnh theo đúng thứ tự chuẩn SQL để lấy họ tên từ bảng SinhVien có điểm >= 8.",
-          "what_changed": "Thứ tự chuẩn trong SQL: SELECT (cột) → FROM (bảng) → WHERE (điều kiện).",
-          "coins": 30,
+          "title": "1. Chạy thử INNER JOIN giữa SinhVien và Diem",
+          "prompt": "Quan sát cách khóa ngoại d.mssv khớp với khóa chính sv.mssv để ghép họ tên và điểm số vào cùng một bảng kết quả.",
+          "what_changed": "Mỗi dòng kết quả được ghép cặp tự động qua điều kiện ON sv.mssv = d.mssv.",
+          "coins": 10,
           "config": {
-            "tokens": [
-              "SELECT",
-              "ho_ten",
-              "FROM SinhVien",
-              "WHERE diem >= 8",
-              "JOIN"
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+            "starter_sql": "SELECT sv.mssv, sv.ho_ten, d.mon, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv;",
+            "quickSnippets": [
+              {
+                "label": "INNER JOIN Diem",
+                "insert": "\nINNER JOIN Diem d ON sv.mssv = d.mssv"
+              },
+              {
+                "label": "WHERE d.diem >= 8",
+                "insert": "\nWHERE d.diem >= 8"
+              },
+              {
+                "label": "ORDER BY d.diem DESC",
+                "insert": "\nORDER BY d.diem DESC"
+              }
             ],
-            "expected": [
-              "SELECT",
-              "ho_ten",
-              "FROM SinhVien",
-              "WHERE diem >= 8"
+            "hint": "Mở tab Bảng dữ liệu gốc ở cột phải để xem cấu trúc 2 bảng SinhVien và Diem."
+          }
+        },
+        {
+          "id": "sql-prac-2",
+          "primm_stage": "make",
+          "mode_group": "practice",
+          "badge": "Thử thách JOIN",
+          "badge_tone": "practice",
+          "short_label": "Lọc sau JOIN",
+          "type": "challenge_sql",
+          "default_sync_mode": "local",
+          "title": "2. Thử thách ghép bảng & lọc điểm >= 8.5",
+          "prompt": "Viết câu lệnh INNER JOIN lấy 2 cột ho_ten, diem của những sinh viên có điểm >= 8.5, sắp xếp điểm từ cao xuống thấp.",
+          "what_changed": "Có thể kết hợp INNER JOIN với WHERE và ORDER BY trong cùng một câu truy vấn.",
+          "coins": 20,
+          "config": {
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+            "starter_sql": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv\n",
+            "expected_sql": "SELECT sv.ho_ten, d.diem FROM SinhVien sv INNER JOIN Diem d ON sv.mssv = d.mssv WHERE d.diem >= 8.5 ORDER BY d.diem DESC;",
+            "quickSnippets": [
+              {
+                "label": "WHERE d.diem >= 8.5",
+                "insert": "WHERE d.diem >= 8.5"
+              },
+              {
+                "label": "ORDER BY d.diem DESC",
+                "insert": "\nORDER BY d.diem DESC"
+              }
             ],
-            "hintWrong": "Thứ tự đúng là: SELECT → tên cột → FROM tên bảng → WHERE điều kiện.",
-            "previewHtml": "<div style='font-family:monospace;font-size:13px;'><strong>Kết quả mẫu:</strong> Lê Hoàng Minh (9.5), Nguyễn Thu Trang (8.8)</div>"
+            "test_cases": [
+              {
+                "type": "no_error",
+                "description": "Câu lệnh JOIN chạy không lỗi"
+              },
+              {
+                "type": "sql_contains",
+                "pattern": "\\bJOIN\\b",
+                "hint": "INNER JOIN",
+                "description": "Có dùng phép ghép bảng JOIN"
+              },
+              {
+                "type": "sql_contains",
+                "pattern": "\\bWHERE\\b",
+                "hint": "WHERE",
+                "description": "Có lọc điều kiện điểm >= 8.5"
+              },
+              {
+                "type": "result_match",
+                "expected_sql": "SELECT sv.ho_ten, d.diem FROM SinhVien sv INNER JOIN Diem d ON sv.mssv = d.mssv WHERE d.diem >= 8.5 ORDER BY d.diem DESC;",
+                "order_sensitive": true,
+                "description": "Trả về đúng 2 bạn (9.5 và 8.8) theo thứ tự giảm dần"
+              }
+            ],
+            "hint": "Thêm: WHERE d.diem >= 8.5 ORDER BY d.diem DESC;"
           }
         }
       ]
@@ -1104,16 +1160,38 @@
           "id": "sql-dlab-1",
           "primm_stage": "investigate",
           "mode_group": "design_lab",
-          "badge": "Phase 2",
+          "badge": "Thử nghiệm",
           "badge_tone": "concept",
-          "short_label": "SQL Sandbox",
-          "type": "concept",
+          "short_label": "Thử JOIN",
+          "type": "visual_sql_filter",
           "default_sync_mode": "free",
-          "title": "Trình chạy SQL trực tiếp trên trình duyệt (sql.js)",
-          "prompt": "Chế độ Design Lab cho chuyên đề CSDL sẽ chạy SQLite Web Worker (không tốn server) ở giai đoạn tiếp theo.",
-          "what_changed": "Bạn đã nắm xong mô hình trực quan 2 chiều & JOIN ở phần Learn và ghép lệnh ở Practice.",
+          "title": "Thử Nghiệm: Xem Bảng Riêng Lẻ vs Ghép Bảng JOIN",
+          "prompt": "Chuyển đổi từng kịch bản để quan sát sự khác nhau giữa xem từng bảng rời rạc và ghép 2 bảng qua PK–FK.",
+          "what_changed": "INNER JOIN giúp tổng hợp báo cáo hoàn chỉnh mà không phải lưu trùng họ tên sinh viên nhiều lần.",
           "config": {
-            "body": "Ở giai đoạn tiếp theo, bạn có thể gõ tự do SELECT, WHERE, GROUP BY, INNER JOIN ngay tại đây trên dữ liệu mẫu của CLB."
+            "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+            "table_name": "SinhVien",
+            "presets": [
+              {
+                "key": "sv_only",
+                "label": "1. Chỉ xem bảng SinhVien (chưa có điểm)",
+                "sql": "SELECT mssv, ho_ten, lop\nFROM SinhVien;",
+                "note": "Bảng SinhVien chỉ lưu hồ sơ cá nhân, không lưu điểm thi."
+              },
+              {
+                "key": "diem_only",
+                "label": "2. Chỉ xem bảng Diem (chỉ thấy mssv, chưa có tên)",
+                "sql": "SELECT id, mssv, mon, diem\nFROM Diem;",
+                "note": "Bảng Diem chỉ lưu khóa ngoại mssv để tránh gõ lặp lại họ tên."
+              },
+              {
+                "key": "inner_join",
+                "label": "3. Ghép 2 bảng bằng INNER JOIN (có đủ tên & điểm)",
+                "sql": "SELECT sv.mssv, sv.ho_ten, sv.lop, d.mon, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv\nORDER BY d.diem DESC;",
+                "note": "Kết hợp hoàn chỉnh thông tin từ cả 2 bảng qua liên kết sv.mssv = d.mssv."
+              }
+            ],
+            "highlightRule": "Khóa chính (PK) và Khóa ngoại (FK) kết hợp INNER JOIN giúp dữ liệu không bị trùng lặp mà vẫn nối được báo cáo."
           }
         }
       ]
@@ -1140,7 +1218,7 @@
               "label": "Web / App",
               "sub": "Gửi câu truy vấn",
               "badge": "APP",
-              "variant": "file",
+              "variant": "browser",
               "x": 110,
               "y": 220,
               "detail": {
@@ -1158,7 +1236,7 @@
               "label": "Bảng SinhVien",
               "sub": "PK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 270,
               "y": 115,
@@ -1177,7 +1255,7 @@
               "label": "Bảng Diem",
               "sub": "FK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 470,
               "y": 115,
@@ -1196,7 +1274,7 @@
               "label": "Bảng Kết Quả",
               "sub": "Sau INNER JOIN",
               "badge": "DB",
-              "variant": "db",
+              "variant": "sql_join",
               "x": 565,
               "y": 225,
               "detail": {
@@ -1314,7 +1392,7 @@
               "label": "Web / App",
               "sub": "Gửi câu truy vấn",
               "badge": "APP",
-              "variant": "file",
+              "variant": "browser",
               "x": 110,
               "y": 220,
               "detail": {
@@ -1332,7 +1410,7 @@
               "label": "Bảng SinhVien",
               "sub": "PK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 270,
               "y": 115,
@@ -1351,7 +1429,7 @@
               "label": "Bảng Diem",
               "sub": "FK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 470,
               "y": 115,
@@ -1370,7 +1448,7 @@
               "label": "Bảng Kết Quả",
               "sub": "Sau INNER JOIN",
               "badge": "DB",
-              "variant": "db",
+              "variant": "sql_join",
               "x": 565,
               "y": 225,
               "detail": {
@@ -1493,7 +1571,7 @@
               "label": "Web / App",
               "sub": "Gửi câu truy vấn",
               "badge": "APP",
-              "variant": "file",
+              "variant": "browser",
               "x": 110,
               "y": 220,
               "detail": {
@@ -1511,7 +1589,7 @@
               "label": "Bảng SinhVien",
               "sub": "PK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 270,
               "y": 115,
@@ -1530,7 +1608,7 @@
               "label": "Bảng Diem",
               "sub": "FK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 470,
               "y": 115,
@@ -1549,7 +1627,7 @@
               "label": "Bảng Kết Quả",
               "sub": "Sau INNER JOIN",
               "badge": "DB",
-              "variant": "db",
+              "variant": "sql_join",
               "x": 565,
               "y": 225,
               "detail": {
@@ -1674,7 +1752,7 @@
               "label": "Web / App",
               "sub": "Gửi câu truy vấn",
               "badge": "APP",
-              "variant": "file",
+              "variant": "browser",
               "x": 110,
               "y": 220,
               "detail": {
@@ -1692,7 +1770,7 @@
               "label": "Bảng SinhVien",
               "sub": "PK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 270,
               "y": 115,
@@ -1711,7 +1789,7 @@
               "label": "Bảng Diem",
               "sub": "FK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 470,
               "y": 115,
@@ -1730,7 +1808,7 @@
               "label": "Bảng Kết Quả",
               "sub": "Sau INNER JOIN",
               "badge": "DB",
-              "variant": "db",
+              "variant": "sql_join",
               "x": 565,
               "y": 225,
               "detail": {
@@ -1860,7 +1938,7 @@
               "label": "Web / App",
               "sub": "Gửi câu truy vấn",
               "badge": "APP",
-              "variant": "file",
+              "variant": "browser",
               "x": 110,
               "y": 220,
               "detail": {
@@ -1878,7 +1956,7 @@
               "label": "Bảng SinhVien",
               "sub": "PK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 270,
               "y": 115,
@@ -1897,7 +1975,7 @@
               "label": "Bảng Diem",
               "sub": "FK: mssv",
               "badge": "TBL",
-              "variant": "table",
+              "variant": "sql_table",
               "labelPos": "top",
               "x": 470,
               "y": 115,
@@ -1916,7 +1994,7 @@
               "label": "Bảng Kết Quả",
               "sub": "Sau INNER JOIN",
               "badge": "DB",
-              "variant": "db",
+              "variant": "sql_join",
               "x": 565,
               "y": 225,
               "detail": {
@@ -2030,48 +2108,178 @@
       "id": "sql-prac-1",
       "primm_stage": "investigate",
       "mode_group": "practice",
-      "badge": "Ghép lệnh",
+      "badge": "Chạy thử JOIN",
       "badge_tone": "practice",
-      "short_label": "Ghép SQL",
-      "type": "puzzle_block",
+      "short_label": "Thử JOIN",
+      "type": "try_it_sql",
       "default_sync_mode": "local",
-      "title": "1. Ghép câu truy vấn lọc sinh viên điểm cao",
-      "prompt": "Chạm các mảnh theo đúng thứ tự chuẩn SQL để lấy họ tên từ bảng SinhVien có điểm >= 8.",
-      "what_changed": "Thứ tự chuẩn trong SQL: SELECT (cột) → FROM (bảng) → WHERE (điều kiện).",
-      "coins": 30,
+      "title": "1. Chạy thử INNER JOIN giữa SinhVien và Diem",
+      "prompt": "Quan sát cách khóa ngoại d.mssv khớp với khóa chính sv.mssv để ghép họ tên và điểm số vào cùng một bảng kết quả.",
+      "what_changed": "Mỗi dòng kết quả được ghép cặp tự động qua điều kiện ON sv.mssv = d.mssv.",
+      "coins": 10,
       "config": {
-        "tokens": [
-          "SELECT",
-          "ho_ten",
-          "FROM SinhVien",
-          "WHERE diem >= 8",
-          "JOIN"
+        "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+        "starter_sql": "SELECT sv.mssv, sv.ho_ten, d.mon, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv;",
+        "quickSnippets": [
+          {
+            "label": "INNER JOIN Diem",
+            "insert": "\nINNER JOIN Diem d ON sv.mssv = d.mssv"
+          },
+          {
+            "label": "WHERE d.diem >= 8",
+            "insert": "\nWHERE d.diem >= 8"
+          },
+          {
+            "label": "ORDER BY d.diem DESC",
+            "insert": "\nORDER BY d.diem DESC"
+          }
         ],
-        "expected": [
-          "SELECT",
-          "ho_ten",
-          "FROM SinhVien",
-          "WHERE diem >= 8"
+        "hint": "Mở tab Bảng dữ liệu gốc ở cột phải để xem cấu trúc 2 bảng SinhVien và Diem."
+      }
+    },
+    {
+      "id": "sql-prac-2",
+      "primm_stage": "make",
+      "mode_group": "practice",
+      "badge": "Thử thách JOIN",
+      "badge_tone": "practice",
+      "short_label": "Lọc sau JOIN",
+      "type": "challenge_sql",
+      "default_sync_mode": "local",
+      "title": "2. Thử thách ghép bảng & lọc điểm >= 8.5",
+      "prompt": "Viết câu lệnh INNER JOIN lấy 2 cột ho_ten, diem của những sinh viên có điểm >= 8.5, sắp xếp điểm từ cao xuống thấp.",
+      "what_changed": "Có thể kết hợp INNER JOIN với WHERE và ORDER BY trong cùng một câu truy vấn.",
+      "coins": 20,
+      "config": {
+        "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+        "starter_sql": "SELECT sv.ho_ten, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv\n",
+        "expected_sql": "SELECT sv.ho_ten, d.diem FROM SinhVien sv INNER JOIN Diem d ON sv.mssv = d.mssv WHERE d.diem >= 8.5 ORDER BY d.diem DESC;",
+        "quickSnippets": [
+          {
+            "label": "WHERE d.diem >= 8.5",
+            "insert": "WHERE d.diem >= 8.5"
+          },
+          {
+            "label": "ORDER BY d.diem DESC",
+            "insert": "\nORDER BY d.diem DESC"
+          }
         ],
-        "hintWrong": "Thứ tự đúng là: SELECT → tên cột → FROM tên bảng → WHERE điều kiện.",
-        "previewHtml": "<div style='font-family:monospace;font-size:13px;'><strong>Kết quả mẫu:</strong> Lê Hoàng Minh (9.5), Nguyễn Thu Trang (8.8)</div>"
+        "test_cases": [
+          {
+            "type": "no_error",
+            "description": "Câu lệnh JOIN chạy không lỗi"
+          },
+          {
+            "type": "sql_contains",
+            "pattern": "\\bJOIN\\b",
+            "hint": "INNER JOIN",
+            "description": "Có dùng phép ghép bảng JOIN"
+          },
+          {
+            "type": "sql_contains",
+            "pattern": "\\bWHERE\\b",
+            "hint": "WHERE",
+            "description": "Có lọc điều kiện điểm >= 8.5"
+          },
+          {
+            "type": "result_match",
+            "expected_sql": "SELECT sv.ho_ten, d.diem FROM SinhVien sv INNER JOIN Diem d ON sv.mssv = d.mssv WHERE d.diem >= 8.5 ORDER BY d.diem DESC;",
+            "order_sensitive": true,
+            "description": "Trả về đúng 2 bạn (9.5 và 8.8) theo thứ tự giảm dần"
+          }
+        ],
+        "hint": "Thêm: WHERE d.diem >= 8.5 ORDER BY d.diem DESC;"
       }
     },
     {
       "id": "sql-dlab-1",
       "primm_stage": "investigate",
       "mode_group": "design_lab",
-      "badge": "Phase 2",
+      "badge": "Thử nghiệm",
       "badge_tone": "concept",
-      "short_label": "SQL Sandbox",
-      "type": "concept",
+      "short_label": "Thử JOIN",
+      "type": "visual_sql_filter",
       "default_sync_mode": "free",
-      "title": "Trình chạy SQL trực tiếp trên trình duyệt (sql.js)",
-      "prompt": "Chế độ Design Lab cho chuyên đề CSDL sẽ chạy SQLite Web Worker (không tốn server) ở giai đoạn tiếp theo.",
-      "what_changed": "Bạn đã nắm xong mô hình trực quan 2 chiều & JOIN ở phần Learn và ghép lệnh ở Practice.",
+      "title": "Thử Nghiệm: Xem Bảng Riêng Lẻ vs Ghép Bảng JOIN",
+      "prompt": "Chuyển đổi từng kịch bản để quan sát sự khác nhau giữa xem từng bảng rời rạc và ghép 2 bảng qua PK–FK.",
+      "what_changed": "INNER JOIN giúp tổng hợp báo cáo hoàn chỉnh mà không phải lưu trùng họ tên sinh viên nhiều lần.",
       "config": {
-        "body": "Ở giai đoạn tiếp theo, bạn có thể gõ tự do SELECT, WHERE, GROUP BY, INNER JOIN ngay tại đây trên dữ liệu mẫu của CLB."
+        "seed_sql": "CREATE TABLE SinhVien (mssv TEXT PRIMARY KEY, ho_ten TEXT, lop TEXT);\nCREATE TABLE Diem (id INT PRIMARY KEY, mssv TEXT, mon TEXT, diem REAL);\nINSERT INTO SinhVien (mssv, ho_ten, lop) VALUES ('2351120015', 'Lê Hoàng Minh', 'KT01'), ('2351120022', 'Nguyễn Thu Trang', 'KT01'), ('2351120030', 'Trần Quốc Bảo', 'KT02');\nINSERT INTO Diem (id, mssv, mon, diem) VALUES (1, '2351120015', 'Tin học', 9.5), (2, '2351120022', 'Tin học', 8.8), (3, '2351120030', 'Tin học', 7.5);",
+        "table_name": "SinhVien",
+        "presets": [
+          {
+            "key": "sv_only",
+            "label": "1. Chỉ xem bảng SinhVien (chưa có điểm)",
+            "sql": "SELECT mssv, ho_ten, lop\nFROM SinhVien;",
+            "note": "Bảng SinhVien chỉ lưu hồ sơ cá nhân, không lưu điểm thi."
+          },
+          {
+            "key": "diem_only",
+            "label": "2. Chỉ xem bảng Diem (chỉ thấy mssv, chưa có tên)",
+            "sql": "SELECT id, mssv, mon, diem\nFROM Diem;",
+            "note": "Bảng Diem chỉ lưu khóa ngoại mssv để tránh gõ lặp lại họ tên."
+          },
+          {
+            "key": "inner_join",
+            "label": "3. Ghép 2 bảng bằng INNER JOIN (có đủ tên & điểm)",
+            "sql": "SELECT sv.mssv, sv.ho_ten, sv.lop, d.mon, d.diem\nFROM SinhVien sv\nINNER JOIN Diem d ON sv.mssv = d.mssv\nORDER BY d.diem DESC;",
+            "note": "Kết hợp hoàn chỉnh thông tin từ cả 2 bảng qua liên kết sv.mssv = d.mssv."
+          }
+        ],
+        "highlightRule": "Khóa chính (PK) và Khóa ngoại (FK) kết hợp INNER JOIN giúp dữ liệu không bị trùng lặp mà vẫn nối được báo cáo."
       }
     }
-  ]
+  ],
+  "audio_tour": {
+    "url": "./assets/audio/sql-01-select-join-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Ứng dụng cần lấy thông tin sinh viên",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 9.19,
+        "caption": "Truy vấn một bảng theo chiều Hỏi và Đáp",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 16.64,
+        "caption": "Liên kết hai bảng qua Khóa chính và Khóa ngoại",
+        "mode": "learn",
+        "step_index": 2
+      },
+      {
+        "time_sec": 23.96,
+        "caption": "Mở Sổ tay chi tiết khối Bảng Điểm",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "diem",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 30.99,
+        "caption": "Xem tab Dòng chảy & Ví dụ Khóa ngoại",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_node_id": "diem",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 36.28,
+        "caption": "INNER JOIN ghép dữ liệu song song",
+        "mode": "learn",
+        "step_index": 3,
+        "detail_open": false
+      },
+      {
+        "time_sec": 44.01,
+        "caption": "Tổng kết & Sang Thực hành / Thử nghiệm",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
+  }
 }
