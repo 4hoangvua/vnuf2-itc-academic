@@ -117,7 +117,7 @@ export function renderRealtimeArenaLobbyCard(options = {}) {
           <span class="text-[11px] font-mono text-ink-faint">Linh vật sẽ ngồi tại bàn học 2D trên máy chiếu</span>
         </div>
 
-        <div class="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2 pt-1">
+        <div class="grid grid-cols-4 gap-2 pt-1">
           ${ARENA_MASCOTS.map(m => {
             const isSelected = normalizedAvatar === m.id;
             const mSvg = renderMascotSvg(m.id, { size: 32, sitting: false, isMe: isSelected });

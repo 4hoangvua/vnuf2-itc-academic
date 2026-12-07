@@ -11,12 +11,16 @@ import {
   ARENA_MASCOTS,
   getMemberArenaAvatar,
   getMemberArenaAvatarIcon,
-  getMemberArenaAvatarLabel
+  getMemberArenaAvatarLabel,
+  renderRealtimeArenaLobbyCard
 } from '../templates/quizTemplates.js';
 import {
+  ARENA_REACTIONS,
   renderClassroom2D,
   renderMascotSvg,
-  normalizeMascotId
+  normalizeMascotId,
+  resolveArenaTheme,
+  computeArenaTeamStandings
 } from '../templates/arenaClassroomTemplates.js';
 import {
   syncArenaCameraDom,
@@ -27,7 +31,21 @@ import {
   setArenaLeaderboardOpen
 } from '../arenaCamera.js';
 import { appState } from '../store.js';
-import { playTing, playBuzz, playTick, playFanfare, playClassBell, playRaiseHand, playReminderChime, playSoftClick, playArenaReactionSound, isSoundEnabled, toggleSound } from '../../utils/sound.js';
+import {
+  playTing,
+  playBuzz,
+  playTick,
+  playFanfare,
+  playClassBell,
+  playRaiseHand,
+  playReminderChime,
+  playSoftClick,
+  playArenaReactionSound,
+  playStreakChime,
+  playDrumroll,
+  isSoundEnabled,
+  toggleSound
+} from '../../utils/sound.js';
 
 var _arenaMemberBridge = {
   getUser: () => appState.user,
@@ -72,11 +90,28 @@ export function setMemberArenaAvatar(avatarId) {
     sessionStorage.setItem('bht_arena_avatar', normalized);
   }
 
+  // Cập nhật ngay avatar cục bộ trong participants & leaderboard để ghế ngồi 2D phản hồi tức thì
+  const user = getCurrentMemberUser();
+  const mssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : 'GUEST';
+  const name = (user && user.full_name) ? String(user.full_name).trim() : mssv;
+
+  if (Array.isArray(realtimeArenaState.participants) && realtimeArenaState.participants.length > 0) {
+    realtimeArenaState.participants = realtimeArenaState.participants.map((p) => (
+      String(p && p.mssv || '').trim().toUpperCase() === mssv
+        ? { ...p, avatar: normalized }
+        : p
+    ));
+  }
+  if (Array.isArray(realtimeArenaState.leaderboard) && realtimeArenaState.leaderboard.length > 0) {
+    realtimeArenaState.leaderboard = realtimeArenaState.leaderboard.map((entry) => (
+      String(entry && entry.mssv || '').trim().toUpperCase() === mssv
+        ? { ...entry, avatar: normalized }
+        : entry
+    ));
+  }
+
   // Nếu đang kết nối kênh Realtime Presence, phát cập nhật ngay lên máy chiếu Admin & lớp học 2D
   if (realtimeArenaChannel && realtimeArenaState.isConnected) {
-    const user = getCurrentMemberUser();
-    const mssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : 'GUEST';
-    const name = (user && user.full_name) ? String(user.full_name).trim() : mssv;
     try {
       realtimeArenaChannel.track({
         mssv,
@@ -175,7 +210,10 @@ export let realtimeArenaState = {
   leaderboardDelayTimer: null,
   revealHoldClosed: false,
   revealHoldTimer: null,
-  lastAnimatedFocusKey: ''
+  lastAnimatedFocusKey: '',
+  themeKey: 'auto',
+  teamMode: 'off',
+  podiumAwards: null
 };
 
 export function isMemberInRealtimeArena() {
@@ -471,6 +509,21 @@ function updateArenaTimerDOM() {
   if (focusBar) focusBar.style.width = `${pct}%`;
   const peekBtn = document.querySelector('#realtime-arena-container .bht-arena-peek-pill button');
   if (peekBtn) peekBtn.innerHTML = `<i class="fa-solid fa-expand mr-1.5"></i> Hiện Khung Câu Hỏi (${remaining}s)`;
+
+  const isActiveQuestion = Boolean(
+    realtimeArenaState.currentQuestion
+    && !realtimeArenaState.revealedResult
+    && !realtimeArenaState.isPaused
+    && !realtimeArenaState.isFinished
+    && !realtimeArenaState.isShowingLeaderboard
+  );
+  const isUrgent5s = isActiveQuestion && remaining > 0 && remaining <= 5;
+  const arenaShell = document.querySelector(
+    '#member-realtime-arena-container .bht-arena-shell, #realtime-arena-container .bht-arena-shell, [data-arena-shell="member"]'
+  );
+  if (arenaShell) {
+    arenaShell.classList.toggle('is-urgent-5s', isUrgent5s);
+  }
 }
 
 /**
@@ -582,7 +635,7 @@ function startReactionCooldownTimer() {
 }
 
 /**
- * Gửi cảm xúc tương tác (✋ Giơ tay / 👏 Vỗ tay) lên lớp học 2D
+ * Gửi cảm xúc tương tác (4 cảm xúc từ ARENA_REACTIONS) lên lớp học 2D
  * Giới hạn hồi chiêu 5 giây/lần để tránh spam gây quá hạn Supabase Realtime
  * @param {string} reaction
  */
@@ -592,13 +645,15 @@ export function sendMemberArenaReaction(reaction) {
   const elapsed = now - lastMemberReactionSentAt;
   if (elapsed < REACTION_COOLDOWN_MS) {
     const waitSec = Math.max(1, Math.ceil((REACTION_COOLDOWN_MS - elapsed) / 1000));
-    showToast(`Vui lòng đợi ${waitSec}s trước khi giơ tay / vỗ tay tiếp nhé!`, 'info');
+    showToast(`Vui lòng đợi ${waitSec}s trước khi gửi cảm xúc tiếp nhé!`, 'info');
     return;
   }
   lastMemberReactionSentAt = now;
   startReactionCooldownTimer();
 
-  const cleanReaction = (reaction === '✋' || reaction === '👏') ? reaction : '👏';
+  const validReactions = Array.isArray(ARENA_REACTIONS) ? ARENA_REACTIONS.map(r => r.id) : ['🙋', '👏', '🔥', '💡'];
+  const normalizedInput = reaction === '✋' ? '🙋' : String(reaction || '').trim();
+  const cleanReaction = validReactions.includes(normalizedInput) ? normalizedInput : (validReactions[0] || '👏');
 
   const user = getCurrentMemberUser();
   const mssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : 'GUEST';
@@ -710,6 +765,8 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
     realtimeArenaState.participants = [];
     realtimeArenaState.mySeatIndex = null;
     realtimeArenaState.joinedAt = null;
+    realtimeArenaState.teamMode = 'off';
+    realtimeArenaState.podiumAwards = null;
 
     // Phục hồi điểm số nếu là lượt Reconnect
     if (options.isReconnect && typeof sessionStorage !== 'undefined') {
@@ -772,7 +829,7 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
         realtimeArenaState.timerInterval = setInterval(() => {
           realtimeArenaState.timeRemainingSec--;
           if (realtimeArenaState.timeRemainingSec <= 5 && realtimeArenaState.timeRemainingSec > 0) {
-            playTick();
+            playTick(realtimeArenaState.timeRemainingSec);
           }
           if (realtimeArenaState.timeRemainingSec <= 0) {
             clearInterval(realtimeArenaState.timerInterval);
@@ -854,6 +911,9 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
         handleArenaMcAction(payload);
       })
       .on('broadcast', { event: 'ARENA_LEADERBOARD_UPDATE' }, ({ payload }) => {
+        if (payload && payload.teamMode) {
+          realtimeArenaState.teamMode = payload.teamMode;
+        }
         if (payload && payload.leaderboard) {
           realtimeArenaState.leaderboard = payload.leaderboard;
           realtimeArenaState.isShowingLeaderboard = true;
@@ -870,19 +930,35 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
       .on('broadcast', { event: 'ARENA_FINISH' }, ({ payload }) => {
         realtimeArenaState.isFinished = true;
         realtimeArenaState.isShowingLeaderboard = false;
+        if (payload && payload.teamMode) {
+          realtimeArenaState.teamMode = payload.teamMode;
+        }
+        if (payload && payload.podiumAwards) {
+          realtimeArenaState.podiumAwards = payload.podiumAwards;
+        }
         if (payload && payload.leaderboard) {
           realtimeArenaState.leaderboard = payload.leaderboard;
           syncLeaderboardToParticipants();
         }
-        playFanfare();
+        playDrumroll();
+        setTimeout(() => {
+          if (realtimeArenaState.isConnected && realtimeArenaState.isFinished) {
+            playFanfare();
+          }
+        }, 900);
         showToast('Trận đấu trắc nghiệm trực tiếp đã kết thúc!', 'success');
         renderRealtimeArenaUI();
       })
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState();
         const hostEntries = state && Array.isArray(state.HOST) ? state.HOST : [];
-        if (hostEntries.length > 0 && hostEntries[0] && hostEntries[0].themeKey) {
-          realtimeArenaState.themeKey = hostEntries[0].themeKey;
+        if (hostEntries.length > 0 && hostEntries[0]) {
+          if (hostEntries[0].themeKey) {
+            realtimeArenaState.themeKey = hostEntries[0].themeKey;
+          }
+          if (hostEntries[0].teamMode) {
+            realtimeArenaState.teamMode = hostEntries[0].teamMode;
+          }
         }
         const lbMap = new Map();
         (realtimeArenaState.leaderboard || []).forEach((l) => {
@@ -893,14 +969,17 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
         Object.keys(state || {}).forEach((key) => {
           const entries = state[key];
           if (Array.isArray(entries) && entries.length > 0) {
-            const p = entries[0];
+            const p = entries[entries.length - 1] || entries[0];
             if (p && p.mssv) {
               const pMssv = String(p.mssv).trim().toUpperCase();
               const lbEntry = lbMap.get(pMssv);
+              const resolvedAvatar = (pMssv === mssv && realtimeArenaState.isConnected)
+                ? getMemberArenaAvatar()
+                : normalizeMascotId(p.avatar);
               list.push({
                 mssv: pMssv,
                 name: p.name || pMssv,
-                avatar: normalizeMascotId(p.avatar),
+                avatar: resolvedAvatar,
                 seatIndex: Number.isInteger(Number(p.seatIndex)) ? Number(p.seatIndex) : null,
                 joinedAt: p.joinedAt || '',
                 score: lbEntry ? (Number(lbEntry.score) || 0) : 0,
@@ -911,11 +990,11 @@ export async function joinRealtimeQuizArena(sessionId, quizId, options = {}) {
         });
 
         const prevSig = (realtimeArenaState.participants || [])
-          .map(p => `${p.mssv}:${p.seatIndex}:${p.isOffline ? 1 : 0}`)
+          .map(p => `${p.mssv}:${p.seatIndex}:${p.avatar || ''}:${p.isOffline ? 1 : 0}`)
           .sort()
           .join(',');
         const nextSig = list
-          .map(p => `${p.mssv}:${p.seatIndex}:${p.isOffline ? 1 : 0}`)
+          .map(p => `${p.mssv}:${p.seatIndex}:${p.avatar || ''}:${p.isOffline ? 1 : 0}`)
           .sort()
           .join(',');
 
@@ -1133,6 +1212,8 @@ export async function leaveRealtimeQuizArena(leaveConfig = {}) {
   clearArenaQuestionPeek('member');
   clearMemberArenaOverlayTimers();
   realtimeArenaState.reactionsMap = {};
+  realtimeArenaState.teamMode = 'off';
+  realtimeArenaState.podiumAwards = null;
   clearMemberArenaOverlayTimers();
 
   // Xóa session storage
@@ -1173,6 +1254,10 @@ function handleArenaReceiveQuestion(payload) {
   if (payload.themeKey) {
     realtimeArenaState.themeKey = payload.themeKey;
   }
+  if (payload.teamMode) {
+    realtimeArenaState.teamMode = payload.teamMode;
+  }
+  realtimeArenaState.podiumAwards = null;
   const durSec = Number(payload.durationSec) || 20;
   // Hiệu chỉnh lệch đồng hồ thiết bị theo đồng hồ Host/Server
   if (Number.isFinite(Number(payload.hostNow))) {
@@ -1220,7 +1305,7 @@ function handleArenaReceiveQuestion(payload) {
     realtimeArenaState.timeRemainingSec--;
 
     if (realtimeArenaState.timeRemainingSec <= 5 && realtimeArenaState.timeRemainingSec > 0) {
-      playTick();
+      playTick(realtimeArenaState.timeRemainingSec);
     }
 
     if (realtimeArenaState.timeRemainingSec <= 0) {
@@ -1246,6 +1331,9 @@ function handleArenaReceiveReveal(payload) {
   realtimeArenaState.isPaused = false;
   if (payload && payload.themeKey) {
     realtimeArenaState.themeKey = payload.themeKey;
+  }
+  if (payload && payload.teamMode) {
+    realtimeArenaState.teamMode = payload.teamMode;
   }
 
   // Xây dựng bản đồ đáp án của từng thành viên để lật bong bóng trên lớp học 2D
@@ -1348,9 +1436,13 @@ function handleArenaReceiveReveal(payload) {
       realtimeArenaState.rawSpeedPoints = (realtimeArenaState.rawSpeedPoints || 0) + (myRes.points || 0);
     }
 
-    // Phát âm thanh phản hồi
+    // Phát âm thanh phản hồi (chime chuỗi thắng khi streak >= 2)
     if (myRes.isCorrect) {
-      playTing();
+      if ((realtimeArenaState.streak || 0) >= 2) {
+        playStreakChime(realtimeArenaState.streak);
+      } else {
+        playTing();
+      }
     } else {
       playBuzz();
     }
@@ -1488,6 +1580,73 @@ export function submitRealtimeArenaAnswer(answerIndex) {
 }
 
 /**
+ * Tính phân bố đáp án A/B/C/D trong pha REVEAL từ revealedAnswersMap
+ * @param {Object|null} question
+ * @param {Object} revealedAnswersMap
+ * @param {number|null} correctIdx
+ * @returns {Array<{ label: string, count: number, pct: number, isCorrect: boolean }>}
+ */
+function computeAnswerDistribution(question, revealedAnswersMap, correctIdx) {
+  const choices = (question && Array.isArray(question.luaChon)) ? question.luaChon : [];
+  const optionCount = Math.max(2, Math.min(4, choices.length || 4));
+  const labels = ['A', 'B', 'C', 'D'].slice(0, optionCount);
+  const counts = new Array(optionCount).fill(0);
+  const entries = Object.values(revealedAnswersMap || {});
+  let total = 0;
+
+  entries.forEach((ans) => {
+    const ci = ans && ans.choiceIndex !== undefined ? Number(ans.choiceIndex) : -1;
+    if (Number.isInteger(ci) && ci >= 0 && ci < optionCount) {
+      counts[ci] += 1;
+      total += 1;
+    }
+  });
+
+  return labels.map((label, idx) => ({
+    label,
+    count: counts[idx],
+    pct: total > 0 ? Math.round((counts[idx] / total) * 100) : 0,
+    isCorrect: Number.isInteger(Number(correctIdx)) && Number(correctIdx) === idx
+  }));
+}
+
+/**
+ * Xác định đội hiện tại của Member khi teamMode !== 'off'
+ * @param {Array} participants
+ * @param {string} teamMode
+ * @param {string} myMssv
+ * @param {number|null} mySeatIndex
+ * @returns {{ id?: string, label: string, color?: string, avgScore?: number }|null}
+ */
+function findMyArenaTeam(participants, teamMode, myMssv, mySeatIndex) {
+  if (!teamMode || teamMode === 'off') return null;
+  const standings = typeof computeArenaTeamStandings === 'function'
+    ? computeArenaTeamStandings(participants, teamMode)
+    : [];
+  if (!Array.isArray(standings) || standings.length === 0) return null;
+
+  const normMssv = String(myMssv || '').trim().toUpperCase();
+  for (const team of standings) {
+    if (!team) continue;
+    const memberList = Array.isArray(team.members)
+      ? team.members
+      : (Array.isArray(team.participants) ? team.participants : null);
+    if (memberList && memberList.some((m) => {
+      const id = typeof m === 'string' ? m : (m && m.mssv);
+      return String(id || '').trim().toUpperCase() === normMssv;
+    })) {
+      return team;
+    }
+  }
+
+  const seat = Number.isInteger(Number(mySeatIndex)) ? Number(mySeatIndex) : 0;
+  const idx = teamMode === '3rows'
+    ? Math.floor((Math.max(0, seat) % 6) / 2)
+    : (Math.max(0, seat) % 2);
+  return standings[idx] || standings[0] || null;
+}
+
+/**
  * Render giao diện Đấu Trường Trực Tiếp (Lớp Học 2D) dành cho Thí sinh (Member Device)
  */
 export function renderRealtimeArenaUI() {
@@ -1502,6 +1661,8 @@ export function renderRealtimeArenaUI() {
   const soundActive = isSoundEnabled();
   const currentAvatar = getMemberArenaAvatar();
   const currentAvatarIcon = getMemberArenaAvatarIcon();
+  const activeTheme = resolveArenaTheme(realtimeArenaState.themeKey || 'auto', appState.campaigns || []);
+  const teamMode = realtimeArenaState.teamMode || 'off';
 
   // ==================================================================
   // 1. KHI CHƯA THAM GIA HOẶC ĐÃ THOÁT KHỎI PHÒNG
@@ -1541,7 +1702,28 @@ export function renderRealtimeArenaUI() {
     : null;
   const isSelected = realtimeArenaState.selectedAnswerIndex !== null;
 
-  // Thanh cảm xúc dùng chung (Giơ tay / Vỗ tay) kèm hồi chiêu 5s hiển thị ngay trong khung tròn emoji
+  const participantsForRender = Array.isArray(realtimeArenaState.participants) ? [...realtimeArenaState.participants] : [];
+  if (myMssv && !participantsForRender.some(p => String(p && p.mssv || '').trim().toUpperCase() === myMssv)) {
+    participantsForRender.push({
+      mssv: myMssv,
+      name: (user && user.full_name) ? String(user.full_name).trim() : myMssv,
+      avatar: currentAvatar,
+      seatIndex: Number.isInteger(realtimeArenaState.mySeatIndex) ? realtimeArenaState.mySeatIndex : 0,
+      score: Number(realtimeArenaState.totalScore) || 0,
+      streak: Number(realtimeArenaState.streak) || 0
+    });
+  }
+
+  const myTeam = findMyArenaTeam(participantsForRender, teamMode, myMssv, realtimeArenaState.mySeatIndex);
+  const myTeamLabel = myTeam ? String(myTeam.label || myTeam.name || '').trim() : '';
+  const myTeamBadgeHtml = myTeamLabel
+    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-mono font-bold text-[11px] border border-sky-500/30" title="Đội của bạn"><i class="fa-solid fa-users text-[9px]"></i><span>Đội của bạn: ${escapeHTML(myTeamLabel)}</span></span>`
+    : '';
+  const myTeamCompactBadgeHtml = myTeamLabel
+    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-mono font-bold text-[11px] border border-sky-500/30" title="Đội của bạn: ${escapeHTML(myTeamLabel)}"><i class="fa-solid fa-users text-[9px]"></i><span>${escapeHTML(myTeamLabel)}</span></span>`
+    : '';
+
+  // Thanh cảm xúc 4 nút (ARENA_REACTIONS) tối ưu 1 hàng trên Mobile kèm hồi chiêu 5s
   const cdRemainingMs = Math.max(0, REACTION_COOLDOWN_MS - (Date.now() - lastMemberReactionSentAt));
   const cdSec = Math.ceil(cdRemainingMs / 1000);
   const cdPct = Math.max(0, Math.min(100, Math.round((cdRemainingMs / REACTION_COOLDOWN_MS) * 100)));
@@ -1549,54 +1731,52 @@ export function renderRealtimeArenaUI() {
   const cdAttr = isCooling ? 'disabled' : '';
   const cdCls = isCooling ? 'opacity-70 cursor-not-allowed' : '';
   const cdNum = isCooling ? String(cdSec) : '';
+  const reactionList = Array.isArray(ARENA_REACTIONS) && ARENA_REACTIONS.length > 0
+    ? ARENA_REACTIONS
+    : [
+        { id: '🙋', label: 'Giơ tay' },
+        { id: '👏', label: 'Vỗ tay' },
+        { id: '🔥', label: 'Cháy quá' },
+        { id: '💡', label: 'À há!' }
+      ];
   const reactionBarHtml = `
-    <div class="flex flex-wrap items-center justify-center gap-2">
-      <button
-        type="button"
-        data-action="member-send-arena-reaction"
-        data-reaction="✋"
-        class="bht-btn bht-btn-secondary bht-btn-sm bht-reaction-btn text-xs font-semibold gap-1.5 shadow-xs hover:border-accent/50 ${cdCls}"
-        style="--cd-progress: ${cdPct}%;"
-        ${cdAttr}
-      >
-        <span class="bht-reaction-circle ${isCooling ? 'is-cooling' : ''}">
-          <span class="bht-reaction-emoji">✋</span>
-          <span class="bht-reaction-cd-ring" aria-hidden="true"></span>
-          <span class="bht-reaction-cd-num">${cdNum}</span>
-        </span>
-        <span>Giơ tay</span>
-      </button>
-      <button
-        type="button"
-        data-action="member-send-arena-reaction"
-        data-reaction="👏"
-        class="bht-btn bht-btn-secondary bht-btn-sm bht-reaction-btn text-xs font-semibold gap-1.5 shadow-xs hover:border-accent/50 ${cdCls}"
-        style="--cd-progress: ${cdPct}%;"
-        ${cdAttr}
-      >
-        <span class="bht-reaction-circle ${isCooling ? 'is-cooling' : ''}">
-          <span class="bht-reaction-emoji">👏</span>
-          <span class="bht-reaction-cd-ring" aria-hidden="true"></span>
-          <span class="bht-reaction-cd-num">${cdNum}</span>
-        </span>
-        <span>Vỗ tay</span>
-      </button>
+    <div class="bht-arena-reaction-bar grid grid-cols-4 sm:flex sm:flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+      ${reactionList.map((item) => `
+        <button
+          type="button"
+          data-action="member-send-arena-reaction"
+          data-reaction="${escapeHTML(item.id)}"
+          class="bht-btn bht-btn-secondary bht-btn-sm bht-reaction-btn text-xs font-semibold gap-1 sm:gap-1.5 shadow-xs hover:border-accent/50 justify-center px-1.5 sm:px-2.5 min-h-[38px] ${cdCls}"
+          style="--cd-progress: ${cdPct}%;"
+          title="${escapeHTML(item.label)}"
+          aria-label="${escapeHTML(item.label)}"
+          ${cdAttr}
+        >
+          <span class="bht-reaction-circle ${isCooling ? 'is-cooling' : ''}">
+            <span class="bht-reaction-emoji">${escapeHTML(item.id)}</span>
+            <span class="bht-reaction-cd-ring" aria-hidden="true"></span>
+            <span class="bht-reaction-cd-num">${cdNum}</span>
+          </span>
+          <span class="hidden sm:inline">${escapeHTML(item.label)}</span>
+        </button>
+      `).join('')}
     </div>
   `;
 
   // Top Actions Bar (hiển thị trong Floating Glass HUD trên cùng)
   const topActionsHtml = `
-    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 font-mono font-semibold text-xs border border-emerald-500/25">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+    <div class="flex items-center gap-1 sm:gap-2 flex-nowrap min-w-0 overflow-hidden">
+      <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/15 text-emerald-500 font-mono font-semibold text-[11px] sm:text-xs border border-emerald-500/25 whitespace-nowrap shrink-0">
+        <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-ping"></span>
         <span>Trực tiếp</span>
       </span>
-      <span class="px-2.5 py-1 rounded-full bg-accent/15 text-accent font-mono font-bold text-xs border border-accent/25">
+      <span class="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-accent/15 text-accent font-mono font-bold text-[11px] sm:text-xs border border-accent/25 whitespace-nowrap shrink-0">
         ${realtimeArenaState.totalScore.toLocaleString()}đ
-        ${realtimeArenaState.streak > 1 ? ` • 🔥 ${realtimeArenaState.streak}` : ''}
+        ${realtimeArenaState.streak >= 2 ? ` • 🔥 x${realtimeArenaState.streak}` : ''}
       </span>
+      ${myTeamCompactBadgeHtml}
       ${status === 'QUESTION' ? `
-        <span class="px-2.5 py-1 rounded-full bg-subtle/80 border border-hairline font-mono font-bold text-xs text-ink flex items-center gap-1">
+        <span class="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-subtle/80 border border-hairline font-mono font-bold text-[11px] sm:text-xs text-ink flex items-center gap-1 whitespace-nowrap shrink-0">
           <i class="fa-solid fa-stopwatch text-accent"></i>
           <span id="arena-countdown-timer">${isPaused ? 'Pause' : `${Math.max(0, Number(realtimeArenaState.timeRemainingSec) || 0)}s`}</span>
         </span>
@@ -1633,34 +1813,41 @@ export function renderRealtimeArenaUI() {
       : 'Đang xếp chỗ';
 
     bottomSlotHtml = `
-      <div class="space-y-2.5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-hairline/40">
-          <div class="text-xs flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-accent/15 text-accent font-mono font-bold">${escapeHTML(seatLabel)}</span>
-            <span class="opacity-80">Chạm vào bàn trống để đổi chỗ ngồi</span>
+      <div class="space-y-2">
+        <div class="bht-arena-dock-collapsible space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-hairline/40">
+            <div class="text-xs flex items-center flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-accent/15 text-accent font-mono font-bold">${escapeHTML(seatLabel)}</span>
+              ${myTeamBadgeHtml}
+              <span class="opacity-80">Chạm vào bàn trống để đổi chỗ ngồi</span>
+            </div>
           </div>
-          ${reactionBarHtml}
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="text-xs font-medium flex items-center gap-1.5 shrink-0">
+              <span class="opacity-80">Linh vật:</span>
+              <strong class="text-accent font-bold">${escapeHTML(getMemberArenaAvatarLabel())}</strong>
+            </div>
+            <div class="bht-arena-mascot-grid w-full sm:w-auto">
+              ${ARENA_MASCOTS.map(m => `
+                <button
+                  type="button"
+                  data-action="member-select-arena-avatar"
+                  data-avatar-id="${escapeHTML(m.id)}"
+                  class="px-1 sm:px-2 py-1.5 sm:py-1 min-h-[58px] sm:min-h-0 rounded-xl border text-xs font-medium flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${currentAvatar === m.id ? 'bg-accent text-accent-fg font-bold shadow-xs border-accent ring-2 ring-accent/40' : 'bg-white/5 border-hairline/50 hover:border-accent/50'}"
+                  title="${escapeHTML(m.label)}"
+                  aria-label="${escapeHTML(m.label)}"
+                >
+                  ${renderMascotSvg(m.id, { size: 22, sitting: false, theme: activeTheme })}
+                  <span class="text-[10px] sm:text-[11px] leading-tight text-center break-words line-clamp-2 max-w-full">${escapeHTML(m.label)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="text-xs font-medium flex items-center gap-1.5">
-            <span class="opacity-80">Linh vật:</span>
-            <strong class="text-accent font-bold">${escapeHTML(getMemberArenaAvatarLabel())}</strong>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${ARENA_MASCOTS.map(m => `
-              <button
-                type="button"
-                data-action="member-select-arena-avatar"
-                data-avatar-id="${escapeHTML(m.id)}"
-                class="px-2 py-1 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${currentAvatar === m.id ? 'bg-accent text-accent-fg font-bold shadow-xs border-accent' : 'bg-white/5 border-hairline/50 hover:border-accent/50'}"
-                title="${escapeHTML(m.label)}"
-              >
-                ${renderMascotSvg(m.id, { size: 20, sitting: false })}
-                <span class="hidden sm:inline text-[11px]">${escapeHTML(m.label)}</span>
-              </button>
-            `).join('')}
-          </div>
+        <div class="pt-0.5 flex items-center justify-end">
+          ${reactionBarHtml}
         </div>
       </div>
     `;
@@ -1671,72 +1858,81 @@ export function renderRealtimeArenaUI() {
       const isThisCorrect = idx === correctIdx;
 
       let btnClass = `${style.bg} text-white shadow-md border-2 border-transparent`;
+      let statusBadgeHtml = '';
       if (isRevealed) {
         if (isThisCorrect) {
           btnClass = 'bg-emerald-600 text-white border-2 border-white shadow-xl ring-4 ring-emerald-400/50';
+          statusBadgeHtml = '<span class="ml-auto inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/25 text-white text-[10px] font-bold shrink-0" aria-label="Đáp án đúng">✓</span>';
         } else if (isThisSelected) {
-          btnClass = 'bg-rose-600 text-white opacity-75 border-2 border-white/60';
+          btnClass = 'bg-rose-600 text-white opacity-80 border-2 border-white/60';
+          statusBadgeHtml = '<span class="ml-auto inline-flex items-center justify-center w-5 h-5 rounded-full bg-black/25 text-white text-[10px] font-bold shrink-0" aria-label="Bạn chọn sai">✕</span>';
         } else {
           btnClass = 'bg-subtle text-ink-muted opacity-45 border-2 border-hairline';
         }
       } else if (isSelected) {
         if (isThisSelected) {
           btnClass = `${style.bg} text-white border-2 border-white ring-4 ring-accent shadow-2xl`;
+          statusBadgeHtml = '<span class="ml-auto inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white/25 text-white text-[10px] font-mono font-bold shrink-0"><i class="fa-solid fa-lock text-[9px]"></i></span>';
         } else {
           btnClass = `${style.bg} text-white opacity-40 grayscale-[30%] border-2 border-transparent`;
         }
       }
 
       const choiceTextStr = String(choice || '');
-      const choiceTextSize = choiceTextStr.length > 75 ? 'text-xs sm:text-sm' : 'text-xs sm:text-sm md:text-base';
+      const choiceTextSize = choiceTextStr.length > 75 ? 'text-[11px] sm:text-sm' : 'text-xs sm:text-sm md:text-base';
 
       return `
         <button
           type="button"
           data-action="select-arena-choice"
           data-choice-index="${idx}"
-          class="w-full p-3.5 sm:p-4 rounded-2xl transition-[opacity,transform,box-shadow,background-color] duration-200 text-left flex items-start gap-3 min-h-[64px] sm:min-h-[76px] ${btnClass} ${style.active}"
+          class="bht-arena-choice-btn w-full p-2.5 sm:p-4 rounded-2xl transition-[opacity,transform,box-shadow,background-color] duration-200 text-left flex items-start gap-2 sm:gap-3 min-h-[68px] sm:min-h-[76px] ${btnClass} ${style.active}"
           ${isRevealed || isSelected ? 'disabled' : ''}
         >
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-black/25 text-white font-mono font-bold text-xs shrink-0 mt-0.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-black/25 text-white font-mono font-bold text-[11px] sm:text-xs shrink-0 mt-0.5">
             ${style.shape} ${style.label}
           </span>
-          <span class="font-semibold ${choiceTextSize} leading-snug break-words">${escapeHTML(choice)}</span>
+          <span class="font-semibold ${choiceTextSize} leading-snug break-words flex-1 min-w-0">${escapeHTML(choice)}</span>
+          ${statusBadgeHtml}
         </button>
       `;
     }).join('');
 
-    if (status === 'QUESTION') {
-      questionFocusChoicesHtml = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-          ${choicesHtml}
-        </div>
-      `;
+    // Giữ nguyên lưới 2x2 và thanh đáy 1 dòng cố định suốt QUESTION và REVEAL để form không bị giật nhảy
+    questionFocusChoicesHtml = `
+      <div class="bht-arena-choices-grid grid grid-cols-2 gap-2 sm:gap-3">
+        ${choicesHtml}
+      </div>
+    `;
 
+    if (status === 'QUESTION') {
       bottomSlotHtml = `
-        <div class="min-h-[36px] flex items-center justify-between gap-2 flex-wrap text-xs">
-          <span class="font-mono opacity-80">
-            <i class="fa-solid fa-chair text-accent mr-1"></i>
-            ${Number.isInteger(realtimeArenaState.mySeatIndex) ? `Bàn #${realtimeArenaState.mySeatIndex + 1}` : 'Đã vào lớp'}
-            ${isSelected ? ' • <strong class="text-accent">Đã khóa đáp án ✓</strong>' : ' • Hãy chọn đáp án trên màn hình'}
-          </span>
+        <div class="min-h-[36px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="flex items-center flex-wrap gap-1.5 font-mono">
+            <span class="opacity-85">
+              <i class="fa-solid fa-chair text-accent mr-1"></i>
+              ${Number.isInteger(realtimeArenaState.mySeatIndex) ? `Bàn #${realtimeArenaState.mySeatIndex + 1}` : 'Đã vào lớp'}
+            </span>
+            ${isSelected
+              ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-bold border border-emerald-500/30"><i class="fa-solid fa-lock text-[10px]"></i> Đã khóa đáp án ✓</span>'
+              : '<span class="opacity-80">• Chạm đáp án để khóa</span>'}
+            ${myTeamCompactBadgeHtml}
+          </div>
           ${reactionBarHtml}
         </div>
       `;
     } else {
-      // Giữ nguyên lưới 2x2 và thanh đáy 1 dòng cố định suốt REVEAL để form tuyệt đối không bị giật nhảy
-      questionFocusChoicesHtml = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-          ${choicesHtml}
-        </div>
-      `;
-
+      const streakBadgeHtml = realtimeArenaState.lastCorrect && (realtimeArenaState.streak || 0) >= 2
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-mono text-[11px] font-extrabold border border-amber-500/30">🔥 x${realtimeArenaState.streak}</span>`
+        : '';
       const statusLineHtml = realtimeArenaState.lastCorrect
-        ? `<span class="font-bold text-emerald-500">🎉 CHÍNH XÁC! +${realtimeArenaState.lastPoints} điểm${realtimeArenaState.streak >= 2 ? ` • 🔥 Chuỗi ${realtimeArenaState.streak}` : ''}</span>`
-        : `<span class="font-bold text-rose-500">❌ Chưa chính xác • Xem đáp án đúng trên bảng</span>`;
+        ? `<div class="flex items-center flex-wrap gap-1.5"><span class="font-bold text-emerald-500">🎉 CHÍNH XÁC! +${realtimeArenaState.lastPoints}đ</span>${streakBadgeHtml}${myTeamCompactBadgeHtml}</div>`
+        : (realtimeArenaState.selectedAnswerIndex === null
+          ? `<div class="flex items-center flex-wrap gap-1.5"><span class="font-bold text-amber-500">⏱️ Hết giờ • Xem đáp án đúng trên bảng</span>${myTeamCompactBadgeHtml}</div>`
+          : `<div class="flex items-center flex-wrap gap-1.5"><span class="font-bold text-rose-500">❌ Chưa chính xác • Xem đáp án đúng</span>${myTeamCompactBadgeHtml}</div>`);
 
       bottomSlotHtml = `
-        <div class="min-h-[36px] flex items-center justify-between gap-2 flex-wrap text-xs">
+        <div class="min-h-[36px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           ${statusLineHtml}
           ${reactionBarHtml}
         </div>
@@ -1791,7 +1987,7 @@ export function renderRealtimeArenaUI() {
             </div>
             <div>
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold uppercase bg-accent/15 text-accent mb-0.5">${escapeHTML(titleText)}</span>
-              <h4 class="font-bold text-xs sm:text-sm">${escapeHTML(user ? (user.full_name || myMssv) : myMssv)} (${escapeHTML(myMssv)})</h4>
+              <h4 class="font-bold text-xs sm:text-sm">${escapeHTML(user ? (user.full_name || 'Thí sinh') : 'Thí sinh')}</h4>
               <p class="text-[11px] opacity-80">
                 Hạng <strong class="font-mono text-accent">#${escapeHTML(String(myRank))}/${totalPlayers}</strong> •
                 Tổng: <strong class="font-mono text-amber-400">${realtimeArenaState.totalScore.toLocaleString()}</strong> •
@@ -1812,7 +2008,7 @@ export function renderRealtimeArenaUI() {
           </div>
         </div>
 
-        <div class="px-3 py-1.5 rounded-xl bg-accent/10 border border-accent/20 text-[11px] opacity-85 flex items-center gap-2">
+        <div class="bht-arena-dock-collapsible px-3 py-1.5 rounded-xl bg-accent/10 border border-accent/20 text-[11px] opacity-85 flex items-center gap-2">
           <i class="fa-solid fa-gift text-accent"></i>
           <span>${realtimeArenaState.rewardsSaved ? 'Đã ghi nhận phần thưởng vào hồ sơ cá nhân.' : 'Phần thưởng đang được Host tổng kết và đồng bộ.'}</span>
         </div>
@@ -1838,23 +2034,39 @@ export function renderRealtimeArenaUI() {
     || (getArenaActiveQuizRef() && Array.isArray(getArenaActiveQuizRef().questions_json) ? getArenaActiveQuizRef().questions_json.length : 1);
 
   const answeredCount = Object.keys(realtimeArenaState.answeredMap || {}).length;
-  const participantsForRender = Array.isArray(realtimeArenaState.participants) ? [...realtimeArenaState.participants] : [];
-  if (myMssv && !participantsForRender.some(p => String(p && p.mssv || '').trim().toUpperCase() === myMssv)) {
-    participantsForRender.push({
-      mssv: myMssv,
-      name: (user && user.full_name) ? String(user.full_name).trim() : myMssv,
-      avatar: currentAvatar,
-      seatIndex: Number.isInteger(realtimeArenaState.mySeatIndex) ? realtimeArenaState.mySeatIndex : 0,
-      score: Number(realtimeArenaState.totalScore) || 0,
-      streak: Number(realtimeArenaState.streak) || 0
-    });
-  }
+  const answerDistribution = status === 'REVEAL'
+    ? computeAnswerDistribution(q, realtimeArenaState.revealedAnswersMap || {}, correctIdx)
+    : null;
 
   const focusKey = `${realtimeArenaState.roomId || ''}_${realtimeArenaState.currentQuestionIndex || 0}`;
   const isFocusVisible = status === 'QUESTION' || (status === 'REVEAL' && !realtimeArenaState.revealHoldClosed);
   const skipFocusAnimation = Boolean(isFocusVisible && realtimeArenaState.lastAnimatedFocusKey === focusKey);
   if (isFocusVisible) {
     realtimeArenaState.lastAnimatedFocusKey = focusKey;
+  }
+
+  // Ghi nhớ vị trí cuộn trước khi thay thế innerHTML để tránh giật cuộn lên đầu trang trên Mobile
+  const prevViewportEl = container.querySelector('.bht-arena-viewport');
+  const prevDockEl = container.querySelector('.bht-arena-dock');
+  const prevLbListEl = container.querySelector('.bht-arena-lb-list');
+  const hasPrevArenaDom = Boolean(prevViewportEl || prevDockEl || prevLbListEl);
+  const scrollSnapshot = hasPrevArenaDom
+    ? {
+        winX: typeof window !== 'undefined' ? (window.scrollX || window.pageXOffset || 0) : 0,
+        winY: typeof window !== 'undefined'
+          ? (window.scrollY || window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || 0)
+          : 0,
+        viewportTop: prevViewportEl ? prevViewportEl.scrollTop : 0,
+        viewportLeft: prevViewportEl ? prevViewportEl.scrollLeft : 0,
+        dockTop: prevDockEl ? prevDockEl.scrollTop : 0,
+        dockLeft: prevDockEl ? prevDockEl.scrollLeft : 0,
+        lbTop: prevLbListEl ? prevLbListEl.scrollTop : 0
+      }
+    : null;
+  const prevMinHeight = container.style ? container.style.minHeight : '';
+  const prevHeight = hasPrevArenaDom ? (container.offsetHeight || 0) : 0;
+  if (prevHeight > 0 && container.style) {
+    container.style.minHeight = `${prevHeight}px`;
   }
 
   container.innerHTML = renderClassroom2D({
@@ -1886,10 +2098,53 @@ export function renderRealtimeArenaUI() {
     topActionsHtml,
     bottomSlotHtml,
     themeKey: realtimeArenaState.themeKey || 'auto',
-    campaigns: appState.campaigns || []
+    theme: activeTheme,
+    campaigns: appState.campaigns || [],
+    teamMode,
+    answerDistribution,
+    podiumAwards: status === 'PODIUM' ? (realtimeArenaState.podiumAwards || null) : null
   });
 
   syncArenaCameraDom('member');
+
+  if (scrollSnapshot) {
+    const restoreScrollPositions = () => {
+      const nextViewportEl = container.querySelector('.bht-arena-viewport');
+      if (nextViewportEl) {
+        nextViewportEl.scrollTop = scrollSnapshot.viewportTop;
+        nextViewportEl.scrollLeft = scrollSnapshot.viewportLeft;
+      }
+      const nextDockEl = container.querySelector('.bht-arena-dock');
+      if (nextDockEl) {
+        nextDockEl.scrollTop = scrollSnapshot.dockTop;
+        nextDockEl.scrollLeft = scrollSnapshot.dockLeft;
+      }
+      const nextLbListEl = container.querySelector('.bht-arena-lb-list');
+      if (nextLbListEl) {
+        nextLbListEl.scrollTop = scrollSnapshot.lbTop;
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && (scrollSnapshot.winY > 0 || scrollSnapshot.winX > 0)) {
+        window.scrollTo(scrollSnapshot.winX, scrollSnapshot.winY);
+      }
+    };
+    restoreScrollPositions();
+    if (container.style) {
+      container.style.minHeight = prevMinHeight;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(restoreScrollPositions);
+    }
+  } else if (container.style && prevHeight > 0) {
+    container.style.minHeight = prevMinHeight;
+  }
+
+  const remaining = Math.max(0, Number(realtimeArenaState.timeRemainingSec) || 0);
+  const isUrgent5s = status === 'QUESTION' && !isPaused && remaining > 0 && remaining <= 5;
+  const arenaShell = container.querySelector('.bht-arena-shell')
+    || document.querySelector('#member-realtime-arena-container .bht-arena-shell, [data-arena-shell="member"]');
+  if (arenaShell) {
+    arenaShell.classList.toggle('is-urgent-5s', isUrgent5s);
+  }
 }
 
 /**

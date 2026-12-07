@@ -10,8 +10,8 @@ import { ensureStylesheetLoaded } from '../../services/viewLoader.js';
 import { escapeHTML, setButtonLoading } from '../../utils/dom.js';
 import { appState, showToast, showGlobalLoading, hideGlobalLoading } from '../ui.js';
 import { currentAdminQuiz, loadAdminQuiz } from './adminQuiz.js';
-import { playTing, playBuzz, playTick, playFanfare, playClassBell, playRaiseHand, playReminderChime, playArenaReactionSound, isSoundEnabled, toggleSound } from '../../utils/sound.js';
-import { ARENA_THEMES, renderClassroom2D, renderMascotSvg } from '../templates/arenaClassroomTemplates.js';
+import { playTing, playBuzz, playTick, playFanfare, playDrumroll, playClassBell, playRaiseHand, playReminderChime, playArenaReactionSound, isSoundEnabled, toggleSound } from '../../utils/sound.js';
+import { ARENA_THEMES, resolveArenaTheme, renderClassroom2D, renderMascotSvg } from '../templates/arenaClassroomTemplates.js';
 import { syncArenaCameraDom, resetArenaCamera, clearArenaQuestionPeek, toggleArenaQuestionPeek, getArenaCameraState, setArenaLeaderboardOpen } from '../arenaCamera.js';
 
 export const arenaHostState = {
@@ -29,9 +29,10 @@ export const arenaHostState = {
   config: {
     durationSec: 20, // 10s, 15s, 20s, 30s
     enableStreakBonus: true,
-    enableSound: true
+    enableSound: true,
+    teamMode: 'off' // 'off' | '2teams' | '3rows'
   },
-  participants: new Map(), // mssv -> { mssv, name, avatar, seatIndex, score, streak, lastPoints, lastCorrect }
+  participants: new Map(), // mssv -> { mssv, name, avatar, seatIndex, score, streak, maxStreak, lastPoints, lastCorrect }
   currentQuestionAnswers: new Map(), // mssv -> { choiceIndex, timeSpentMs }
   revealedAnswersMap: {}, // { [mssv]: { choiceIndex, isCorrect, pointsEarned } }
   reactionsMap: {}, // { [mssv]: string }
@@ -42,6 +43,7 @@ export const arenaHostState = {
   leaderboardOverlay: { visible: false, remainingSec: 12, totalSec: 12 },
   leaderboardDelayTimer: null,
   leaderboardOverlayTimer: null,
+  podiumFanfareTimer: null,
   isSaving: false,
   savePromise: null,
   rewardsSaved: false,
@@ -228,6 +230,184 @@ function updateArenaHostTimerDom() {
   if (focusBar) focusBar.style.width = `${pct}%`;
   const peekBtn = document.querySelector('#admin-arena-host-container .bht-arena-peek-pill button');
   if (peekBtn) peekBtn.innerHTML = `<i class="fa-solid fa-expand mr-1.5"></i> Hiện Khung Câu Hỏi (${sec}s)`;
+
+  const shellEl = document.querySelector('#admin-arena-host-container .bht-arena-shell');
+  if (shellEl) {
+    const isUrgent5s = arenaHostState.status === 'QUESTION' && !arenaHostState.isPaused && sec > 0 && sec <= 5;
+    shellEl.classList.toggle('is-urgent-5s', isUrgent5s);
+  }
+}
+
+const VALID_TEAM_MODES = ['off', '2teams', '3rows'];
+
+/**
+ * Tính phân bố tỷ lệ chọn đáp án A/B/C/D trong pha REVEAL
+ * @param {Object} revealedAnswersMap
+ * @param {Map} currentQuestionAnswers
+ * @param {number|null} correctIdx
+ * @returns {Array<{ label: string, count: number, pct: number, isCorrect: boolean }>}
+ */
+function computeArenaAnswerDistribution(revealedAnswersMap, currentQuestionAnswers, correctIdx) {
+  const labels = ['A', 'B', 'C', 'D'];
+  const counts = [0, 0, 0, 0];
+  const revealedEntries = revealedAnswersMap && typeof revealedAnswersMap === 'object'
+    ? Object.values(revealedAnswersMap)
+    : [];
+
+  if (revealedEntries.length > 0) {
+    revealedEntries.forEach((entry) => {
+      const idx = Number(entry && entry.choiceIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4) {
+        counts[idx] += 1;
+      }
+    });
+  } else if (currentQuestionAnswers && typeof currentQuestionAnswers.forEach === 'function') {
+    currentQuestionAnswers.forEach((entry) => {
+      const idx = Number(entry && entry.choiceIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4) {
+        counts[idx] += 1;
+      }
+    });
+  }
+
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  return labels.map((label, idx) => ({
+    label,
+    count: counts[idx],
+    pct: total > 0 ? Math.round((counts[idx] / total) * 100) : 0,
+    isCorrect: Number.isInteger(correctIdx) && idx === correctIdx
+  }));
+}
+
+/**
+ * Tính 2 danh hiệu phụ cho bục trao giải Podium (Thần Tốc Nhất & Chuỗi Bất Bại)
+ * @param {Array<Object>} participantsList
+ * @returns {{ fastest: Object|null, bestStreak: Object|null }}
+ */
+function computeArenaPodiumAwards(participantsList) {
+  let fastest = null;
+  let bestAvgMs = Infinity;
+  let bestStreak = null;
+  let highestStreak = 1;
+
+  (participantsList || []).forEach((p) => {
+    if (!p) return;
+    const correctCount = Number(p.correctCount) || 0;
+    const totalMs = Number(p.totalTimeSpentMs) || 0;
+    if (correctCount > 0 && totalMs >= 0) {
+      const avgMs = totalMs / correctCount;
+      if (avgMs < bestAvgMs) {
+        bestAvgMs = avgMs;
+        fastest = {
+          mssv: p.mssv,
+          name: p.name || p.mssv,
+          avatar: p.avatar || 'owl',
+          avgSec: Math.round((avgMs / 1000) * 10) / 10
+        };
+      }
+    }
+
+    const maxSt = Math.max(Number(p.maxStreak) || 0, Number(p.streak) || 0);
+    if (maxSt >= 2 && maxSt > highestStreak) {
+      highestStreak = maxSt;
+      bestStreak = {
+        mssv: p.mssv,
+        name: p.name || p.mssv,
+        avatar: p.avatar || 'owl',
+        streak: maxSt
+      };
+    }
+  });
+
+  return { fastest, bestStreak };
+}
+
+let isHostKeydownBound = false;
+
+/**
+ * Phím tắt điều khiển trình chiếu cho Admin khi mở phòng Đấu trường
+ * @param {KeyboardEvent} ev
+ */
+function handleAdminArenaHostKeydown(ev) {
+  if (!ev || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  if (typeof document === 'undefined') return;
+  const modalEl = document.getElementById('modal-admin-arena-host');
+  if (!modalEl || modalEl.classList.contains('hidden')) return;
+
+  const activeEl = document.activeElement;
+  if (activeEl) {
+    const tag = String(activeEl.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl.isContentEditable) {
+      return;
+    }
+  }
+
+  const code = ev.code || '';
+  if (code === 'Space') {
+    ev.preventDefault();
+    if (arenaHostState.status === 'QUESTION') {
+      adminRevealArenaAnswer();
+    } else if (arenaHostState.status === 'LOBBY') {
+      adminStartArenaQuestion(0);
+    } else if (arenaHostState.status === 'REVEAL' || arenaHostState.status === 'LEADERBOARD') {
+      adminStartArenaQuestion(null);
+    }
+    return;
+  }
+
+  if (code === 'KeyP') {
+    if (arenaHostState.status === 'QUESTION') {
+      ev.preventDefault();
+      adminTogglePauseArena();
+    }
+    return;
+  }
+
+  if (code === 'KeyB') {
+    ev.preventDefault();
+    const cam = getArenaCameraState('admin');
+    setArenaLeaderboardOpen('admin', !cam.isLeaderboardOpen);
+    return;
+  }
+
+  if (code === 'KeyZ') {
+    ev.preventDefault();
+    adminToggleProjectorZoom();
+    return;
+  }
+
+  if (code === 'Digit1') {
+    if (arenaHostState.status === 'QUESTION') {
+      ev.preventDefault();
+      adminAnnounceArenaTime();
+    }
+    return;
+  }
+
+  if (code === 'Digit2') {
+    ev.preventDefault();
+    adminRemindArenaClass();
+    return;
+  }
+
+  if (code === 'Digit3') {
+    if (arenaHostState.status === 'REVEAL') {
+      ev.preventDefault();
+      adminExplainArenaAnswer();
+    }
+  }
+}
+
+function bindAdminArenaHostKeydown() {
+  if (typeof document === 'undefined' || isHostKeydownBound) return;
+  document.addEventListener('keydown', handleAdminArenaHostKeydown);
+  isHostKeydownBound = true;
+}
+
+function unbindAdminArenaHostKeydown() {
+  if (typeof document === 'undefined' || !isHostKeydownBound) return;
+  document.removeEventListener('keydown', handleAdminArenaHostKeydown);
+  isHostKeydownBound = false;
 }
 
 const KAHOOT_COLORS = [
@@ -413,6 +593,7 @@ export async function openAdminArenaHost(sessionId, quizId) {
                   isOffline: false,
                   score: 0,
                   streak: 0,
+                  maxStreak: 0,
                   lastPoints: 0,
                   lastCorrect: false,
                   correctCount: 0,
@@ -485,6 +666,7 @@ export async function openAdminArenaHost(sessionId, quizId) {
             seatIndex: resolveAvailableSeatIndex(payload.seatIndex, pMssv),
             score: 0,
             streak: 0,
+            maxStreak: 0,
             lastPoints: 0,
             lastCorrect: false,
             correctCount: 0,
@@ -527,6 +709,7 @@ export async function openAdminArenaHost(sessionId, quizId) {
             channel.track({ role: 'HOST', themeKey: arenaHostState.themeKey || 'auto' });
           } catch (e) { }
           modalEl.classList.remove('hidden');
+          bindAdminArenaHostKeydown();
           renderAdminArenaHostScreen();
           showToast(`Đã mở phòng máy chiếu thành công (${sessionId})!`, 'success');
         }
@@ -544,9 +727,14 @@ export async function openAdminArenaHost(sessionId, quizId) {
  * Tự động khóa đề thi (chuyển sang Closed) để các thí sinh chuyển sang Ôn Luyện Tự Do
  */
 export async function closeAdminArenaHost() {
+  unbindAdminArenaHostKeydown();
   if (arenaHostState.timerInterval) {
     clearInterval(arenaHostState.timerInterval);
     arenaHostState.timerInterval = null;
+  }
+  if (arenaHostState.podiumFanfareTimer) {
+    clearTimeout(arenaHostState.podiumFanfareTimer);
+    arenaHostState.podiumFanfareTimer = null;
   }
   clearHostArenaOverlayAndMcTimers();
   if (hostReactionBatchRenderTimer) {
@@ -642,6 +830,18 @@ export function adminSetArenaDuration(durationSec) {
 }
 
 /**
+ * Host thiết lập chế độ Đấu Đội ('off' | '2teams' | '3rows')
+ * @param {string} mode
+ */
+export function adminSetArenaTeamMode(mode) {
+  const cleanMode = VALID_TEAM_MODES.includes(mode) ? mode : 'off';
+  arenaHostState.config.teamMode = cleanMode;
+  renderAdminArenaHostScreen();
+  const labelMap = { off: 'Tắt', '2teams': '2 Đội', '3rows': '3 Dãy bàn' };
+  showToast(`Chế độ Đấu Đội: ${labelMap[cleanMode]}`, 'info');
+}
+
+/**
  * Host bật/tắt tính điểm chuỗi (Streak Bonus)
  */
 export function adminToggleStreakBonus() {
@@ -726,7 +926,7 @@ export function adminTogglePauseArena() {
       updateArenaHostTimerDom();
 
       if (arenaHostState.timeRemainingSec <= 5 && arenaHostState.timeRemainingSec > 0) {
-        playTick();
+        playTick(arenaHostState.timeRemainingSec);
       }
 
       if (arenaHostState.timeRemainingSec <= 0) {
@@ -750,6 +950,10 @@ export async function adminStartArenaQuestion(index = null) {
   if (arenaHostState.timerInterval) {
     clearInterval(arenaHostState.timerInterval);
     arenaHostState.timerInterval = null;
+  }
+  if (arenaHostState.podiumFanfareTimer) {
+    clearTimeout(arenaHostState.podiumFanfareTimer);
+    arenaHostState.podiumFanfareTimer = null;
   }
   clearHostArenaOverlayAndMcTimers();
   if (hostReactionBatchRenderTimer) {
@@ -818,7 +1022,8 @@ export async function adminStartArenaQuestion(index = null) {
       endsAt: endsAtIso,
       hostNow: Date.now(),
       enableStreakBonus: Boolean(arenaHostState.config.enableStreakBonus),
-      themeKey: arenaHostState.themeKey || 'auto'
+      themeKey: arenaHostState.themeKey || 'auto',
+      teamMode: arenaHostState.config.teamMode || 'off'
     }
   });
 
@@ -831,7 +1036,7 @@ export async function adminStartArenaQuestion(index = null) {
     updateArenaHostTimerDom();
 
     if (arenaHostState.timeRemainingSec <= 5 && arenaHostState.timeRemainingSec > 0) {
-      playTick();
+      playTick(arenaHostState.timeRemainingSec);
     }
 
     if (arenaHostState.timeRemainingSec <= 0) {
@@ -849,6 +1054,10 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
   if (arenaHostState.timerInterval) {
     clearInterval(arenaHostState.timerInterval);
     arenaHostState.timerInterval = null;
+  }
+  if (arenaHostState.podiumFanfareTimer) {
+    clearTimeout(arenaHostState.podiumFanfareTimer);
+    arenaHostState.podiumFanfareTimer = null;
   }
   clearHostArenaOverlayAndMcTimers();
   if (hostReactionBatchRenderTimer) {
@@ -919,6 +1128,7 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
         seatIndex: resolveAvailableSeatIndex(undefined, mssv),
         score: 0,
         streak: 0,
+        maxStreak: 0,
         lastPoints: 0,
         lastCorrect: false,
         correctCount: 0,
@@ -958,6 +1168,7 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
         student.totalTimeSpentMs = (student.totalTimeSpentMs || 0) + timeMs;
       }
       student.streak = isRight ? (student.streak || 0) + 1 : 0;
+      student.maxStreak = Math.max(Number(student.maxStreak) || 0, student.streak);
       student.lastPoints = pts;
       student.lastCorrect = isRight;
       if (Number.isInteger(choiceIdx)) {
@@ -988,7 +1199,8 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
       }
 
       student.score += points;
-      student.streak += 1;
+      student.streak = (student.streak || 0) + 1;
+      student.maxStreak = Math.max(Number(student.maxStreak) || 0, student.streak);
       student.lastPoints = points;
       student.lastCorrect = true;
       studentResults[mssv] = { choiceIndex: Number(localAns.choiceIndex), isCorrect: true, points, totalScore: student.score, streak: student.streak };
@@ -1035,7 +1247,8 @@ export async function adminRevealArenaAnswer(apiCaller = callApi) {
         answersByMssv,
         leaderboard: sortedLeaderboard,
         autoLeaderboardSec,
-        themeKey: arenaHostState.themeKey || 'auto'
+        themeKey: arenaHostState.themeKey || 'auto',
+        teamMode: arenaHostState.config.teamMode || 'off'
       }
     });
   }
@@ -1104,6 +1317,10 @@ export function adminCloseLeaderboardOverlay() {
   }
 }
 
+function getHostResolvedTheme() {
+  return resolveArenaTheme(arenaHostState.themeKey || 'auto', appState.campaigns || []);
+}
+
 let lastHostMcActionAt = 0;
 
 /**
@@ -1121,10 +1338,20 @@ export function adminAnnounceArenaTime() {
   }
 
   const sec = Math.max(0, Number(arenaHostState.timeRemainingSec) || 0);
+  const theme = getHostResolvedTheme();
   const title = 'Thầy Gấu hô giờ!';
-  const text = sec <= 5
+  let text = sec <= 5
     ? `Chỉ còn ${sec} giây cuối! Nhanh tay chốt đáp án nào!`
     : `Còn ${sec} giây nữa thôi, các bạn tập trung suy nghĩ nhé!`;
+  if (theme === 'birthday_2512') {
+    text = sec <= 5
+      ? `Chỉ còn ${sec} giây cuối! Chốt nhanh rinh quà sinh nhật nào!`
+      : `Còn ${sec} giây nữa thôi, cố lên mừng sinh nhật CLB nào!`;
+  } else if (theme === 'esport') {
+    text = sec <= 5
+      ? `Còn ${sec} giây cuối! Lock đáp án ngay trước khi hết giờ!`
+      : `Còn ${sec} giây! Các tuyển thủ giữ nhịp độ và phản xạ chuẩn xác nhé!`;
+  }
 
   arenaHostState.teacherMoodOverride = 'announce';
   arenaHostState.mcActionBanner = { type: 'announce_time', title, text };
@@ -1166,10 +1393,20 @@ export function adminRemindArenaClass() {
     arenaHostState.mcActionTimer = null;
   }
 
+  const theme = getHostResolvedTheme();
   const title = 'Thầy Gấu nhắc cả lớp!';
-  const text = arenaHostState.status === 'LOBBY'
+  let text = arenaHostState.status === 'LOBBY'
     ? 'Các bạn ổn định chỗ ngồi trên sơ đồ lớp để chuẩn bị bắt đầu nhé!'
     : 'Cả lớp giữ trật tự và tập trung theo dõi màn hình máy chiếu nhé!';
+  if (theme === 'birthday_2512') {
+    text = arenaHostState.status === 'LOBBY'
+      ? 'Các bạn nhanh tay chọn chỗ ngồi và đội mũ tiệc để chuẩn bị khai màn sinh nhật CLB nhé!'
+      : 'Cả lớp cùng giữ nhiệt và tập trung theo dõi màn hình tiệc sinh nhật nhé!';
+  } else if (theme === 'esport') {
+    text = arenaHostState.status === 'LOBBY'
+      ? 'Các tuyển thủ ổn định vị trí trên sàn đấu để chuẩn bị bấm giờ xuất phát!'
+      : 'Tập trung cao độ vào màn hình chính — từng giây đều quyết định thứ hạng!';
+  }
 
   arenaHostState.teacherMoodOverride = 'announce';
   arenaHostState.mcActionBanner = { type: 'remind', title, text };
@@ -1208,9 +1445,15 @@ export function adminExplainArenaAnswer() {
 
   const q = arenaHostState.questions[arenaHostState.currentQuestionIndex] || null;
   const rawExp = q && (q.giaiThich || q.explanation);
+  const theme = getHostResolvedTheme();
+  const fallbackExplain = theme === 'birthday_2512'
+    ? 'Ghi nhớ bí kíp này để bứt phá trong chặng đua sinh nhật CLB hôm nay nhé!'
+    : theme === 'esport'
+      ? 'Nắm chắc logic câu này để giữ vững chuỗi combo ở các round tiếp theo nhé!'
+      : 'Hãy chú ý từ khóa trọng tâm của câu hỏi để ghi nhớ kiến thức thật chắc nhé!';
   const text = (rawExp && String(rawExp).trim())
     ? String(rawExp).trim()
-    : 'Hãy chú ý từ khóa trọng tâm của câu hỏi để ghi nhớ kiến thức thật chắc nhé!';
+    : fallbackExplain;
   const title = 'Thầy Gấu giải thích đáp án';
 
   arenaHostState.teacherMoodOverride = 'explain';
@@ -1254,7 +1497,8 @@ export function adminShowLeaderboard() {
       payload: {
         leaderboard: sortedLeaderboard,
         questionIndex: arenaHostState.currentQuestionIndex,
-        totalQuestions: arenaHostState.questions.length
+        totalQuestions: arenaHostState.questions.length,
+        teamMode: arenaHostState.config.teamMode || 'off'
       }
     });
   }
@@ -1271,18 +1515,30 @@ export function adminShowPodium() {
 
   const sortedLeaderboard = Array.from(arenaHostState.participants.values())
     .sort((a, b) => b.score - a.score);
+  const podiumAwards = computeArenaPodiumAwards(sortedLeaderboard);
 
   if (arenaHostState.channel) {
     arenaHostState.channel.send({
       type: 'broadcast',
       event: 'ARENA_FINISH',
       payload: {
-        leaderboard: sortedLeaderboard
+        leaderboard: sortedLeaderboard,
+        teamMode: arenaHostState.config.teamMode || 'off',
+        podiumAwards
       }
     });
   }
 
-  playFanfare();
+  playDrumroll();
+  if (arenaHostState.podiumFanfareTimer) {
+    clearTimeout(arenaHostState.podiumFanfareTimer);
+  }
+  arenaHostState.podiumFanfareTimer = setTimeout(() => {
+    arenaHostState.podiumFanfareTimer = null;
+    if (arenaHostState.status === 'PODIUM') {
+      playFanfare();
+    }
+  }, 900);
   renderAdminArenaHostScreen();
 
   // TỰ ĐỘNG LƯU KẾT QUẢ ĐẤU TRƯỜNG VÀO CSDL NGAY KHI VÀO BỤC PODIUM
@@ -1487,6 +1743,7 @@ export function renderAdminArenaHostScreen() {
   const soundActive = isSoundEnabled();
   const status = arenaHostState.status || 'LOBBY';
   const currentDur = arenaHostState.config.durationSec || 20;
+  const currentTeamMode = arenaHostState.config.teamMode || 'off';
   const isPaused = arenaHostState.isPaused;
 
   const q = arenaHostState.questions[arenaHostState.currentQuestionIndex] || null;
@@ -1522,6 +1779,18 @@ export function renderAdminArenaHostScreen() {
           <i class="fa-solid fa-pause mr-1"></i>TẠM DỪNG
         </span>
       ` : ''}
+    </div>
+
+    <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-white/60 shrink-0" title="Phím tắt trình chiếu Host">
+      <span><kbd class="px-1 py-0.5 rounded bg-white/10 text-white/90">Space</kbd> Tiếp/Chốt</span>
+      <span class="text-white/25">•</span>
+      <span><kbd class="px-1 py-0.5 rounded bg-white/10 text-white/90">P</kbd> Dừng</span>
+      <span class="text-white/25">•</span>
+      <span><kbd class="px-1 py-0.5 rounded bg-white/10 text-white/90">B</kbd> BXH</span>
+      <span class="text-white/25">•</span>
+      <span><kbd class="px-1 py-0.5 rounded bg-white/10 text-white/90">Z</kbd> Phóng</span>
+      <span class="text-white/25">•</span>
+      <span><kbd class="px-1 py-0.5 rounded bg-white/10 text-white/90">1-3</kbd> MC</span>
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -1617,6 +1886,27 @@ export function renderAdminArenaHostScreen() {
               <i class="fa-solid fa-fire"></i>
               <span>Chuỗi: ${arenaHostState.config.enableStreakBonus ? 'Bật' : 'Tắt'}</span>
             </button>
+
+            <div class="flex items-center gap-1.5 font-mono">
+              <i class="fa-solid fa-people-group text-emerald-400"></i>
+              <span class="hidden sm:inline">Đội:</span>
+              <div class="inline-flex rounded-lg bg-black/30 p-0.5 border border-white/10">
+                ${[
+                  { id: 'off', label: 'Tắt' },
+                  { id: '2teams', label: '2 Đội' },
+                  { id: '3rows', label: '3 Dãy bàn' }
+                ].map(tm => `
+                  <button
+                    type="button"
+                    data-action="admin-set-arena-team-mode"
+                    data-team-mode="${tm.id}"
+                    class="px-2 py-1 rounded-md font-mono text-[11px] font-bold transition-all ${currentTeamMode === tm.id ? 'bg-emerald-500 text-canvas shadow-xs' : 'text-white/60 hover:text-white'}"
+                  >
+                    ${tm.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
           </div>
 
           <button
@@ -1663,7 +1953,7 @@ export function renderAdminArenaHostScreen() {
           <button
             type="button"
             data-action="host-lock-and-reveal"
-            class="bht-btn bht-btn-secondary bht-btn-sm font-bold text-amber-400 border-amber-500/40"
+            class="bht-btn bht-btn-ghost bht-btn-sm font-bold text-amber-300 border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/30"
           >
             <i class="fa-solid fa-lock mr-1.5"></i> Khóa & Mở Đáp Án
           </button>
@@ -1687,7 +1977,7 @@ export function renderAdminArenaHostScreen() {
           <button
             type="button"
             data-action="host-view-leaderboard"
-            class="bht-btn bht-btn-secondary bht-btn-sm font-bold text-white border-white/20 hover:bg-white/10"
+            class="bht-btn bht-btn-ghost bht-btn-sm font-bold text-white border border-white/25 bg-white/10 hover:bg-white/20"
           >
             <i class="fa-solid fa-ranking-star mr-1.5"></i> Bảng Xếp Hạng
           </button>
@@ -1738,7 +2028,7 @@ export function renderAdminArenaHostScreen() {
           <button
             type="button"
             data-action="close-admin-arena-host"
-            class="bht-btn bht-btn-secondary bht-btn-sm font-bold px-4 text-white/80 hover:text-white"
+            class="bht-btn bht-btn-ghost bht-btn-sm font-bold px-4 text-white border border-white/25 bg-white/10 hover:bg-white/20"
           >
             <i class="fa-solid fa-xmark mr-1.5"></i> Đóng Phòng
           </button>
@@ -1753,6 +2043,13 @@ export function renderAdminArenaHostScreen() {
   if (isFocusVisible) {
     arenaHostState.lastAnimatedFocusKey = focusKey;
   }
+
+  const answerDistribution = status === 'REVEAL'
+    ? computeArenaAnswerDistribution(arenaHostState.revealedAnswersMap, arenaHostState.currentQuestionAnswers, correctIdx)
+    : null;
+  const podiumAwards = status === 'PODIUM'
+    ? computeArenaPodiumAwards(participantsList)
+    : null;
 
   container.innerHTML = renderClassroom2D({
     status,
@@ -1783,8 +2080,18 @@ export function renderAdminArenaHostScreen() {
     topActionsHtml,
     bottomSlotHtml,
     themeKey: arenaHostState.themeKey || 'auto',
+    teamMode: currentTeamMode,
+    answerDistribution,
+    podiumAwards,
     campaigns: appState.campaigns || []
   });
 
   syncArenaCameraDom('admin');
+
+  const shellEl = container.querySelector('.bht-arena-shell');
+  if (shellEl) {
+    const sec = Math.max(0, Number(arenaHostState.timeRemainingSec) || 0);
+    const isUrgent5s = status === 'QUESTION' && !isPaused && sec > 0 && sec <= 5;
+    shellEl.classList.toggle('is-urgent-5s', isUrgent5s);
+  }
 }

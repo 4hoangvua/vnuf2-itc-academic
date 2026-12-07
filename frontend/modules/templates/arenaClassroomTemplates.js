@@ -43,12 +43,22 @@ export function resolveArenaTheme(themeKey = 'auto', campaigns = []) {
   return hasBirthdayCampaign ? 'birthday_2512' : 'lecture';
 }
 
+export const ARENA_REACTIONS = [
+  { id: '🙋', label: 'Giơ tay' },
+  { id: '👏', label: 'Vỗ tay' },
+  { id: '🔥', label: 'Cháy quá' },
+  { id: '💡', label: 'À há!' }
+];
+
 export const ARENA_MASCOTS = [
   { id: 'owl', icon: '🦉', label: 'Cú Thông Thái', color: '#0ea5e9', badge: 'Logic' },
   { id: 'lion', icon: '🦁', label: 'Sư Tử Trí Tuệ', color: '#f59e0b', badge: 'Thủ Lĩnh' },
   { id: 'fox', icon: '🦊', label: 'Cáo Nhanh Trí', color: '#f97316', badge: 'Tốc Độ' },
   { id: 'panda', icon: '🐼', label: 'Gấu Bền Bỉ', color: '#0f6256', badge: 'Học Thuật' },
-  { id: 'rocket', icon: '🚀', label: 'Tên Lửa Tốc Độ', color: '#6366f1', badge: 'Đột Phá' }
+  { id: 'rocket', icon: '🚀', label: 'Tên Lửa Tốc Độ', color: '#6366f1', badge: 'Đột Phá' },
+  { id: 'cat', icon: '🐱', label: 'Mèo Code Đêm', color: '#8b5cf6', badge: 'Code Đêm' },
+  { id: 'bot', icon: '🤖', label: 'Robot AI', color: '#06b6d4', badge: 'Trí Tuệ AI' },
+  { id: 'dragon', icon: '🐉', label: 'Rồng Học Thuật', color: '#10b981', badge: 'Huyền Thoại' }
 ];
 
 const LEGACY_MASCOT_MAP = {
@@ -67,13 +77,21 @@ const LEGACY_MASCOT_MAP = {
   rocket: 'rocket',
   '🚀': 'rocket',
   lightning: 'rocket',
-  '⚡': 'rocket'
+  '⚡': 'rocket',
+  cat: 'cat',
+  '🐱': 'cat',
+  bot: 'bot',
+  robot: 'bot',
+  '🤖': 'bot',
+  dragon: 'dragon',
+  '🐉': 'dragon'
 };
 
 /**
- * Chuẩn hóa ID hoặc emoji linh vật về 1 trong 5 ID chuẩn ('owl' | 'lion' | 'fox' | 'panda' | 'rocket')
+ * Chuẩn hóa ID hoặc emoji linh vật về 1 trong 8 ID chuẩn
+ * ('owl' | 'lion' | 'fox' | 'panda' | 'rocket' | 'cat' | 'bot' | 'dragon')
  * @param {string} avatarId
- * @returns {'owl'|'lion'|'fox'|'panda'|'rocket'}
+ * @returns {'owl'|'lion'|'fox'|'panda'|'rocket'|'cat'|'bot'|'dragon'}
  */
 export function normalizeMascotId(avatarId) {
   const key = String(avatarId || '').trim().toLowerCase();
@@ -258,14 +276,17 @@ export function renderPandaTeacherSvg(mood = 'idle', options = {}) {
 
 /**
  * Render SVG linh vật học sinh VNUF2 (tùy chọn ngồi bàn học hoặc biểu tượng đơn)
- * Hỗ trợ 5 linh vật: 'owl', 'lion', 'fox', 'panda', 'rocket'
+ * Hỗ trợ 8 linh vật: 'owl', 'lion', 'fox', 'panda', 'rocket', 'cat', 'bot', 'dragon'
  * Hỗ trợ mood: 'idle' | 'thinking' | 'correct' | 'wrong'
+ * Hỗ trợ theme: 'lecture' | 'esport' | 'birthday_2512' và streak >= 3 (Hot Streak aura)
  * @param {string} avatarId
  * @param {Object} [options={}]
  * @param {number} [options.size=48]
  * @param {boolean} [options.sitting=true]
  * @param {boolean} [options.isMe=false]
  * @param {'idle'|'thinking'|'correct'|'wrong'} [options.mood='idle']
+ * @param {string} [options.theme='lecture']
+ * @param {number} [options.streak=0]
  * @param {string} [options.className='']
  * @returns {string} Inline SVG HTML
  */
@@ -275,6 +296,9 @@ export function renderMascotSvg(avatarId, options = {}) {
   const sitting = options.sitting !== false;
   const isMe = Boolean(options.isMe);
   const mood = ['idle', 'thinking', 'correct', 'wrong'].includes(options.mood) ? options.mood : 'idle';
+  const theme = String(options.theme || 'lecture').trim().toLowerCase();
+  const streakCount = Number(options.streak) || 0;
+  const hasHotStreak = streakCount >= 3;
   const extraClass = options.className ? ` ${escapeHTML(options.className)}` : '';
 
   // Đồng phục VNUF2: áo polo xanh lá #0f6256, cổ bẻ trắng, huy hiệu lá
@@ -414,6 +438,116 @@ export function renderMascotSvg(avatarId, options = {}) {
       <ellipse cx="40" cy="39.5" rx="2.8" ry="2" fill="#0f172a"/>
       <path d="M36 43.5 Q40 ${mood === 'wrong' ? '42' : '46.5'} 44 43.5" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
     `;
+  } else if (id === 'cat') {
+    const catEyes = mood === 'correct'
+      ? `
+        <path d="M29 35 Q32 31 35 35" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M45 35 Q48 31 51 35" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+      `
+      : mood === 'wrong'
+        ? `
+          <path d="M30 33 L34.5 37 M34.5 33 L30 37" stroke="#fda4af" stroke-width="2" stroke-linecap="round"/>
+          <path d="M45.5 33 L50 37 M50 33 L45.5 37" stroke="#fda4af" stroke-width="2" stroke-linecap="round"/>
+        `
+        : `
+          <circle cx="${mood === 'thinking' ? '33' : '32'}" cy="35" r="3" fill="#fef08a"/>
+          <circle cx="${mood === 'thinking' ? '33.6' : '32.6'}" cy="34.2" r="1.2" fill="#0f172a"/>
+          <circle cx="${mood === 'thinking' ? '49' : '48'}" cy="35" r="3" fill="#fef08a"/>
+          <circle cx="${mood === 'thinking' ? '49.6' : '48.6'}" cy="34.2" r="1.2" fill="#0f172a"/>
+        `;
+
+    characterMarkup = `
+      <!-- Mèo Code Đêm VNUF2 -->
+      ${vnuf2UniformMarkup}
+      <!-- Tai mèo nhọn -->
+      <polygon points="22,30 24,13 35,23" fill="#4c1d95"/>
+      <polygon points="58,30 56,13 45,23" fill="#4c1d95"/>
+      <polygon points="24.5,27 26,17 32.5,23.5" fill="#c4b5fd"/>
+      <polygon points="55.5,27 54,17 47.5,23.5" fill="#c4b5fd"/>
+      <!-- Mặt mèo tím đêm -->
+      <ellipse cx="40" cy="37" rx="19" ry="15.5" fill="#5b21b6" stroke="#4c1d95" stroke-width="1.2"/>
+      <!-- Kính lập trình chống ánh sáng xanh -->
+      <rect x="26" y="30.5" width="12" height="9" rx="3" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="1.5"/>
+      <rect x="42" y="30.5" width="12" height="9" rx="3" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="1.5"/>
+      <line x1="38" y1="35" x2="42" y2="35" stroke="#38bdf8" stroke-width="1.5"/>
+      ${catEyes}
+      <!-- Mũi, râu & miệng mèo -->
+      <polygon points="38,41 42,41 40,43.5" fill="#f472b6"/>
+      <path d="M36 45.5 Q38.5 47.5 40 45 Q41.5 47.5 44 45.5" fill="none" stroke="#e9d5ff" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="18" y1="39" x2="26" y2="40" stroke="#c4b5fd" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="18" y1="43" x2="26" y2="42.5" stroke="#c4b5fd" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="62" y1="39" x2="54" y2="40" stroke="#c4b5fd" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="62" y1="43" x2="54" y2="42.5" stroke="#c4b5fd" stroke-width="1.2" stroke-linecap="round"/>
+    `;
+  } else if (id === 'bot') {
+    const botEyes = mood === 'correct'
+      ? `
+        <path d="M29 35 Q32 31 35 35" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M45 35 Q48 31 51 35" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+      `
+      : mood === 'wrong'
+        ? `
+          <path d="M30 33 L35 37 M35 33 L30 37" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M45 33 L50 37 M50 33 L45 37" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round"/>
+        `
+        : `
+          <rect x="${mood === 'thinking' ? '30.5' : '29.5'}" y="32" width="6" height="5.5" rx="2" fill="#38bdf8"/>
+          <rect x="${mood === 'thinking' ? '45.5' : '44.5'}" y="32" width="6" height="5.5" rx="2" fill="#38bdf8"/>
+        `;
+
+    characterMarkup = `
+      <!-- Robot AI VNUF2 -->
+      ${vnuf2UniformMarkup}
+      <!-- Ăng-ten AI -->
+      <line x1="40" y1="12" x2="40" y2="21" stroke="#06b6d4" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="40" cy="10.5" r="3.4" fill="${mood === 'correct' ? '#34d399' : '#38bdf8'}" stroke="#0f294a" stroke-width="1.2"/>
+      <!-- Tai cảm biến -->
+      <rect x="17" y="30" width="5" height="12" rx="2.5" fill="#0891b2"/>
+      <rect x="58" y="30" width="5" height="12" rx="2.5" fill="#0891b2"/>
+      <!-- Đầu Robot -->
+      <rect x="21" y="21" width="38" height="29" rx="9" fill="#e2e8f0" stroke="#0f294a" stroke-width="1.6"/>
+      <!-- Màn hình LED mặt -->
+      <rect x="25" y="26" width="30" height="18" rx="5.5" fill="#0f172a" stroke="#06b6d4" stroke-width="1.2"/>
+      ${botEyes}
+      <!-- Miệng sóng LED -->
+      <path d="M34 41 Q40 ${mood === 'wrong' ? '39' : '43.5'} 46 41" fill="none" stroke="${mood === 'wrong' ? '#fb7185' : '#38bdf8'}" stroke-width="1.6" stroke-linecap="round"/>
+    `;
+  } else if (id === 'dragon') {
+    const dragonEyes = mood === 'correct'
+      ? `
+        <path d="M29 34 Q32 30 35 34" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M45 34 Q48 30 51 34" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+      `
+      : mood === 'wrong'
+        ? `
+          <path d="M30 32 L35 36 M35 32 L30 36" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+          <path d="M45 32 L50 36 M50 32 L45 36" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+        `
+        : `
+          <circle cx="${mood === 'thinking' ? '33' : '32'}" cy="34" r="3" fill="#fef08a"/>
+          <circle cx="${mood === 'thinking' ? '33.6' : '32.6'}" cy="34" r="1.4" fill="#0f172a"/>
+          <circle cx="${mood === 'thinking' ? '49' : '48'}" cy="34" r="3" fill="#fef08a"/>
+          <circle cx="${mood === 'thinking' ? '49.6' : '48.6'}" cy="34" r="1.4" fill="#0f172a"/>
+        `;
+
+    characterMarkup = `
+      <!-- Rồng Học Thuật VNUF2 -->
+      ${vnuf2UniformMarkup}
+      <!-- Sừng vàng rồng -->
+      <polygon points="25,24 21,11 32,21" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
+      <polygon points="55,24 59,11 48,21" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
+      <!-- Bờm ngọc nhỏ -->
+      <polygon points="36,19 40,12 44,19" fill="#34d399"/>
+      <!-- Đầu Rồng xanh ngọc -->
+      <ellipse cx="40" cy="36" rx="19" ry="16" fill="#059669" stroke="#065f46" stroke-width="1.3"/>
+      <!-- Mõm sáng -->
+      <ellipse cx="40" cy="43" rx="12" ry="7.5" fill="#a7f3d0"/>
+      ${dragonEyes}
+      <!-- Lỗ mũi & nụ cười rồng -->
+      <circle cx="36.5" cy="41" r="1.3" fill="#065f46"/>
+      <circle cx="43.5" cy="41" r="1.3" fill="#065f46"/>
+      <path d="M35 45.5 Q40 ${mood === 'wrong' ? '43.5' : '48.5'} 45 45.5" fill="none" stroke="#065f46" stroke-width="1.8" stroke-linecap="round"/>
+    `;
   } else {
     // 'rocket'
     characterMarkup = `
@@ -433,6 +567,32 @@ export function renderMascotSvg(avatarId, options = {}) {
       <polygon points="35,51 45,51 40,57" fill="#f59e0b"/>
     `;
   }
+
+  // Phụ kiện linh vật theo theme (Birthday 25/12: mũ tiệc/Noel mini; Esport: tai nghe cyan mini)
+  const themeAccessoryMarkup = theme === 'birthday_2512'
+    ? `
+      <polygon points="40,3 31,19 49,19" fill="#dc2626" stroke="#fbbf24" stroke-width="1.2"/>
+      <circle cx="40" cy="3.5" r="2.6" fill="#fef3c7"/>
+      <rect x="30" y="17.5" width="20" height="3.2" rx="1.6" fill="#ffffff"/>
+    `
+    : theme === 'esport'
+      ? `
+        <path d="M20 35 C20 14, 60 14, 60 35" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="16" y="29" width="5.5" height="12" rx="2.75" fill="#0f172a" stroke="#38bdf8" stroke-width="1.3"/>
+        <rect x="58.5" y="29" width="5.5" height="12" rx="2.75" fill="#0f172a" stroke="#38bdf8" stroke-width="1.3"/>
+      `
+      : '';
+
+  // Hot Streak aura (streak >= 3): vòng hào quang vàng-cam GPU-only + huy hiệu ngọn lửa mini
+  const hotStreakMarkup = hasHotStreak
+    ? `
+      <circle cx="40" cy="37" r="34" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-dasharray="7 4" class="bht-mascot-streak-aura"/>
+      <g class="bht-mascot-streak-flame" aria-hidden="true">
+        <circle cx="15" cy="14" r="8.5" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.2"/>
+        <path d="M15 8.5 C17.5 11, 18.5 13.8, 17 16.5 C16.3 17.8, 13.7 17.8, 13 16.5 C11.5 14, 12.6 11.2, 15 8.5 Z" fill="#fef08a"/>
+      </g>
+    `
+    : '';
 
   const moodOverlayMarkup = mood === 'thinking'
     ? `
@@ -461,9 +621,11 @@ export function renderMascotSvg(avatarId, options = {}) {
     : '';
 
   return `
-    <svg viewBox="0 0 80 ${sitting ? '78' : '68'}" width="${size}" height="${size}" class="bht-mascot-svg${extraClass}" aria-hidden="true">
+    <svg viewBox="0 0 80 ${sitting ? '78' : '68'}" width="${size}" height="${size}" class="bht-mascot-svg${hasHotStreak ? ' is-hot-streak' : ''}${extraClass}" aria-hidden="true">
+      ${hotStreakMarkup}
       ${ringMarkup}
       ${characterMarkup}
+      ${themeAccessoryMarkup}
       ${deskMarkup}
       ${moodOverlayMarkup}
     </svg>
@@ -562,13 +724,159 @@ function renderGoldenLeavesLayer(count = 5) {
 }
 
 /**
- * Render Bục Trao Giải 3 Bậc có animation tuần tự (Top 2 - Top 1 - Top 3)
- * @param {Array<Object>} leaderboard
- * @param {string} [currentMssv='']
+ * Tính điểm trung bình và thứ hạng theo đội/dãy bàn cho chế độ Team Battle
+ * @param {Array<Object>} [participants=[]]
+ * @param {'off'|'2teams'|'3rows'} [teamMode='off']
+ * @returns {Array<{ id: string, label: string, shortLabel: string, color: string, badgeClass: string, memberCount: number, totalScore: number, avgScore: number, pct: number, isLeading: boolean, members: string[] }>}
+ */
+export function computeArenaTeamStandings(participants = [], teamMode = 'off') {
+  const mode = String(teamMode || 'off').trim().toLowerCase();
+  if (mode !== '2teams' && mode !== '3rows') return [];
+
+  const buckets = mode === '2teams'
+    ? [
+        { id: 'team_a', label: 'Đội Xanh VNUF2', shortLabel: 'Đội A', color: '#10b981', badgeClass: 'is-team-a', memberCount: 0, totalScore: 0, avgScore: 0, pct: 0, isLeading: false, members: [] },
+        { id: 'team_b', label: 'Đội Cam Học Thuật', shortLabel: 'Đội B', color: '#f59e0b', badgeClass: 'is-team-b', memberCount: 0, totalScore: 0, avgScore: 0, pct: 0, isLeading: false, members: [] }
+      ]
+    : [
+        { id: 'aisle_1', label: 'Dãy 1 (Trái)', shortLabel: 'Dãy 1', color: '#0ea5e9', badgeClass: 'is-aisle-1', memberCount: 0, totalScore: 0, avgScore: 0, pct: 0, isLeading: false, members: [] },
+        { id: 'aisle_2', label: 'Dãy 2 (Giữa)', shortLabel: 'Dãy 2', color: '#10b981', badgeClass: 'is-aisle-2', memberCount: 0, totalScore: 0, avgScore: 0, pct: 0, isLeading: false, members: [] },
+        { id: 'aisle_3', label: 'Dãy 3 (Phải)', shortLabel: 'Dãy 3', color: '#f59e0b', badgeClass: 'is-aisle-3', memberCount: 0, totalScore: 0, avgScore: 0, pct: 0, isLeading: false, members: [] }
+      ];
+
+  (Array.isArray(participants) ? participants : []).forEach((p, idx) => {
+    if (!p) return;
+    const rawSeat = Number(p.seatIndex);
+    const seatIdx = Number.isInteger(rawSeat) && rawSeat >= 0 ? rawSeat : idx;
+    const colInRow = seatIdx % 6;
+    const bucketIdx = mode === '2teams'
+      ? (colInRow < 3 ? 0 : 1)
+      : Math.floor(colInRow / 2);
+    const target = buckets[bucketIdx] || buckets[0];
+    target.memberCount += 1;
+    target.totalScore += Number(p.score) || 0;
+    const mssv = String(p.mssv || '').trim().toUpperCase();
+    if (mssv) target.members.push(mssv);
+  });
+
+  let maxAvg = 0;
+  buckets.forEach((b) => {
+    b.avgScore = b.memberCount > 0 ? Math.round(b.totalScore / b.memberCount) : 0;
+    if (b.avgScore > maxAvg) maxAvg = b.avgScore;
+  });
+
+  buckets.forEach((b) => {
+    b.pct = maxAvg > 0 ? Math.max(8, Math.round((b.avgScore / maxAvg) * 100)) : 0;
+    b.isLeading = maxAvg > 0 && b.avgScore === maxAvg;
+  });
+
+  return buckets;
+}
+
+/**
+ * Render thanh điểm Team Battle (hiện nổi dưới Top HUD trên Admin Projector & gọn 1 dòng trên Mobile)
+ * @param {Array<Object>} participants
+ * @param {'off'|'2teams'|'3rows'} teamMode
+ * @param {string} currentMssv
  * @returns {string}
  */
-export function renderArenaPodiumStage(leaderboard = [], currentMssv = '') {
+function renderArenaTeamBattleBar(participants = [], teamMode = 'off', currentMssv = '') {
+  const teams = computeArenaTeamStandings(participants, teamMode);
+  if (teams.length === 0) return '';
   const normalizedMe = String(currentMssv || '').trim().toUpperCase();
+
+  return `
+    <div class="bht-arena-team-bar-wrap" data-arena-no-pan="true" aria-label="Bảng điểm thi đấu theo đội">
+      <div class="bht-arena-team-bar bht-arena-hud-glass ${teamMode === '3rows' ? 'is-three-teams' : 'is-two-teams'}">
+        ${teams.map((t) => {
+          const isMyTeam = Boolean(normalizedMe && t.members.includes(normalizedMe));
+          const scaleRatio = Math.max(0, Math.min(1, (Number(t.pct) || 0) / 100));
+          return `
+            <div class="bht-team-bar-item ${t.badgeClass} ${t.isLeading ? 'is-leading' : ''} ${isMyTeam ? 'is-my-team' : ''}" data-team-id="${escapeHTML(t.id)}">
+              <div class="bht-team-bar-head">
+                <span class="bht-team-bar-dot" style="background:${escapeHTML(t.color)}"></span>
+                <span class="bht-team-bar-name">
+                  <span class="hidden sm:inline">${escapeHTML(t.label)}</span>
+                  <span class="sm:hidden">${escapeHTML(t.shortLabel)}</span>
+                </span>
+                ${isMyTeam ? '<span class="bht-team-bar-me-pill">Đội bạn</span>' : ''}
+                ${t.isLeading ? '<span class="bht-team-bar-crown" aria-hidden="true">👑</span>' : ''}
+                <span class="bht-team-bar-score font-mono">${t.avgScore}đ</span>
+                <span class="bht-team-bar-count hidden md:inline font-mono">(${t.memberCount} SV)</span>
+              </div>
+              <div class="bht-team-bar-track" aria-hidden="true">
+                <div class="bht-team-bar-fill" style="background:${escapeHTML(t.color)};transform:scaleX(${scaleRatio})"></div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Render biểu đồ cột dọc phân bố lựa chọn A/B/C/D trong pha REVEAL (GPU-only scaleY)
+ * @param {Array<{ label: string, count: number, pct: number, isCorrect: boolean }>|null} answerDistribution
+ * @param {Object} [options={}]
+ * @returns {string}
+ */
+function renderAnswerDistributionChart(answerDistribution, { compact = false } = {}) {
+  if (!Array.isArray(answerDistribution) || answerDistribution.length === 0) return '';
+  const items = answerDistribution.slice(0, 4);
+  const maxPct = items.reduce((m, it) => Math.max(m, Number(it && it.pct) || 0), 0);
+  const barColors = ['is-opt-a', 'is-opt-b', 'is-opt-c', 'is-opt-d'];
+
+  return `
+    <div class="bht-arena-dist-chart ${compact ? 'is-compact' : ''}" aria-label="Thống kê tỷ lệ chọn đáp án A B C D">
+      <div class="bht-arena-dist-header">
+        <span class="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] uppercase tracking-wide">
+          <i class="fa-solid fa-chart-column text-teal-600"></i>
+          <span>Phân bố lựa chọn cả lớp</span>
+        </span>
+      </div>
+      <div class="bht-arena-dist-cols">
+        ${items.map((item, idx) => {
+          const label = escapeHTML(String((item && item.label) || String.fromCharCode(65 + idx)));
+          const count = Math.max(0, Number(item && item.count) || 0);
+          const pct = Math.max(0, Math.min(100, Math.round(Number(item && item.pct) || 0)));
+          const isCorrect = Boolean(item && item.isCorrect);
+          const scaleY = count > 0
+            ? Math.max(0.12, Math.min(1, maxPct > 0 ? (pct / maxPct) : (pct / 100)))
+            : 0.04;
+          const colorCls = barColors[idx % barColors.length];
+          return `
+            <div class="bht-arena-dist-col ${colorCls} ${isCorrect ? 'is-correct' : ''}">
+              <div class="bht-arena-dist-val font-mono">
+                <span class="bht-arena-dist-count">${count}</span>
+                <span class="bht-arena-dist-pct">(${pct}%)</span>
+              </div>
+              <div class="bht-arena-dist-track">
+                <div class="bht-arena-dist-bar" style="transform:scaleY(${scaleY.toFixed(3)})"></div>
+              </div>
+              <div class="bht-arena-dist-label font-mono">
+                <span>${label}</span>
+                ${isCorrect ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Render Bục Trao Giải 3 Bậc có animation tuần tự (Top 2 - Top 1 - Top 3) + 2 Giải phụ vui
+ * @param {Array<Object>} leaderboard
+ * @param {string} [currentMssv='']
+ * @param {{ fastest?: { mssv?: string, name?: string, avatar?: string, avgSec?: number }, bestStreak?: { mssv?: string, name?: string, avatar?: string, streak?: number } }|null} [podiumAwards=null]
+ * @param {Object} [options={}]
+ * @returns {string}
+ */
+export function renderArenaPodiumStage(leaderboard = [], currentMssv = '', podiumAwards = null, options = {}) {
+  const normalizedMe = String(currentMssv || '').trim().toUpperCase();
+  const theme = String((options && options.theme) || 'lecture');
   const top3 = (leaderboard || []).slice(0, 3);
   if (top3.length === 0) {
     return '<p class="text-xs text-slate-200 text-center py-4">Chưa có dữ liệu điểm để trao giải.</p>';
@@ -581,6 +889,39 @@ export function renderArenaPodiumStage(leaderboard = [], currentMssv = '') {
     { entry: top3[2] || null, rank: 3, label: 'Quý Quân', stepClass: 'bht-podium-step-3', mascotSize: 52 }
   ];
 
+  const fastest = podiumAwards && podiumAwards.fastest ? podiumAwards.fastest : null;
+  const bestStreak = podiumAwards && podiumAwards.bestStreak ? podiumAwards.bestStreak : null;
+  const awardsHtml = (fastest || bestStreak)
+    ? `
+      <div class="bht-podium-awards" aria-label="Giải thưởng đặc biệt">
+        ${fastest ? `
+          <div class="bht-podium-award-card is-fastest">
+            <div class="bht-podium-award-avatar">
+              ${renderMascotSvg(fastest.avatar, { size: 38, sitting: false, mood: 'correct', theme })}
+            </div>
+            <div class="min-w-0 text-left">
+              <div class="bht-podium-award-badge">⚡ Thần Tốc Nhất</div>
+              <div class="bht-podium-award-name truncate">${escapeHTML(fastest.name || fastest.mssv || 'Sinh viên')}</div>
+              <div class="bht-podium-award-metric font-mono">TB ${Number(fastest.avgSec || 0).toFixed(1)}s / câu</div>
+            </div>
+          </div>
+        ` : ''}
+        ${bestStreak ? `
+          <div class="bht-podium-award-card is-streak">
+            <div class="bht-podium-award-avatar">
+              ${renderMascotSvg(bestStreak.avatar, { size: 38, sitting: false, mood: 'correct', theme, streak: bestStreak.streak })}
+            </div>
+            <div class="min-w-0 text-left">
+              <div class="bht-podium-award-badge">🔥 Chuỗi Bất Bại</div>
+              <div class="bht-podium-award-name truncate">${escapeHTML(bestStreak.name || bestStreak.mssv || 'Sinh viên')}</div>
+              <div class="bht-podium-award-metric font-mono">Chuỗi ${Number(bestStreak.streak) || 0} câu đúng</div>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `
+    : '';
+
   return `
     <div class="bht-podium-stage" aria-label="Bục trao giải Top 3">
       ${renderGoldenLeavesLayer(8)}
@@ -591,14 +932,16 @@ export function renderArenaPodiumStage(leaderboard = [], currentMssv = '') {
           }
           const eMssv = String(slot.entry.mssv || '').trim().toUpperCase();
           const isMe = Boolean(normalizedMe && eMssv === normalizedMe);
+          const fullName = String(slot.entry.name || eMssv).trim();
+          const lastWord = fullName.split(/\s+/).filter(Boolean).pop() || fullName;
           return `
             <div class="bht-podium-col ${slot.stepClass} ${isMe ? 'is-me' : ''}" data-podium-rank="${slot.rank}">
               <div class="bht-podium-avatar-wrap">
                 ${slot.rank === 1 ? renderCrownSvg(26) : ''}
-                ${renderMascotSvg(slot.entry.avatar, { size: slot.mascotSize, sitting: false, isMe, mood: 'correct' })}
+                ${renderMascotSvg(slot.entry.avatar, { size: slot.mascotSize, sitting: false, isMe, mood: 'correct', theme, streak: slot.entry.streak })}
               </div>
-              <div class="bht-podium-name" title="${escapeHTML(slot.entry.name || eMssv)}">
-                ${escapeHTML(slot.entry.name || eMssv)}${isMe ? ' (Bạn)' : ''}
+              <div class="bht-podium-name" title="${escapeHTML(fullName)}">
+                <span class="sm:hidden">${escapeHTML(lastWord)}</span><span class="hidden sm:inline">${escapeHTML(fullName)}</span>${isMe ? ' (Bạn)' : ''}
               </div>
               <div class="bht-podium-score font-mono">${Number(slot.entry.score) || 0}đ</div>
               <div class="bht-podium-pillar">
@@ -609,11 +952,12 @@ export function renderArenaPodiumStage(leaderboard = [], currentMssv = '') {
           `;
         }).join('')}
       </div>
+      ${awardsHtml}
     </div>
   `;
 }
 
-function renderBlackboardContent(config, { isZoomOverlay = false } = {}) {
+function renderBlackboardContent(config, { isZoomOverlay = false, theme = null } = {}) {
   const {
     role = 'member',
     status = 'LOBBY',
@@ -630,16 +974,33 @@ function renderBlackboardContent(config, { isZoomOverlay = false } = {}) {
     currentMssv = ''
   } = config;
   const safeRole = role === 'admin' ? 'admin' : 'member';
+  const activeTheme = theme || resolveArenaTheme(config.theme || 'auto', config.campaigns || []);
 
   const pct = durationSec > 0 ? Math.max(0, Math.min(100, Math.round((timeRemainingSec / durationSec) * 100))) : 0;
   const isUrgent = status === 'QUESTION' && timeRemainingSec <= 5 && !isPaused;
 
+  const lobbyLabelByTheme = {
+    birthday_2512: 'TIỆC SINH NHẬT CLB 25/12',
+    esport: 'SẢNH CHỜ ĐẤU TRƯỜNG ESPORT',
+    lecture: 'PHÒNG CHỜ VÀO LỚP'
+  };
+  const podiumLabelByTheme = {
+    birthday_2512: 'VINH DANH TOP 3 MỪNG SINH NHẬT CLB',
+    esport: 'VINH DANH NHÀ VÔ ĐỊCH HACKATHON',
+    lecture: 'LỄ TRAO GIẢI VINH DANH TOP 3'
+  };
+  const lobbyGreetingByTheme = {
+    birthday_2512: 'Chào mừng các bạn đến với Đấu trường Sinh nhật CLB Tin học VNUF2 (25/12)! Hãy chọn chỗ ngồi và linh vật đội mũ tiệc để cùng Thầy Gấu nhập cuộc phá cỗ tri thức nhé!',
+    esport: 'Chào mừng các tuyển thủ đến với Đấu trường Esport Hackathon VNUF2! Hãy chọn vị trí chiến lược, bật tai nghe sẵn sàng và giao lưu trước giờ G!',
+    lecture: 'Chào mừng các bạn sinh viên VNUF2 đến với buổi sinh hoạt học thuật! Hãy chọn chỗ ngồi trống trên sơ đồ lớp hoặc giơ tay giao lưu trong lúc chờ Thầy Gấu bắt đầu.'
+  };
+
   const phaseLabels = {
-    LOBBY: 'PHÒNG CHỜ VÀO LỚP',
+    LOBBY: lobbyLabelByTheme[activeTheme] || lobbyLabelByTheme.lecture,
     QUESTION: `CÂU HỎI ${Number(questionIndex) + 1}/${Math.max(1, Number(totalQuestions) || 1)}`,
     REVEAL: `CÔNG BỐ ĐÁP ÁN — CÂU ${Number(questionIndex) + 1}`,
     LEADERBOARD: 'BẢNG XẾP HẠNG TẠM THỜI',
-    PODIUM: 'LỄ TRAO GIẢI VINH DANH TOP 3'
+    PODIUM: podiumLabelByTheme[activeTheme] || podiumLabelByTheme.lecture
   };
 
   const phaseBadge = phaseLabels[status] || 'MÀN CHIẾU GIẢNG ĐƯỜNG';
@@ -658,11 +1019,12 @@ function renderBlackboardContent(config, { isZoomOverlay = false } = {}) {
   let bodyHtml = '';
 
   if (status === 'LOBBY') {
+    const lobbyGreeting = lobbyGreetingByTheme[activeTheme] || lobbyGreetingByTheme.lecture;
     bodyHtml = `
       <div class="space-y-1.5 py-1">
         <h3 class="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight">${escapeHTML(roomTitle)}</h3>
         <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-          Chào mừng các bạn sinh viên VNUF2 đến với buổi sinh hoạt học thuật! Hãy chọn chỗ ngồi trống trên sơ đồ lớp hoặc giơ tay giao lưu trong lúc chờ Thầy Gấu bắt đầu.
+          ${escapeHTML(lobbyGreeting)}
         </p>
       </div>
     `;
@@ -699,11 +1061,15 @@ function renderBlackboardContent(config, { isZoomOverlay = false } = {}) {
            <i class="fa-solid fa-lightbulb mr-1.5 text-amber-600"></i><strong>Giải thích:</strong> ${escapeHTML(expText)}
          </p>`
       : '';
+    const distChartHtml = (status === 'REVEAL' && Array.isArray(config.answerDistribution) && config.answerDistribution.length > 0)
+      ? renderAnswerDistributionChart(config.answerDistribution)
+      : '';
 
     bodyHtml = `
       <div class="space-y-1.5">
         <p class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 leading-snug whitespace-normal break-words">${escapeHTML(qText)}</p>
         ${optionsGrid}
+        ${distChartHtml}
         ${explanationHtml}
       </div>
     `;
@@ -837,7 +1203,8 @@ function renderDeskSeatCell(seatIdx, p, options) {
     answeredMap,
     revealedAnswersMap,
     reactionsMap,
-    podiumRankByMssv
+    podiumRankByMssv,
+    theme = 'lecture'
   } = options;
 
   if (!p) {
@@ -934,7 +1301,7 @@ function renderDeskSeatCell(seatIdx, p, options) {
     <template class="bht-seat-hover-tpl">
       <div class="bht-seat-hover-card" role="tooltip">
         <div class="bht-seat-hover-avatar">
-          ${renderMascotSvg(p.avatar, { size: 80, sitting: false, isMe, mood: mascotMood })}
+          ${renderMascotSvg(p.avatar, { size: 80, sitting: false, isMe, mood: mascotMood, theme, streak: displayStreak })}
         </div>
         <div class="bht-seat-hover-info">
           <div class="bht-seat-hover-name">${escapeHTML(fullName)}${isMe ? ' <span class="text-sky-400">(Bạn)</span>' : ''}</div>
@@ -980,7 +1347,7 @@ function renderDeskSeatCell(seatIdx, p, options) {
         ${bubbleHtml}
       </div>
       <div class="bht-seat-avatar-wrap">
-        ${renderMascotSvg(p.avatar, { size: 46, sitting: true, isMe, mood: mascotMood })}
+        ${renderMascotSvg(p.avatar, { size: 46, sitting: true, isMe, mood: mascotMood, theme, streak: displayStreak })}
       </div>
       <div class="bht-seat-nameplate ${isMe ? 'bg-accent text-accent-fg' : 'bg-surface text-ink border border-hairline'}">
         <span class="truncate">${escapeHTML(shortName)}</span>
@@ -1105,6 +1472,9 @@ function renderQuestionFocusOverlay(config, safeRole, lockedCount, totalParticip
 
         <!-- 4 đáp án (tương tác cho Member, trình chiếu cho Admin) -->
         ${choicesAreaHtml}
+        ${(isRevealPhase && Array.isArray(config.answerDistribution) && config.answerDistribution.length > 0)
+          ? renderAnswerDistributionChart(config.answerDistribution, { compact: true })
+          : ''}
 
         <!-- Thanh gọn thống kê số thí sinh đã khóa đáp án -->
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-hairline/40 text-xs font-mono opacity-85 flex-wrap">
@@ -1368,11 +1738,16 @@ export function renderClassroom2D(config = {}) {
     mcActionBanner = null,
     leaderboardOverlay = null,
     themeKey = 'auto',
-    campaigns = []
+    campaigns = [],
+    teamMode = 'off',
+    answerDistribution = null,
+    podiumAwards = null
   } = config;
 
   const resolvedTheme = resolveArenaTheme(themeKey, campaigns);
   const bdayDecor = resolvedTheme === 'birthday_2512' ? renderBirthday2512Decor(status) : null;
+  const safeTeamMode = (teamMode === '2teams' || teamMode === '3rows') ? teamMode : 'off';
+  const isUrgent5s = status === 'QUESTION' && !config.isPaused && Number(config.timeRemainingSec) > 0 && Number(config.timeRemainingSec) <= 5;
 
   const safeRole = role === 'admin' ? 'admin' : 'member';
   const cam = config.cameraState || getArenaCameraState(safeRole);
@@ -1438,8 +1813,8 @@ export function renderClassroom2D(config = {}) {
       const idx2 = base + offset + 1;
       return `
         <div class="bht-hall-block">
-          ${renderDeskSeatCell(idx1, seatMap.get(idx1), { status, allowSeatSelect, normalizedMe, answeredMap, revealedAnswersMap, reactionsMap, podiumRankByMssv })}
-          ${renderDeskSeatCell(idx2, seatMap.get(idx2), { status, allowSeatSelect, normalizedMe, answeredMap, revealedAnswersMap, reactionsMap, podiumRankByMssv })}
+          ${renderDeskSeatCell(idx1, seatMap.get(idx1), { status, allowSeatSelect, normalizedMe, answeredMap, revealedAnswersMap, reactionsMap, podiumRankByMssv, theme: resolvedTheme })}
+          ${renderDeskSeatCell(idx2, seatMap.get(idx2), { status, allowSeatSelect, normalizedMe, answeredMap, revealedAnswersMap, reactionsMap, podiumRankByMssv, theme: resolvedTheme })}
         </div>
       `;
     };
@@ -1578,7 +1953,7 @@ export function renderClassroom2D(config = {}) {
 
   const mcGreetingHudHtml = status === 'LOBBY'
     ? `
-      <div class="bht-arena-mc-greeting-card">
+      <div class="bht-arena-mc-greeting-card bht-arena-dock-collapsible">
         <div class="shrink-0">${renderPandaTeacherSvg('idle', { size: 36 })}</div>
         <div class="min-w-0 text-xs leading-snug">
           <div class="font-bold text-accent flex items-center gap-1 flex-wrap">
@@ -1636,8 +2011,14 @@ export function renderClassroom2D(config = {}) {
     effectiveLeaderboardOpen ? 'is-leaderboard-open' : '',
     isControlsOpen ? 'is-controls-open' : '',
     isQuestionPeek ? 'is-question-peek' : '',
-    isZoomOverlayActive ? 'is-projector-zoomed' : ''
+    isZoomOverlayActive ? 'is-projector-zoomed' : '',
+    isUrgent5s ? 'is-urgent-5s' : '',
+    safeTeamMode !== 'off' ? 'has-team-mode' : ''
   ].filter(Boolean).join(' ');
+
+  const teamBattleBarHtml = safeTeamMode !== 'off'
+    ? renderArenaTeamBattleBar(participants, safeTeamMode, currentMssv)
+    : '';
 
   const gridFoliageSvg = `
     <svg viewBox="0 0 44 260" width="44" height="260" class="bht-vnuf2-grid-tree-svg" aria-hidden="true">
@@ -1669,20 +2050,21 @@ export function renderClassroom2D(config = {}) {
               <div class="bht-hall-stage-front">
                 <div class="flex items-end justify-center gap-2 shrink-0">
                   ${renderVnuf2PodiumPlantSvg()}
-                  <div class="flex flex-col items-center justify-center gap-1.5">
+                  <div class="flex flex-col items-center justify-center gap-1.5 relative">
+                    <span class="bht-mc-urgent-badge" aria-live="polite">⏱ 5 giây cuối!</span>
                     ${renderPandaTeacherSvg(teacherMood, { size: 92, theme: resolvedTheme })}
                     <span class="px-2.5 py-0.5 rounded-full bg-accent/15 border border-accent/35 text-[10px] font-mono font-bold text-accent">
                       ${safeRole === 'admin' ? 'MC • Thầy Gấu CLB' : 'MC Thầy Gấu'}
                     </span>
                   </div>
                 </div>
-                ${renderBlackboardContent(config)}
+                ${renderBlackboardContent(config, { theme: resolvedTheme })}
               </div>
 
               ${status === 'PODIUM' ? `
                 <section class="bht-floor-podium-zone relative" aria-label="Bục trao giải 3 cấp trước lớp">
                   ${bdayDecor ? bdayDecor.podiumConfettiHtml : ''}
-                  ${renderArenaPodiumStage(sortedBoard, currentMssv)}
+                  ${renderArenaPodiumStage(sortedBoard, currentMssv, podiumAwards, { theme: resolvedTheme })}
                 </section>
               ` : ''}
 
@@ -1752,6 +2134,9 @@ export function renderClassroom2D(config = {}) {
         </div>
       </header>
 
+      <!-- 3b. TEAM BATTLE SCORE BAR (khi bật chế độ 2 Đội hoặc 3 Dãy bàn) -->
+      ${teamBattleBarHtml}
+
       <!-- 4. BONG BÓNG HÀNH ĐỘNG MC -->
       ${mcActionBannerHtml}
 
@@ -1793,6 +2178,21 @@ export function renderClassroom2D(config = {}) {
       <!-- 7. LEFT SIDE-RAIL (DESKTOP) / BOTTOM DOCK (MOBILE): ĐIỀU KHIỂN & KẾT QUẢ PHA THI -->
       ${hasControlsPanel ? `
         <aside class="bht-arena-hud-controls bht-arena-hud-glass" data-arena-no-pan="true" aria-label="Bảng điều khiển và kết quả">
+          <div class="flex lg:hidden items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-hairline/30">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders"></i>
+              <span>${safeRole === 'admin' ? 'Điều Khiển MC' : 'Bảng Tham Gia'}</span>
+            </span>
+            <button
+              type="button"
+              data-action="arena-toggle-controls"
+              data-arena-role="${safeRole}"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/15 text-accent text-[11px] font-bold border border-accent/30"
+            >
+              <span class="bht-dock-label-open inline-flex items-center gap-1"><i class="fa-solid fa-chevron-down text-[10px]"></i> Thu nhỏ</span>
+              <span class="bht-dock-label-closed inline-flex items-center gap-1"><i class="fa-solid fa-chevron-up text-[10px]"></i> ${safeRole === 'admin' ? 'Mở điều khiển' : 'Mở chọn chỗ & linh vật'}</span>
+            </button>
+          </div>
           <div class="hidden lg:flex items-center justify-between border-b border-hairline/40 pb-2 mb-2">
             <h4 class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <i class="fa-solid fa-sliders text-accent"></i>

@@ -37,6 +37,7 @@ export const ARENA_ACTIONS = {
   'host-start-next-question': () => getArenaHost().then(h => h.adminStartArenaQuestion(null)),
   'host-finish-game': () => getArenaHost().then(h => h.adminShowPodium()),
   'host-set-duration': (el, ev, ds) => getArenaHost().then(h => h.adminSetArenaDuration(ds.duration)),
+  'admin-set-arena-team-mode': (el, ev, ds) => getArenaHost().then(h => h.adminSetArenaTeamMode(ds.teamMode || el?.value || 'off')),
   'host-toggle-streak-bonus': () => getArenaHost().then(h => h.adminToggleStreakBonus()),
   'host-toggle-sound': () => getArenaHost().then(h => h.adminToggleHostSound()),
   'host-kick-member': (el, ev, ds) => getArenaHost().then(h => h.adminKickArenaMember(ds.mssv)),

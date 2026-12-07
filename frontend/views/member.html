@@ -136,20 +136,20 @@
   </aside>
 
   <!-- ==================== MOBILE TOPBAR (< 768px) ==================== -->
-  <header class="md:hidden sticky top-0 z-30 bg-surface/95 border-b border-hairline px-4 h-14 flex items-center justify-between">
-    <div class="flex items-center gap-2.5">
+  <header class="md:hidden sticky top-0 z-30 bg-surface border-b border-hairline px-3 h-14 flex items-center justify-between gap-2 shadow-xs">
+    <div class="flex items-center gap-2 min-w-0">
       <div class="relative w-8 h-8 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center shrink-0 shadow-sm">
         <img src="./assets/images/logo-clb.png" alt="CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <i class="fa-solid fa-code text-accent text-xs hidden"></i>
         <span class="bht-oct20-corner-flower js-campaign-corner-flower hidden" title="Sự kiện CLB"></span>
       </div>
-      <div>
-        <h1 class="bht-heading-serif text-sm font-semibold text-ink leading-tight">Ban Học Thuật</h1>
-        <p class="text-[10px] text-ink-muted">CLB Tin Học VNUF2</p>
+      <div class="min-w-0">
+        <h1 class="bht-heading-serif text-sm font-semibold text-ink leading-tight truncate whitespace-nowrap">Ban Học Thuật</h1>
+        <p class="text-[10px] text-ink-muted truncate whitespace-nowrap">CLB Tin Học VNUF2</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
       <button id="mobile-return-admin-btn" data-action="return-to-admin-view" class="hidden bht-btn bht-btn-primary bht-btn-xs text-xs font-semibold px-2 py-1 shadow-sm flex items-center gap-1" title="Quay lại Cổng Quản Trị">
         <i class="fa-solid fa-arrow-left text-[10px]"></i>
         <span>Quản trị</span>
@@ -174,7 +174,7 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 border-t border-hairline grid grid-cols-3 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-hairline grid grid-cols-3 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
     <button 
       data-action="switch-member-tab"
       data-tab="dashboard"
@@ -995,7 +995,7 @@
 <!-- Modal Zen Focus Arena (Phòng Thi Tính Giờ & Ôn Luyện Toàn Màn Hình) -->
 <div id="modal-quiz-zen-arena" class="fixed inset-0 z-50 bg-canvas text-ink flex flex-col justify-between hidden animate-fade-in overflow-y-auto overflow-x-hidden max-w-[100vw]">
   <!-- TOP STICKY HEADER -->
-  <header class="sticky top-0 z-30 bg-surface/95 border-b border-hairline px-3 sm:px-8 py-2 sm:py-3 flex flex-col gap-2 shadow-sm w-full">
+  <header class="sticky top-0 z-30 bg-surface border-b border-hairline px-3 sm:px-8 py-2 sm:py-3 flex flex-col gap-2 shadow-sm w-full">
     <div class="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
       <!-- Left: Exit button & Mode tag -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
@@ -1064,7 +1064,7 @@
   </main>
 
   <!-- BOTTOM STICKY NAVIGATION DOCK -->
-  <footer class="sticky bottom-0 z-30 bg-surface/95 border-t border-hairline px-3 sm:px-8 py-2.5 sm:py-3.5 shadow-sm">
+  <footer class="sticky bottom-0 z-30 bg-surface border-t border-hairline px-3 sm:px-8 py-2.5 sm:py-3.5 shadow-sm">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-2 sm:gap-3" id="zen-quiz-footer-dock">
       <!-- Cụm nút chuyển câu Prev / Next / Submit -->
     </div>

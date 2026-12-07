@@ -1,6 +1,12 @@
 # Nhật Ký Thay Đổi (CHANGELOG)
 > Quy tắc: Giữ tối đa **5 phiên bản gần nhất**, mỗi phiên bản **3–5 gạch đầu dòng trọng điểm** để tiết kiệm token.
 
+## `20261207_v240` (07/12/2026) — Nâng Cấp Đấu Trường 2.5D Mobile & Máy Chiếu
+- **Nhân vật & Hiệu ứng (`arenaClassroomTemplates.js`, `arena.css`, `sound.js`):** Thêm 3 linh vật (`cat`, `bot`, `dragon`), phụ kiện Noel/Esport, Hot Streak Aura, biểu đồ A/B/C/D khi Reveal và âm thanh `playStreakChime` / `playDrumroll`.
+- **Admin Máy chiếu (`adminArenaHost.js`, `arenaActions.js`):** Thêm chế độ Đấu Đội (`2 Đội` / `3 Dãy bàn`), danh hiệu phụ Podium, phím tắt điều phối (`Space`, `P`, `B`, `Z`, `1-3`) và lời thoại MC theo sự kiện.
+- **Mobile & UI (`memberArenaClient.js`, `arenaCamera.js`, `member.html`, `admin.html`):** Nâng 4 Reaction, thu nhỏ khung dưới giữ emoji, hiện tên riêng trên bục, ẩn MSSV khi trao giải, sửa nền đặc `bg-surface` & chống nhảy cuộn Mobile.
+- **Kiểm thử:** `npm run verify` đạt `751/751` (`test_core.mjs`) & `31/31` (`test_audit_v22.mjs`).
+
 ## `20261206_v218` (06/12/2026) — Core SQL Sandbox Thuần JS, 5 SVG Mới & Bộ Bài Buổi 6
 - **Core SQL & 3 Block mới (`sqlSandbox.js`, `sqlWorkbench.js`, `tryItSqlBlock.js`, `challengeSqlBlock.js`, `visualSqlFilterBlock.js`, `blockRegistry.js`):** Trình chạy SQL thuần JS (zero WASM/offline 100%), báo lỗi tiếng Việt + kiểm tra `PRIMARY KEY`, chấm `challenge_sql` tự động nhận Xu và mô phỏng lọc/sắp xếp kiểu Excel.
 - **5 SVG mới & 3 bài SQL Buổi 6 (`sceneCanvasBlock.js`, `sql-00`, `sql-01-select-where-insert`, `sql-01-select-join`, `adminVisualLab.js`):** Bổ sung `excel_sheet`, `sql_table`, `primary_key`, `sql_filter`, `sql_join` (26 SVG), đồng bộ `TOP_LABEL_VARIANTS`, mở rộng picker Admin gộp Web + SQL và cập nhật `ke_hoach_hoat_dong_clb.csv`.
@@ -22,10 +28,4 @@
 ## `20261201_v194` (01/12/2026) — Cổng Khóa Xu Theo Buổi & Mini Sân Khấu Tổng Quan
 - **Khóa Xu theo buổi (`memberVisualLab.js`, `supabase/migrations/20261201_vlab_coins_session_gate.sql`):** Chỉ tính Xu Phòng Lab khi buổi học đang mở hoặc đã mở tính điểm, chống cộng điểm sớm.
 - **Mini Sân Khấu Tổng Quan (`memberVisualLab.js`, `member.js`, `member.html`, `styles.css`):** Hiển thị sơ đồ SVG luồng Web/SQL nhẹ (`~3 KB`) ngay trang Tổng quan và lazy-load `lessonPlayer.js`.
-- **Kiểm thử:** `npm run verify` đạt `747/747` (`test_core.mjs`) & `31/31` (`test_audit_v22.mjs`).
-
-## `20261201_v189` (01/12/2026) — Nâng Cấp Phòng Lab: Audio Tour, PDF Viewer, Builder 3 Tab & Cây 3 Tầng
-- **Admin Lab Builder 3 Tab & Cây 3 Tầng (`adminVisualLabBuilder.js`, `adminVisualLab.js`, `visualLabLessons.js`, `lessonPlayer.js`):** Nâng cấp Builder 3 tab đồng bộ 2 chiều, gán nhiều bài Lab theo `lab_problems.session_id` + `sort_order`, hiển thị cây 3 tầng theo buổi học thật và chuyển bài không chớp tắt.
-- **Realtime Dẫn Lớp (`lessonPlayer.js`, `sceneCanvasBlock.js`):** Sửa chế độ `Tự do` không kéo Member, mặc định `Dẫn lớp` cho Admin, và đồng bộ mở hộp Sổ tay chi tiết + chuyển tab bên trong.
-- **Audio-Guided Tour & PDF Notebook (`lessonPlayer.js`, `visualLab.css`, `frontend/assets/audio/`):** Thêm nút `Nghe giới thiệu` đồng bộ mô phỏng cho 6 bài Web (`<lesson_id>-tour.mp3`, `48000 Hz`, `96 kbps`), khung xem `Tài liệu PDF` giữ cache `iframe` không nền mờ và cập nhật `rls_dev_permissive.sql`.
 - **Kiểm thử:** `npm run verify` đạt `747/747` (`test_core.mjs`) & `31/31` (`test_audit_v22.mjs`).

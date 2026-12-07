@@ -8,6 +8,7 @@
   overflow: hidden;
   position: fixed;
   inset: 0;
+  z-index: 45;
   background-color: var(--bg-canvas);
   background-image:
     radial-gradient(circle at 50% 18%, rgba(15, 98, 86, 0.12), transparent 62%),
@@ -654,18 +655,18 @@ html.dark .bht-arena-shell {
 
 /* --- Floating Glass HUDs --- */
 .bht-arena-hud-glass {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.18);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.22);
 }
 
 .dark .bht-arena-hud-glass,
 .bht-arena-shell[data-arena-shell="admin"] .bht-arena-hud-glass {
-  background: rgba(15, 23, 30, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.52);
+  background: rgba(13, 20, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.6);
   color: #f8fafc;
 }
 
@@ -807,6 +808,40 @@ html.dark .bht-arena-shell {
     opacity: 0;
     pointer-events: none;
     transform: translateX(-16px);
+  }
+}
+
+.bht-arena-mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .bht-arena-mascot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .bht-arena-hud-controls {
+    max-height: 52dvh;
+  }
+  .bht-arena-shell:not(.is-controls-open) .bht-arena-hud-controls {
+    max-height: none;
+    padding: 8px 10px;
+  }
+  .bht-arena-shell:not(.is-controls-open) .bht-arena-dock-collapsible {
+    display: none !important;
+  }
+  .bht-arena-shell.is-controls-open .bht-dock-label-closed {
+    display: none !important;
+  }
+  .bht-arena-shell:not(.is-controls-open) .bht-dock-label-open {
+    display: none !important;
   }
 }
 
@@ -1424,13 +1459,13 @@ html.dark .bht-arena-shell.is-smooth-mode,
     -webkit-backdrop-filter: none !important;
   }
   .bht-arena-hud-glass {
-    background-color: rgba(255, 255, 255, 0.96);
-    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.14);
+    background: #ffffff !important;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.18);
   }
   .dark .bht-arena-hud-glass,
   .bht-arena-shell[data-arena-shell="admin"] .bht-arena-hud-glass {
-    background-color: rgba(15, 23, 42, 0.95);
-    box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.4);
+    background: #0f171e !important;
+    box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.55);
   }
   .bht-arena-dim-scrim {
     background: rgba(9, 14, 18, 0.72);
@@ -1629,12 +1664,565 @@ html.dark .bht-arena-shell.is-smooth-mode,
   }
 }
 
+/* --- 17c. HOT STREAK AURA, TEAM BATTLE BAR, A/B/C/D CHART, PODIUM AWARDS & 5S URGENCY --- */
+
+/* 1. Hot Streak Aura trên Linh Vật (streak >= 3, GPU-only) */
+.bht-mascot-streak-aura {
+  transform-origin: 40px 37px;
+  will-change: transform, opacity;
+  animation: bhtStreakAuraSpin 6.5s linear infinite;
+}
+
+.bht-mascot-streak-flame {
+  transform-origin: 15px 14px;
+  will-change: transform, opacity;
+  animation: bhtStreakFlamePulse 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes bhtStreakAuraSpin {
+  0% { transform: rotate(0deg); opacity: 0.78; }
+  50% { transform: rotate(180deg); opacity: 1; }
+  100% { transform: rotate(360deg); opacity: 0.78; }
+}
+
+@keyframes bhtStreakFlamePulse {
+  0% { transform: scale(0.92); opacity: 0.88; }
+  100% { transform: scale(1.1); opacity: 1; }
+}
+
+.bht-arena-shell.is-smooth-mode .bht-mascot-streak-aura,
+.bht-arena-shell.is-smooth-mode .bht-mascot-streak-flame {
+  animation: none !important;
+}
+
+/* 2. Team Battle Score Bar (2 Đội / 3 Dãy bàn) */
+.bht-arena-team-bar-wrap {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 24;
+  width: min(760px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.bht-arena-team-bar {
+  pointer-events: auto;
+  display: grid;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 14px;
+}
+
+.bht-arena-team-bar.is-two-teams {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bht-arena-team-bar.is-three-teams {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bht-team-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.bht-team-bar-item.is-my-team {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.bht-team-bar-item.is-leading {
+  background: rgba(245, 158, 11, 0.11);
+}
+
+.bht-team-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.bht-team-bar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.bht-team-bar-name {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bht-team-bar-me-pill {
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(14, 165, 233, 0.22);
+  color: #0284c7;
+  font-size: 9px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.dark .bht-team-bar-me-pill,
+.bht-arena-shell[data-arena-shell="admin"] .bht-team-bar-me-pill {
+  color: #38bdf8;
+}
+
+.bht-team-bar-crown {
+  font-size: 11px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.bht-team-bar-score {
+  margin-left: auto;
+  font-weight: 900;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.bht-team-bar-count {
+  font-size: 10px;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.bht-team-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+}
+
+.bht-team-bar-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  transform-origin: left center;
+  will-change: transform;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3. A/B/C/D Answer Distribution Bar Chart (REVEAL, GPU-only scaleY) */
+.bht-arena-dist-chart {
+  margin-top: 10px;
+  padding: 10px 12px 8px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.bht-arena-question-focus .bht-arena-dist-chart {
+  background: rgba(15, 23, 42, 0.26);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.bht-arena-dist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+
+.bht-arena-dist-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bht-arena-dist-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bht-arena-dist-val {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bht-arena-dist-count {
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.bht-arena-dist-pct {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.bht-arena-dist-track {
+  width: 100%;
+  max-width: 68px;
+  height: 76px;
+  border-radius: 8px 8px 4px 4px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 2px;
+}
+
+.bht-arena-dist-chart.is-compact .bht-arena-dist-track {
+  height: 54px;
+}
+
+.bht-arena-dist-bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px 6px 2px 2px;
+  transform-origin: bottom center;
+  will-change: transform;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: bhtDistBarRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bhtDistBarRise {
+  0% { opacity: 0.3; transform: scaleY(0.05); }
+  100% { opacity: 1; }
+}
+
+.bht-arena-dist-col.is-opt-a .bht-arena-dist-bar { background: #e11d48; }
+.bht-arena-dist-col.is-opt-b .bht-arena-dist-bar { background: #2563eb; }
+.bht-arena-dist-col.is-opt-c .bht-arena-dist-bar { background: #d97706; }
+.bht-arena-dist-col.is-opt-d .bht-arena-dist-bar { background: #059669; }
+
+.bht-arena-dist-col.is-correct .bht-arena-dist-track {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1.5px solid #10b981;
+}
+
+.bht-arena-dist-col.is-correct .bht-arena-dist-bar {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+}
+
+.bht-arena-dist-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.bht-arena-dist-col.is-correct .bht-arena-dist-label {
+  background: #059669;
+  color: #ffffff;
+}
+
+/* 4. Podium Fun Awards (⚡ Thần Tốc Nhất & 🔥 Chuỗi Bất Bại) */
+.bht-podium-awards {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  max-width: 680px;
+  margin: 14px auto 4px;
+}
+
+.bht-podium-award-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  will-change: transform, opacity;
+  animation: bhtPodiumRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.05s both;
+}
+
+.bht-podium-award-card.is-fastest {
+  border-color: rgba(56, 189, 248, 0.52);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(15, 23, 42, 0.78));
+}
+
+.bht-podium-award-card.is-streak {
+  border-color: rgba(245, 158, 11, 0.56);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(15, 23, 42, 0.78));
+}
+
+.bht-podium-award-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bht-podium-award-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+
+.bht-podium-award-card.is-fastest .bht-podium-award-badge {
+  color: #38bdf8;
+}
+
+.bht-podium-award-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.bht-podium-award-metric {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+/* 5. 5-Second Urgency Visuals (.is-urgent-5s, GPU-only transform/opacity) */
+.bht-mc-urgent-badge {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translate3d(-50%, 4px, 0) scale(0.86);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #e11d48, #f59e0b);
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  z-index: 4;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.bht-arena-shell.is-urgent-5s .bht-mc-urgent-badge {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  animation: bhtUrgentBadgePulse 0.6s ease-in-out infinite alternate;
+}
+
+.bht-arena-shell.is-urgent-5s .bht-panda-teacher-svg {
+  animation: bht-panda-cheer 0.42s ease-in-out infinite alternate;
+}
+
+.bht-arena-question-focus {
+  position: relative;
+}
+
+.bht-arena-question-focus::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2.5px solid rgba(244, 63, 94, 0.9);
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.bht-arena-shell.is-urgent-5s .bht-arena-question-focus::before {
+  animation: bhtUrgentFramePulse 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes bhtUrgentBadgePulse {
+  0% { transform: translate3d(-50%, 0, 0) scale(0.96); opacity: 0.9; }
+  100% { transform: translate3d(-50%, -2px, 0) scale(1.06); opacity: 1; }
+}
+
+@keyframes bhtUrgentFramePulse {
+  0% { opacity: 0.25; }
+  100% { opacity: 0.95; }
+}
+
+/* 6. Admin Laptop Projector Polish ([data-arena-shell="admin"]) */
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-team-bar {
+  padding: 9px 14px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-team-bar-head {
+  font-size: 13.5px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-team-bar-score {
+  font-size: 15px;
+  color: #fbbf24;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-team-bar-track {
+  height: 7px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-dist-track {
+  height: 96px;
+  max-width: 82px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-dist-chart.is-compact .bht-arena-dist-track {
+  height: 72px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-dist-count {
+  font-size: 16px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-dist-pct {
+  font-size: 12px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-dist-label {
+  font-size: 13px;
+  padding: 3px 12px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-podium-award-name {
+  font-size: 15px;
+}
+
+.bht-arena-shell[data-arena-shell="admin"] .bht-podium-award-metric {
+  font-size: 12.5px;
+}
+
+.bht-arena-kbd-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.bht-arena-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+/* 7. Mobile < 768px Polish (Thumb-friendly 2x2 answers, 1-row 4-reaction bar, compact 1-line Team Bar) */
+@media (max-width: 767px) {
+  .bht-arena-team-bar-wrap {
+    top: 48px;
+    width: calc(100vw - 12px);
+  }
+  .bht-arena-team-bar {
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: 11px;
+  }
+  .bht-team-bar-item {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .bht-team-bar-head {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .bht-team-bar-score {
+    font-size: 11px;
+  }
+  .bht-team-bar-me-pill {
+    display: none;
+  }
+  .bht-team-bar-track {
+    height: 3px;
+  }
+  .bht-arena-shell.has-team-mode .bht-arena-stage {
+    padding-top: 86px;
+  }
+  .bht-arena-shell.has-team-mode .bht-arena-question-focus-wrap {
+    padding-top: 84px;
+  }
+  /* Thumb-friendly 2x2 answer buttons on 360px-430px screens */
+  .bht-arena-question-focus button[data-action="select-arena-choice"],
+  .bht-arena-question-focus .bht-arena-choice-btn,
+  .bht-arena-question-focus button[data-action="member-submit-arena-answer"],
+  .bht-arena-question-focus .bht-arena-answer-btn {
+    min-height: 68px;
+    padding: 10px 10px;
+    touch-action: manipulation;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  /* Compact 4-button reaction bar on 1 row */
+  .bht-arena-reaction-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .bht-arena-reaction-bar button[data-action="member-send-arena-reaction"] {
+    min-height: 40px;
+    padding: 4px 6px;
+    justify-content: center;
+    min-width: 0;
+    touch-action: manipulation;
+  }
+  .bht-arena-dist-cols {
+    gap: 6px;
+  }
+  .bht-arena-dist-track,
+  .bht-arena-dist-chart.is-compact .bht-arena-dist-track {
+    height: 46px;
+  }
+  .bht-podium-awards {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .bht-mascot-streak-aura,
+  .bht-mascot-streak-flame {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bht-arena-shell,
   .bht-arena-stage,
   .bht-panda-idle,
   .bht-panda-asking,
   .bht-panda-cheer,
+  .bht-arena-shell.is-urgent-5s .bht-panda-teacher-svg,
+  .bht-mc-urgent-badge,
+  .bht-arena-question-focus::before,
+  .bht-mascot-streak-aura,
+  .bht-mascot-streak-flame,
+  .bht-arena-dist-bar,
+  .bht-podium-award-card,
   .bht-answer-bubble,
   .bht-answer-bubble.is-flipped,
   .bht-answer-bubble.is-correct-float,
@@ -1661,7 +2249,10 @@ html.dark .bht-arena-shell.is-smooth-mode,
   .bht-desk-seat,
   .bht-arena-hud-leaderboard,
   .bht-arena-lb-countdown-bar,
-  .bht-arena-dim-scrim {
+  .bht-arena-dim-scrim,
+  .bht-team-bar-fill,
+  .bht-arena-dist-bar,
+  .bht-mc-urgent-badge {
     transition: none !important;
   }
 }

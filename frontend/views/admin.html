@@ -164,20 +164,20 @@
   </aside>
 
   <!-- ==================== MOBILE TOPBAR (< 768px) ==================== -->
-  <header class="md:hidden sticky top-0 z-30 bg-surface/95 border-b border-hairline px-4 h-14 flex items-center justify-between">
-    <div class="flex items-center gap-2">
+  <header class="md:hidden sticky top-0 z-30 bg-surface border-b border-hairline px-3 h-14 flex items-center justify-between gap-2 shadow-xs">
+    <div class="flex items-center gap-2 min-w-0">
       <div class="relative w-8 h-8 rounded-full bg-surface p-0.5 border border-hairline flex items-center justify-center shrink-0 shadow-sm">
         <img src="./assets/images/logo-clb.png" alt="Admin Portal - CLB Tin Học VNUF2" class="w-full h-full object-contain rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <i class="fa-solid fa-crown text-accent text-xs hidden"></i>
         <span class="bht-oct20-corner-flower js-campaign-corner-flower hidden" title="Sự kiện CLB"></span>
       </div>
-      <div>
-        <h1 class="bht-heading-serif text-sm font-semibold text-ink leading-tight">Admin Portal</h1>
-        <p class="text-[10px] text-ink-muted">Ban Học Thuật VNUF2</p>
+      <div class="min-w-0">
+        <h1 class="bht-heading-serif text-sm font-semibold text-ink leading-tight truncate whitespace-nowrap">Admin Portal</h1>
+        <p class="text-[10px] text-ink-muted truncate whitespace-nowrap">Ban Học Thuật VNUF2</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-1">
+    <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
       <button data-action="switch-to-member-view" class="bht-btn bht-btn-ghost bht-btn-icon text-xs text-accent" title="Xem vai trò Thành viên">
         <i class="fa-solid fa-eye"></i>
       </button>
@@ -197,7 +197,7 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 border-t border-hairline grid grid-cols-5 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-hairline grid grid-cols-5 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
     <button 
       data-action="switch-admin-tab"
       data-tab="submissions"

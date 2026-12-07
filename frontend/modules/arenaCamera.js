@@ -493,6 +493,14 @@ export function syncArenaCameraDom(role = 'member') {
     let startCamY = 0;
     let maxDist = 0;
 
+    viewportEl.addEventListener('click', (ev) => {
+      if (!isMobileArenaViewport()) return;
+      if (ev.target && ev.target.closest && ev.target.closest('[data-arena-no-pan]')) return;
+      if (state.isControlsOpen) {
+        setArenaControlsOpen(key, false);
+      }
+    });
+
     viewportEl.addEventListener('pointerdown', (ev) => {
       if (isMobileArenaViewport()) return;
       if (ev.button !== undefined && ev.button !== 0) return;
