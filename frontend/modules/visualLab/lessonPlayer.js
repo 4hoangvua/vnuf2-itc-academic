@@ -9,6 +9,7 @@
 // ====================================================================
 
 import { escapeHTML, showToast } from '../../utils/dom.js';
+import { syncTabGroupIndicator, animateFilterSwap } from '../ui.js';
 import { getRelatedLessonsForTopic, getLessonModeSteps, buildSessionCourseTree, getLabProblemMeta } from '../../services/visualLabLessons.js';
 import { mountBlock } from './blockRegistry.js';
 
@@ -380,18 +381,21 @@ export function createLessonPlayer(rootEl, options = {}) {
           </span>
         </div>
 
-        <nav class="bht-dts-mode-bar" aria-label="Chế độ phòng Lab">
-          <button type="button" class="bht-dts-mode-btn js-dts-mode-btn" data-mode="learn">
+        <nav class="bht-dts-mode-bar bht-tab-group js-dts-mode-bar" aria-label="Chế độ phòng Lab">
+          <button type="button" class="bht-dts-mode-btn bht-tab-btn js-dts-mode-btn" data-mode="learn">
             <i class="fa-solid fa-book-open"></i>
             <span>Học trực quan</span>
+            <span class="bht-dts-mode-count">${getLessonModeSteps(lesson, 'learn').length}</span>
           </button>
-          <button type="button" class="bht-dts-mode-btn js-dts-mode-btn" data-mode="practice">
+          <button type="button" class="bht-dts-mode-btn bht-tab-btn js-dts-mode-btn" data-mode="practice">
             <i class="fa-solid fa-code"></i>
             <span>Thực hành</span>
+            <span class="bht-dts-mode-count">${getLessonModeSteps(lesson, 'practice').length}</span>
           </button>
-          <button type="button" class="bht-dts-mode-btn js-dts-mode-btn" data-mode="design_lab">
+          <button type="button" class="bht-dts-mode-btn bht-tab-btn js-dts-mode-btn" data-mode="design_lab">
             <i class="fa-solid fa-sliders"></i>
             <span>Thử nghiệm</span>
+            <span class="bht-dts-mode-count">${getLessonModeSteps(lesson, 'design_lab').length}</span>
           </button>
         </nav>
 
@@ -674,6 +678,7 @@ export function createLessonPlayer(rootEl, options = {}) {
   const simLabelEl = rootEl.querySelector('.js-vlab-sim-label');
   const broadcastStepBtn = rootEl.querySelector('.js-vlab-broadcast-step');
   const syncBtns = Array.from(rootEl.querySelectorAll('.js-vlab-sync-btn'));
+  const modeBarEl = rootEl.querySelector('.js-dts-mode-bar');
   const modeBtns = Array.from(rootEl.querySelectorAll('.js-dts-mode-btn'));
   const gridEl = rootEl.querySelector('.bht-dts-grid');
   const toggleTreeBtn = rootEl.querySelector('.js-dts-toggle-tree');
@@ -777,8 +782,17 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
 
     modeBtns.forEach((btn) => {
-      btn.classList.toggle('is-active', btn.getAttribute('data-mode') === activeMode);
+      const isAct = btn.getAttribute('data-mode') === activeMode;
+      btn.classList.toggle('is-active', isAct);
+      btn.classList.toggle('active', isAct);
     });
+    if (modeBarEl) {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => syncTabGroupIndicator(modeBarEl, { scrollActive: true }));
+      } else {
+        syncTabGroupIndicator(modeBarEl, { scrollActive: true });
+      }
+    }
 
     if (stepperEl) {
       const totalSteps = modeSteps.length;
@@ -1038,6 +1052,7 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
     persistProgress();
     renderCurrentStep();
+    animateFilterSwap(stageEl);
 
     if (!modeOptions.fromRemote && !modeOptions.silent && computeEffectiveRole() === 'admin') {
       emitRemotePayload({ type: 'mode_change' });
@@ -1100,6 +1115,7 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
     persistProgress();
     renderCurrentStep();
+    animateFilterSwap(stageEl);
 
     if (!navOptions.fromRemote && !navOptions.silent && computeEffectiveRole() === 'admin') {
       emitRemotePayload({ type: 'step_change' });
@@ -1576,7 +1592,7 @@ export function createLessonPlayer(rootEl, options = {}) {
       if (backBtn) backBtn.removeEventListener('click', onBackClick);
       modeBtns.forEach((b) => b.removeEventListener('click', onModeBtnClick));
       syncBtns.forEach((b) => b.removeEventListener('click', onSyncModeBtnClick));
-      rootEl.innerHTML = '';
+      rootEl.replaceChildren();
     }
   };
 }

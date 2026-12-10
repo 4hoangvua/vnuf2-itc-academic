@@ -46,7 +46,7 @@ export function renderRoadmapMapHtml(optionsOrSessions = {}, userOrMssv = null) 
   const cleanMssv = (user && user.mssv) ? String(user.mssv).trim().toUpperCase() : '';
 
   // Sắp xếp các buổi học theo thứ tự thời gian tăng dần để vẽ lộ trình từ đầu đến cuối
-  const sortedSessions = [...sessions].sort((a, b) => {
+  const sortedSessions = sessions.toSorted((a, b) => {
     const dateA = a.session_date || '';
     const dateB = b.session_date || '';
     return String(dateA).localeCompare(String(dateB));

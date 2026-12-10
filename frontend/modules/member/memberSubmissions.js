@@ -120,7 +120,7 @@ export function openSubmitModal(taskId) {
   const filesList = document.getElementById('selected-files-list');
   if (filesList) {
     filesList.classList.add('hidden');
-    filesList.innerHTML = '';
+    filesList.replaceChildren();
   }
 
   const nameDisplay = document.getElementById('file-chosen-name') || document.getElementById('submit-file-name');
@@ -212,7 +212,7 @@ function renderSelectedFilesUI() {
 
   if (currentSelectedFiles.length === 0) {
     listContainer.classList.add('hidden');
-    listContainer.innerHTML = '';
+    listContainer.replaceChildren();
     if (display) {
       display.innerHTML = 'Bấm hoặc kéo thả các tệp vào đây';
     }

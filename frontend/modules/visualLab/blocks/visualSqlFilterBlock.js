@@ -323,7 +323,7 @@ export function mount(container, config = {}, context = {}) {
       filterBtns.forEach((b) => b.removeEventListener('click', handleFilterClick));
       sortBtns.forEach((b) => b.removeEventListener('click', handleSortClick));
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

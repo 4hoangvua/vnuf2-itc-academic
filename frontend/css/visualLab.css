@@ -1355,6 +1355,7 @@ body.bht-vlab-pdf-open .bht-vlab-shell * {
 .bht-iso-tone-blue { --iso-top: #dbeafe; --iso-side: #bfdbfe; --iso-dark: #93c5fd; --iso-stroke: #2563eb; --iso-ink: #1e3a8a; }
 .bht-iso-tone-amber { --iso-top: #ffedd5; --iso-side: #fed7aa; --iso-dark: #fdba74; --iso-stroke: #d97706; --iso-ink: #7c2d12; }
 .bht-iso-tone-teal { --iso-top: #ccfbf1; --iso-side: #99f6e4; --iso-dark: #5eead4; --iso-stroke: #0f766e; --iso-ink: #134e4a; }
+.bht-iso-tone-emerald { --iso-top: #dcfce7; --iso-side: #bbf7d0; --iso-dark: #86efac; --iso-stroke: #15803d; --iso-ink: #14532d; }
 .bht-iso-tone-violet { --iso-top: #ede9fe; --iso-side: #ddd6fe; --iso-dark: #c4b5fd; --iso-stroke: #7c3aed; --iso-ink: #4c1d95; }
 
 .bht-stage-canvas {
@@ -1438,6 +1439,7 @@ html.dark .bht-dts-iso-svg {
 html.dark .bht-iso-tone-blue { --iso-top: #234673; --iso-side: #1a3558; --iso-dark: #132844; --iso-stroke: #60a5fa; --iso-ink: #f8fafc; }
 html.dark .bht-iso-tone-amber { --iso-top: #5c3a18; --iso-side: #472c12; --iso-dark: #36200c; --iso-stroke: #fbbf24; --iso-ink: #fef3c7; }
 html.dark .bht-iso-tone-teal { --iso-top: #155e59; --iso-side: #104945; --iso-dark: #0b3734; --iso-stroke: #2dd4bf; --iso-ink: #f0fdfa; }
+html.dark .bht-iso-tone-emerald { --iso-top: #14532d; --iso-side: #166534; --iso-dark: #052e16; --iso-stroke: #4ade80; --iso-ink: #f0fdf4; }
 html.dark .bht-iso-tone-violet { --iso-top: #442f73; --iso-side: #342359; --iso-dark: #271a44; --iso-stroke: #a78bfa; --iso-ink: #f5f3ff; }
 
 .bht-dts-iso-stage.is-fullscreen {
@@ -1467,22 +1469,95 @@ html.dark .bht-iso-tone-violet { --iso-top: #442f73; --iso-side: #342359; --iso-
 }
 
 @keyframes bht-wire-flow {
-  to {
-    stroke-dashoffset: -28;
+  from {
+    stroke-dashoffset: 0;
   }
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes bht-led-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes bht-node-pulse {
+  0% { opacity: 0.42; transform: scale(0.92); }
+  70% { opacity: 0; transform: scale(1.26); }
+  100% { opacity: 0; transform: scale(1.26); }
+}
+
+.bht-iso-wire-glow {
+  stroke: var(--bht-wire-color, #0f766e);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.bht-scene-edge.is-active .bht-iso-wire-glow {
+  opacity: 0.16;
+}
+
+.bht-scene-edge[data-direction="two_way"].is-active .bht-iso-wire-glow {
+  stroke: #f59e0b;
 }
 
 .bht-iso-wire-base {
   stroke: var(--bht-wire-muted, #64748b);
-  stroke-width: 1.4;
+  stroke-width: 1.5;
   stroke-linecap: round;
   opacity: 0.85;
 }
 
 .bht-scene-edge.is-active .bht-iso-wire-base {
   stroke: var(--bht-wire-color, #0f766e);
-  stroke-width: 1.8;
-  opacity: 1;
+  stroke-width: 2;
+  opacity: 0.95;
+}
+
+.bht-iso-wire-flow {
+  stroke: #2dd4bf;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 8 12;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bht-scene-edge.is-active .bht-iso-wire-flow {
+  opacity: 0.95;
+  animation: bht-wire-flow 0.85s linear infinite;
+}
+
+.bht-scene-edge[data-direction="two_way"].is-active .bht-iso-wire-flow {
+  stroke: #f59e0b;
+  animation: bht-wire-flow 0.75s linear infinite;
+}
+
+.bht-dts-iso-stage.is-paused .bht-iso-wire-flow,
+.bht-dts-iso-stage.is-paused .bht-iso-led,
+.bht-dts-iso-stage.is-paused .bht-node-pulse-ring {
+  animation-play-state: paused;
+}
+
+.bht-iso-led {
+  animation: bht-led-blink 1.8s ease-in-out infinite;
+}
+
+.bht-iso-led.is-delay-1 { animation-delay: 0.55s; }
+.bht-iso-led.is-delay-2 { animation-delay: 1.1s; }
+
+.bht-node-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.bht-dts-iso-node.is-active .bht-node-pulse-ring {
+  animation: bht-node-pulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .js-scene-edge-label.is-muted,
@@ -1496,8 +1571,11 @@ html.dark .bht-iso-tone-violet { --iso-top: #442f73; --iso-side: #342359; --iso-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bht-iso-wire-base {
-    animation: none;
+  .bht-iso-wire-base,
+  .bht-iso-wire-flow,
+  .bht-iso-led,
+  .bht-node-pulse-ring {
+    animation: none !important;
   }
 }
 
@@ -2550,6 +2628,33 @@ body.presenter-mode .bht-vlab-presenter-exit-fab {
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
+dialog.bht-vlab-expand-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(64rem, calc(100vw - 1.5rem));
+  max-width: 100%;
+  height: 88vh;
+  max-height: 88vh;
+  margin: auto;
+  overflow: visible;
+}
+
+dialog.bht-vlab-expand-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.bht-vlab-expand-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.bht-vlab-expand-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 .bht-vlab-modal-card {
   animation: bht-vlab-modal-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -2786,4 +2891,220 @@ body.presenter-mode .bht-vlab-presenter-exit-fab {
 
 .bht-lesson-player p + p {
   margin-top: 0.75rem;
+}
+
+/* ====================================================================
+   PREMIUM LINEAR / VERCEL TECHNICAL STUDIO LAYER (PHẦN 1)
+   ==================================================================== */
+.bht-dts-topbar {
+  background-color: var(--surface-glass-bg, var(--bg-surface));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: var(--surface-glass-border, var(--border-subtle));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+html.dark .bht-dts-topbar {
+  box-shadow: 0 4px 18px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.bht-dts-studio-name {
+  letter-spacing: -0.015em;
+}
+
+.bht-dts-mode-bar.bht-tab-group {
+  border-radius: 0.6875rem;
+  padding: 0.25rem;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+html.dark .bht-dts-mode-bar.bht-tab-group {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.bht-dts-mode-bar .bht-tab-indicator {
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--accent-base) 26%, var(--border-subtle));
+  box-shadow: 0 2px 8px -2px rgba(15, 98, 86, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+html.dark .bht-dts-mode-bar .bht-tab-indicator {
+  background-color: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--accent-base) 42%, var(--border-strong));
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.bht-dts-mode-bar.has-tab-indicator .bht-dts-mode-btn.is-active,
+.bht-dts-mode-bar.has-tab-indicator .bht-dts-mode-btn.active {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--accent-base);
+}
+html.dark .bht-dts-mode-bar.has-tab-indicator .bht-dts-mode-btn.is-active,
+html.dark .bht-dts-mode-bar.has-tab-indicator .bht-dts-mode-btn.active {
+  color: #34d399;
+}
+
+.bht-dts-mode-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 9999px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background-color: color-mix(in srgb, var(--text-muted) 12%, transparent);
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.bht-dts-mode-btn.is-active .bht-dts-mode-count {
+  background-color: color-mix(in srgb, var(--accent-base) 14%, transparent);
+  color: var(--accent-base);
+}
+html.dark .bht-dts-mode-btn.is-active .bht-dts-mode-count {
+  background-color: rgba(52, 211, 153, 0.18);
+  color: #34d399;
+}
+
+/* Studio Cards: Hairline Highlight & Crisp Technical Surfaces */
+.bht-dts-sidebar,
+.bht-dts-stage-card,
+.bht-dts-timeline-card,
+.bht-dts-inspector-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html.dark .bht-dts-sidebar,
+html.dark .bht-dts-stage-card,
+html.dark .bht-dts-timeline-card,
+html.dark .bht-dts-inspector-card {
+  box-shadow: 0 6px 22px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Course Tree Active Accent Bar */
+.bht-dts-tree-item {
+  position: relative;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out-expo);
+}
+.bht-dts-tree-item:hover:not(.is-active) {
+  transform: translateX(2px);
+}
+.bht-dts-tree-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  width: 3px;
+  border-radius: 0 9999px 9999px 0;
+  background-color: var(--accent-base);
+}
+
+/* Isometric Stage Canvas & Legend Polish */
+.bht-dts-iso-wrap {
+  background-image: radial-gradient(color-mix(in srgb, var(--accent-base) 12%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+html.dark .bht-dts-iso-wrap {
+  background-image: radial-gradient(rgba(52, 211, 153, 0.1) 1px, transparent 1px);
+}
+
+.bht-dts-legend {
+  background-color: var(--surface-glass-bg, var(--bg-surface));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.625rem;
+}
+
+/* Timeline Step Node Active Halo (giữ nền đục cho .is-done theo quy chuẩn) */
+.bht-dts-timeline-node .bht-dts-node-dot {
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.bht-dts-timeline-node.is-active .bht-dts-node-dot {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px var(--accent-glow);
+}
+.bht-dts-timeline-rail-fill {
+  transition: width 320ms var(--ease-out-expo);
+}
+
+/* Step Inspector: Key Idea Callout & Tabular Metrics */
+.bht-vlab-takeaway {
+  border-left: 3px solid var(--accent-base);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-base) 8%, var(--bg-subtle)) 0%, var(--bg-subtle) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+html.dark .bht-vlab-takeaway {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.bht-dts-metric-card {
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out-expo);
+}
+.bht-dts-metric-card:hover {
+  border-color: color-mix(in srgb, var(--accent-base) 38%, var(--border-subtle));
+  transform: translateY(-1px);
+}
+
+/* Practice & Design Lab Blocks: Browser Frame, Editor, Test Cases, Snippets */
+.bht-vlab-browser-frame {
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+html.dark .bht-vlab-browser-frame {
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+}
+
+.bht-vlab-browser-chrome {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-subtle) 85%, var(--bg-surface)) 0%, var(--bg-subtle) 100%);
+}
+
+.bht-vlab-code-textarea:focus {
+  border-color: var(--accent-base);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.bht-vlab-snippet-chip,
+.bht-vlab-toggle-btn {
+  transition: transform var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.bht-vlab-snippet-chip:active,
+.bht-vlab-toggle-btn:active {
+  transform: scale(0.97);
+}
+.bht-vlab-snippet-chip:hover {
+  border-color: color-mix(in srgb, var(--accent-base) 45%, var(--border-subtle));
+  background-color: color-mix(in srgb, var(--accent-base) 8%, var(--bg-surface));
+}
+
+.bht-vlab-testcase-item {
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.bht-vlab-testcase-item.is-pass {
+  border-color: color-mix(in srgb, var(--status-ok-text) 35%, transparent);
+}
+.bht-vlab-testcase-item.is-fail {
+  border-color: color-mix(in srgb, var(--status-err-text) 35%, transparent);
+}
+
+/* Expand Modal Studio Polish */
+.bht-vlab-expand-dialog {
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.38);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bht-dts-tree-item,
+  .bht-dts-timeline-node .bht-dts-node-dot,
+  .bht-dts-timeline-rail-fill,
+  .bht-dts-metric-card,
+  .bht-vlab-snippet-chip,
+  .bht-vlab-toggle-btn {
+    transition: none !important;
+    transform: none !important;
+  }
 }

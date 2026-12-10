@@ -161,7 +161,7 @@ export function diffRenderList(container, items, keyField, renderFn) {
   if (!rootEl) return;
 
   if (!items || items.length === 0) {
-    rootEl.innerHTML = '';
+    rootEl.replaceChildren();
     return;
   }
 
@@ -249,7 +249,7 @@ export function patchHTML(container, newHtml) {
 
   const htmlStr = String(newHtml || '').trim();
   if (!htmlStr) {
-    if (rootEl.innerHTML !== '') rootEl.innerHTML = '';
+    if (rootEl.hasChildNodes()) rootEl.replaceChildren();
     return;
   }
 
@@ -495,6 +495,8 @@ export function attachFormDelegation(container, formActionMap) {
 // ĐIỀU KHIỂN THÔNG BÁO LỖI FORM CHUYÊN DỤNG (DEDICATED FORM VALIDATION ERRORS)
 // --------------------------------------------------------------------
 
+const inputShakeTimers = new WeakMap();
+
 /**
  * Hiển thị lỗi form riêng biệt (Dedicated Form Error Alert)
  * Thay thế hoàn toàn popup tooltip tự động mặc định của trình duyệt.
@@ -504,7 +506,10 @@ export function attachFormDelegation(container, formActionMap) {
  * @param {HTMLElement|string} [invalidInput] Phần tử input bị lỗi để highlight và focus
  */
 export function showFormError(form, message, invalidInput = null) {
-  const formEl = typeof form === 'string' ? (document.getElementById(form) || $(form)) : form;
+  const hasDoc = typeof document !== 'undefined';
+  const formEl = typeof form === 'string'
+    ? (hasDoc ? (document.getElementById(form) || $(form)) : null)
+    : form;
   if (!formEl) return;
 
   // 1. Tìm hoặc tạo khối thông báo lỗi riêng biệt cho Form
@@ -513,7 +518,7 @@ export function showFormError(form, message, invalidInput = null) {
 
   if (errBox) {
     errMsg = errBox.querySelector('.js-error-msg, [id$="-error-msg"]') || errBox;
-  } else {
+  } else if (hasDoc && typeof document.createElement === 'function') {
     // Tự động tạo khối thông báo lỗi chuẩn BHT nếu form chưa có sẵn
     errBox = document.createElement('div');
     errBox.className = 'bht-form-error-alert js-form-error mb-3';
@@ -528,22 +533,42 @@ export function showFormError(form, message, invalidInput = null) {
   if (errMsg) {
     errMsg.textContent = message;
   }
-  errBox.classList.remove('hidden');
+  if (errBox) {
+    errBox.classList.remove('hidden');
+    // Re-trigger error alert entrance animation smoothly
+    if (errBox.style) {
+      errBox.style.animation = 'none';
+      void errBox.offsetWidth;
+      errBox.style.animation = '';
+    }
+  }
 
   // 2. Highlight trường nhập liệu bị lỗi (nếu có)
-  const inputEl = typeof invalidInput === 'string' 
-    ? (document.getElementById(invalidInput) || formEl.querySelector(invalidInput)) 
+  const inputEl = typeof invalidInput === 'string'
+    ? ((hasDoc ? document.getElementById(invalidInput) : null) || formEl.querySelector(invalidInput))
     : invalidInput;
 
   if (inputEl) {
     inputEl.classList.add('has-error');
+    // Tactile shake feedback (remove -> reflow -> add -> auto-remove after 320ms)
+    const prevShakeTimer = inputShakeTimers.get(inputEl);
+    if (prevShakeTimer) clearTimeout(prevShakeTimer);
+    inputEl.classList.remove('bht-input-shake');
+    void inputEl.offsetWidth;
+    inputEl.classList.add('bht-input-shake');
+    const shakeTimer = setTimeout(() => {
+      inputEl.classList.remove('bht-input-shake');
+      inputShakeTimers.delete(inputEl);
+    }, 320);
+    inputShakeTimers.set(inputEl, shakeTimer);
+
     try {
       inputEl.focus();
     } catch (_) {}
 
     // Tự động xóa lỗi ngay khi người dùng bắt đầu nhập / sửa giá trị
     const clearHandler = () => {
-      inputEl.classList.remove('has-error');
+      inputEl.classList.remove('has-error', 'bht-input-shake');
       if (errBox) errBox.classList.add('hidden');
       inputEl.removeEventListener('input', clearHandler);
       inputEl.removeEventListener('change', clearHandler);
@@ -558,63 +583,175 @@ export function showFormError(form, message, invalidInput = null) {
  * @param {HTMLFormElement|string} form Form phần tử hoặc Selector / ID
  */
 export function clearFormError(form) {
-  const formEl = typeof form === 'string' ? (document.getElementById(form) || $(form)) : form;
+  const hasDoc = typeof document !== 'undefined';
+  const formEl = typeof form === 'string'
+    ? (hasDoc ? (document.getElementById(form) || $(form)) : null)
+    : form;
   if (!formEl) return;
 
   const errBoxes = formEl.querySelectorAll('.js-form-error, [id$="-error"], [id$="-error-alert"]');
   errBoxes.forEach(b => b.classList.add('hidden'));
 
-  const inputs = formEl.querySelectorAll('.has-error');
-  inputs.forEach(i => i.classList.remove('has-error'));
+  const inputs = formEl.querySelectorAll('.has-error, .bht-input-shake');
+  inputs.forEach(i => i.classList.remove('has-error', 'bht-input-shake'));
 }
 
 // --------------------------------------------------------------------
-// ĐIỀU KHIỂN TOAST THÔNG BÁO TOÀN CỤC
+// ĐIỀU KHIỂN TOAST THÔNG BÁO TOÀN CỤC (PREMIUM TOAST STACK - MAX 3)
 // --------------------------------------------------------------------
 
-let toastTimeout = null;
+const MAX_ACTIVE_TOASTS = 3;
+const TOAST_LEAVE_MS = 200;
+const toastStateMap = new WeakMap();
+
+const TOAST_ICON_MAP = {
+  success: 'fa-circle-check text-ok',
+  error: 'fa-circle-exclamation text-err',
+  warning: 'fa-triangle-exclamation text-warn',
+  info: 'fa-circle-info text-accent'
+};
+
+function dismissToastItem(toastEl) {
+  if (!toastEl || toastEl.classList.contains('is-leaving')) return;
+  const state = toastStateMap.get(toastEl);
+  if (state && state.timerId) {
+    clearTimeout(state.timerId);
+    state.timerId = null;
+  }
+  toastEl.classList.remove('is-entering');
+  toastEl.classList.add('is-leaving');
+  setTimeout(() => {
+    if (toastEl.parentNode) {
+      toastEl.remove();
+    }
+  }, TOAST_LEAVE_MS);
+}
 
 /**
- * Hiển thị thông báo Toast nổi (Floating Toast)
+ * Hiển thị thông báo Toast nổi dạng Stack (tối đa 3 toast cùng lúc)
+ * Tương thích ngược 100% với showToast(msg, type, 4000) và hỗ trợ showToast(msg, type, { duration, title })
  * @param {string} message Nội dung thông báo
  * @param {'info'|'success'|'warning'|'error'} [type='info'] Loại thông báo
- * @param {number} [duration=4000] Thời gian hiển thị (mili-giây)
+ * @param {number|{duration?: number, title?: string}} [durationOrOptions=4000] Thời gian hiển thị (ms) hoặc tùy chọn
  */
-export function showToast(message, type = 'info', duration = 4000) {
-  const toast = $('#global-toast');
-  const text = $('#global-toast-text');
-  const icon = $('#global-toast-icon');
-  if (!toast || !text || !icon) return;
+export function showToast(message, type = 'info', durationOrOptions = 4000) {
+  if (typeof document === 'undefined') return;
+  const container = $('#global-toast');
+  if (!container) return;
 
-  text.textContent = message;
-
-  // Cấu hình icon và màu sắc theo Tokens
-  icon.className = 'text-base flex-shrink-0 ';
-  if (type === 'success') {
-    icon.className += 'fa-solid fa-circle-check text-ok';
-  } else if (type === 'error') {
-    icon.className += 'fa-solid fa-circle-exclamation text-err';
-  } else if (type === 'warning') {
-    icon.className += 'fa-solid fa-triangle-exclamation text-warn';
-  } else {
-    icon.className += 'fa-solid fa-circle-info text-accent';
+  let duration = 4000;
+  let title = '';
+  if (typeof durationOrOptions === 'object' && durationOrOptions !== null) {
+    if (typeof durationOrOptions.duration === 'number' && !Number.isNaN(durationOrOptions.duration)) {
+      duration = durationOrOptions.duration;
+    }
+    if (durationOrOptions.title) {
+      title = String(durationOrOptions.title);
+    }
+  } else if (typeof durationOrOptions === 'number' && !Number.isNaN(durationOrOptions)) {
+    duration = durationOrOptions;
   }
 
-  toast.classList.remove('opacity-0', 'translate-y-8', 'pointer-events-none');
-  toast.classList.add('opacity-100', 'translate-y-0');
+  const safeType = Object.prototype.hasOwnProperty.call(TOAST_ICON_MAP, type) ? type : 'info';
+  const iconClass = TOAST_ICON_MAP[safeType];
 
-  if (toastTimeout) clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(hideToast, duration);
+  // Nếu đã đạt giới hạn 3 toast đang hoạt động, đóng mượt toast cũ nhất
+  const activeToasts = Array.from(container.querySelectorAll('.bht-toast-item:not(.is-leaving)'));
+  while (activeToasts.length >= MAX_ACTIVE_TOASTS) {
+    const oldest = activeToasts.shift();
+    dismissToastItem(oldest);
+  }
+
+  const toastEl = document.createElement('div');
+  toastEl.className = `bht-toast-item bht-toast-${safeType} is-entering`;
+  toastEl.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
+
+  const safeTitleHtml = title
+    ? `<div class="text-xs font-semibold text-ink leading-snug mb-0.5">${escapeHTML(title)}</div>`
+    : '';
+  const safeDuration = Math.max(0, Number(duration) || 0);
+  const progressHtml = safeDuration > 0
+    ? `<div class="bht-toast-progress" aria-hidden="true"><div class="bht-toast-progress-bar" style="--toast-duration: ${safeDuration}ms;"></div></div>`
+    : '';
+
+  toastEl.innerHTML = `
+    <i class="fa-solid ${iconClass} text-base flex-shrink-0 mt-0.5" aria-hidden="true"></i>
+    <div class="min-w-0 flex-1">
+      ${safeTitleHtml}
+      <div class="text-xs font-medium leading-relaxed text-ink break-words">${escapeHTML(message)}</div>
+    </div>
+    <button type="button" data-action="hide-toast" class="text-ink-muted hover:text-ink transition-colors ml-1 p-1 flex-shrink-0" title="Đóng" aria-label="Đóng thông báo">
+      <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+    </button>
+    ${progressHtml}
+  `;
+
+  container.appendChild(toastEl);
+
+  if (safeDuration > 0) {
+    const progressBar = toastEl.querySelector('.bht-toast-progress-bar');
+    const state = {
+      timerId: null,
+      remaining: safeDuration,
+      startedAt: Date.now(),
+      isPaused: false
+    };
+    toastStateMap.set(toastEl, state);
+
+    const startTimer = () => {
+      if (toastEl.classList.contains('is-leaving')) return;
+      if (state.remaining <= 0) {
+        dismissToastItem(toastEl);
+        return;
+      }
+      state.isPaused = false;
+      state.startedAt = Date.now();
+      state.timerId = setTimeout(() => {
+        state.timerId = null;
+        dismissToastItem(toastEl);
+      }, state.remaining);
+    };
+
+    const pauseTimer = () => {
+      if (state.isPaused || !state.timerId) return;
+      clearTimeout(state.timerId);
+      state.timerId = null;
+      state.remaining = Math.max(0, state.remaining - (Date.now() - state.startedAt));
+      state.isPaused = true;
+      if (progressBar) progressBar.style.animationPlayState = 'paused';
+    };
+
+    const resumeTimer = () => {
+      if (!state.isPaused || toastEl.classList.contains('is-leaving')) return;
+      if (progressBar) progressBar.style.animationPlayState = 'running';
+      startTimer();
+    };
+
+    toastEl.addEventListener('mouseenter', pauseTimer);
+    toastEl.addEventListener('pointerenter', pauseTimer);
+    toastEl.addEventListener('mouseleave', resumeTimer);
+    toastEl.addEventListener('pointerleave', resumeTimer);
+
+    startTimer();
+  }
 }
 
 /**
- * Ẩn thông báo Toast ngay lập tức
+ * Ẩn thông báo Toast (đóng riêng 1 toast nếu truyền element con, hoặc đóng tất cả nếu không truyền target)
+ * @param {HTMLElement|null} [target=null] Phần tử bên trong toast cần đóng (vd: nút Close)
  */
-export function hideToast() {
-  const toast = $('#global-toast');
-  if (!toast) return;
-  toast.classList.add('opacity-0', 'translate-y-8', 'pointer-events-none');
-  toast.classList.remove('opacity-100', 'translate-y-0');
+export function hideToast(target = null) {
+  if (typeof document === 'undefined') return;
+  if (target && typeof target.closest === 'function') {
+    const item = target.closest('.bht-toast-item');
+    if (item) {
+      dismissToastItem(item);
+      return;
+    }
+  }
+  const container = $('#global-toast');
+  if (!container) return;
+  container.querySelectorAll('.bht-toast-item').forEach(dismissToastItem);
 }
 
 // --------------------------------------------------------------------

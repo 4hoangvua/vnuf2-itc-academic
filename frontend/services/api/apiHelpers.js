@@ -207,6 +207,7 @@ function syncEnvironmentOverridesFromUrl() {
 syncEnvironmentOverridesFromUrl();
 
 let supabaseClientInstance = null;
+let supabaseClientPromise = null;
 let supabaseRefreshPromise = null;
 
 /**
@@ -342,6 +343,7 @@ if (typeof window !== 'undefined') {
           .forEach(k => safeStorage.removeItem(k));
       }
       supabaseClientInstance = null;
+      supabaseClientPromise = null;
     }
     if (activeUrl) safeStorage.setItem('bht_active_env_url', activeUrl);
 
@@ -363,57 +365,65 @@ export async function getSupabaseClient() {
     await ensureValidSupabaseSession();
   }
   if (supabaseClientInstance) return supabaseClientInstance;
+  if (supabaseClientPromise) return supabaseClientPromise;
 
-  await loadLocalEnvOverridesOnce();
+  supabaseClientPromise = (async () => {
+    await loadLocalEnvOverridesOnce();
+    if (supabaseClientInstance) return supabaseClientInstance;
 
-  const url = safeStorage.getItem('bht_supabase_url')
-    || (localEnvConfig && localEnvConfig.SUPABASE_URL)
-    || SUPABASE_CONFIG.DEFAULT_URL;
-  const anonKey = safeStorage.getItem('bht_supabase_anon_key')
-    || (localEnvConfig && localEnvConfig.SUPABASE_ANON_KEY)
-    || SUPABASE_CONFIG.DEFAULT_ANON_KEY;
-  if (url && url !== SUPABASE_CONFIG.DEFAULT_URL) {
-    console.info('[BHT ENV] Đang kết nối Supabase DEV/TEST:', url);
-  }
-
-  if (!url || !anonKey || url.startsWith('YOUR_') || anonKey.startsWith('YOUR_')) return null;
-
-  try {
-    let createClient;
-    if (typeof window !== 'undefined') {
-      const module = await import(/* webpackIgnore: true */ SUPABASE_CONFIG.CDN_URL);
-      createClient = module.createClient;
-    } else {
-      const module = await import('@supabase/supabase-js');
-      createClient = module.createClient;
+    const url = safeStorage.getItem('bht_supabase_url')
+      || (localEnvConfig && localEnvConfig.SUPABASE_URL)
+      || SUPABASE_CONFIG.DEFAULT_URL;
+    const anonKey = safeStorage.getItem('bht_supabase_anon_key')
+      || (localEnvConfig && localEnvConfig.SUPABASE_ANON_KEY)
+      || SUPABASE_CONFIG.DEFAULT_ANON_KEY;
+    if (url && url !== SUPABASE_CONFIG.DEFAULT_URL) {
+      console.info('[BHT ENV] Đang kết nối Supabase DEV/TEST:', url);
     }
-    if (typeof createClient === 'function') {
-      // Nếu đang trỏ sang Project Supabase Test nhưng vẫn dùng GAS Production (chưa có GAS_URL riêng),
-      // không gửi JWT của Production sang Project Test để tránh lỗi PGRST301 (chạy qua quyền anon của rls_dev_permissive.sql).
-      const isDevProjectWithProdGas = url !== SUPABASE_CONFIG.DEFAULT_URL
-        && !(localEnvConfig && localEnvConfig.GAS_URL)
-        && !safeStorage.getItem('bht_api_url');
-      const jwt = isDevProjectWithProdGas ? '' : getSupabaseJwt();
-      const clientOptions = {
-        auth: { persistSession: false }
-      };
-      if (jwt) {
-        clientOptions.global = {
-          headers: {
-            Authorization: `Bearer ${jwt}`
-          }
+
+    if (!url || !anonKey || url.startsWith('YOUR_') || anonKey.startsWith('YOUR_')) return null;
+
+    try {
+      let createClient;
+      if (typeof window !== 'undefined') {
+        const module = await import(/* webpackIgnore: true */ SUPABASE_CONFIG.CDN_URL);
+        createClient = module.createClient;
+      } else {
+        const module = await import('@supabase/supabase-js');
+        createClient = module.createClient;
+      }
+      if (typeof createClient === 'function') {
+        // Nếu đang trỏ sang Project Supabase Test nhưng vẫn dùng GAS Production (chưa có GAS_URL riêng),
+        // không gửi JWT của Production sang Project Test để tránh lỗi PGRST301 (chạy qua quyền anon của rls_dev_permissive.sql).
+        const isDevProjectWithProdGas = url !== SUPABASE_CONFIG.DEFAULT_URL
+          && !(localEnvConfig && localEnvConfig.GAS_URL)
+          && !safeStorage.getItem('bht_api_url');
+        const jwt = isDevProjectWithProdGas ? '' : getSupabaseJwt();
+        const clientOptions = {
+          auth: { persistSession: false }
         };
+        if (jwt) {
+          clientOptions.global = {
+            headers: {
+              Authorization: `Bearer ${jwt}`
+            }
+          };
+        }
+        supabaseClientInstance = createClient(url, anonKey, clientOptions);
+        if (jwt && supabaseClientInstance.realtime && typeof supabaseClientInstance.realtime.setAuth === 'function') {
+          supabaseClientInstance.realtime.setAuth(jwt);
+        }
+        return supabaseClientInstance;
       }
-      supabaseClientInstance = createClient(url, anonKey, clientOptions);
-      if (jwt && supabaseClientInstance.realtime && typeof supabaseClientInstance.realtime.setAuth === 'function') {
-        supabaseClientInstance.realtime.setAuth(jwt);
-      }
-      return supabaseClientInstance;
+    } catch (err) {
+      console.warn('[Supabase CDN Load Error]:', err);
     }
-  } catch (err) {
-    console.warn('[Supabase CDN Load Error]:', err);
-  }
-  return null;
+    return null;
+  })().finally(() => {
+    supabaseClientPromise = null;
+  });
+
+  return supabaseClientPromise;
 }
 
 /**
@@ -487,6 +497,7 @@ export function setSupabaseJwt(jwt, refreshToken = null, expiresAt = null) {
     safeStorage.setItem('bht_supabase_expires_at', String(expiresAt));
   }
   supabaseClientInstance = null;
+  supabaseClientPromise = null;
 }
 
 /**
@@ -497,6 +508,7 @@ export function clearSupabaseJwt() {
   safeStorage.removeItem('bht_supabase_refresh_token');
   safeStorage.removeItem('bht_supabase_expires_at');
   supabaseClientInstance = null;
+  supabaseClientPromise = null;
 }
 
 /**
@@ -656,7 +668,7 @@ export function toggleDevMode(force = null) {
   return next;
 }
 
-export const APP_VERSION = '20261207_v240';
+export const APP_VERSION = '20261210_v280';
 export const CACHE_SCHEMA_VERSION = 'v2.2_20261126';
 
 /**

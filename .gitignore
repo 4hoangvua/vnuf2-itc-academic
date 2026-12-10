@@ -1,42 +1,31 @@
-# Dependencies
-node_modules/
+# ====================================================================
+# Chỉ đẩy phần Frontend chạy Production (index.html, .nojekyll, frontend/)
+# Mọi thư mục/tệp khác (docs, supabase, tools, .agents, scripts, test...)
+# đều được ignore mặc định để tránh lộ dữ liệu & file nội bộ lên main.
+# ====================================================================
 
-# Local Google Clasp auth credentials & backend source (chống lộ OAuth token, Sheet ID & Folder ID)
-.clasprc.json
-.clasp.json
-gas-backend/
-CSDL/
-supabase/seed/
+# Ignore toàn bộ ở thư mục gốc
+/*
 
-# Logs & temp
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# Chỉ cho phép các mục cần thiết để chạy Frontend
+!.gitignore
+!.nojekyll
+!index.html
+!frontend/
 
-# OS specific files
+# ====================================================================
+# Loại trừ các tệp nhạy cảm, mock, dev & tệp tạm bên trong frontend/
+# ====================================================================
+frontend/env.local.js
+frontend/lab-dev.html
+frontend/services/mockData.js
+frontend/services/seedSupabaseV2.js
+
+# OS & Temp files
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Environment variables
-.env
-.env.local
-frontend/env.local.js
-
-# Dev playground & generated previews (không đẩy lên production)
-frontend/lab-dev.html
-tools/visual-lab-mcp/output/preview_*.html
-.playwright-mcp/
+*.log
 *.tmp
 *.bak
-
-# Document generation scripts & artifacts
-create_diagrams.py
-build_full_document.py
-docs_diagrams/
-*.docx
-*.wbk
-
-# Video production artifacts
-video_production/
+~$*

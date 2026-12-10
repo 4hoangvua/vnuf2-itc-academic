@@ -90,7 +90,7 @@ export function mount(container, config = {}, context = {}) {
     },
     destroy() {
       if (ackBtn) ackBtn.removeEventListener('click', handleAck);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

@@ -25,6 +25,7 @@ let activeClient = null;
 let visibilityHandler = null;
 let lastSyncTimestamp = 0;
 let isRealtimeSubscribed = false;
+let isPausedForLiveRoom = false;
 const debounceTimers = new Map();
 
 /**
@@ -464,10 +465,83 @@ async function handleArenaRoomPostgresChange(payload) {
 }
 
 /**
+ * Xử lý sự kiện postgres_changes cho system_configs (config_key=eq.birthday_2512_live_state)
+ * Giúp Member đứng ngoài Dashboard nhận ngay khi Admin mở Phòng 25/12 mà không cần F5
+ */
+async function handleBirthdayStatePostgresChange(payload) {
+  const row = payload && payload.new;
+  if (!row || row.config_key !== 'birthday_2512_live_state') return;
+
+  let val = row.config_value;
+  if (typeof val === 'string') {
+    try { val = JSON.parse(val); } catch (_) { val = null; }
+  }
+  if (!val || typeof val !== 'object') return;
+
+  const prevStatus = String((appState.birthdayLiveState && appState.birthdayLiveState.room_status) || 'closed');
+  const nextStatus = String(val.room_status || 'closed');
+  appState.birthdayLiveState = val;
+  invalidateCache(['getBirthdayLiveState']);
+
+  if (!isMemberContext()) return;
+
+  // Cập nhật ngay banner 25/12 trên Dashboard Member
+  const curUser = appState.user;
+  if (curUser) {
+    import('../modules/gift2010.js')
+      .then((g) => {
+        const targetEl = document.getElementById('member-oct20-banner-container');
+        if (targetEl && typeof g.renderGift2010Banner === 'function') {
+          targetEl.innerHTML = g.renderGift2010Banner(curUser);
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Nếu Admin vừa mở phòng (closed -> open_wishes / lighting)
+  const isNowOpen = nextStatus === 'open_wishes' || nextStatus === 'lighting';
+  if (prevStatus === 'closed' && isNowOpen) {
+    const rawHash = typeof window !== 'undefined'
+      ? String(window.location.hash || '').trim().toLowerCase().replace(/^#\/?/, '').replace(/\/+$/, '')
+      : '';
+    const hasBirthdayRoute = rawHash === 'birthday-2512'
+      || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bht_pending_hash') === '#birthday-2512');
+
+    if (hasBirthdayRoute) {
+      import('../modules/birthday2512Live.js')
+        .then((m) => m.openBirthdayLiveRoom && m.openBirthdayLiveRoom())
+        .catch(() => {});
+    } else if (!appState._isTakingMemberQuiz && !appState._isArenaConnected) {
+      showToast('Phòng Nghi Thức Sinh Nhật 25/12 vừa mở! Nhấn vào banner để tham gia ngay.', 'info');
+    }
+  }
+}
+
+/**
+ * Tạm dừng kênh nền khi Member vào Phòng Live 25/12 (giảm 50% tổng số Realtime channels trên Free Tier)
+ */
+export async function pauseRealtimeSyncForLiveRoom() {
+  if (isPausedForLiveRoom) return;
+  isPausedForLiveRoom = true;
+  await stopRealtimeSync();
+}
+
+/**
+ * Khôi phục kênh nền sau khi Member đóng Phòng Live 25/12
+ */
+export async function resumeRealtimeSyncAfterLiveRoom() {
+  if (!isPausedForLiveRoom) return;
+  isPausedForLiveRoom = false;
+  if (appState.user) {
+    await startRealtimeSync();
+  }
+}
+
+/**
  * Khởi tạo kênh Realtime `postgres_changes` cho 8 bảng nóng và listener `visibilitychange` (> 30s)
  */
 export async function startRealtimeSync() {
-  if (isMockMode() || typeof window === 'undefined') return;
+  if (isMockMode() || typeof window === 'undefined' || isPausedForLiveRoom) return;
 
   // Dọn kênh cũ (nếu có) trước khi khởi tạo lại
   await stopRealtimeSync();
@@ -533,7 +607,8 @@ export async function startRealtimeSync() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'session_attendees' }, handleAttendeePostgresChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, handleSubmissionPostgresChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'absence_requests' }, handleAbsencePostgresChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'realtime_quiz_rooms' }, handleArenaRoomPostgresChange);
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'realtime_quiz_rooms' }, handleArenaRoomPostgresChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'system_configs', filter: 'config_key=eq.birthday_2512_live_state' }, handleBirthdayStatePostgresChange);
 
     // Chỉ Admin mới cần lắng nghe quiz_results để tránh phát fan-out 50 dòng cuối trận Đấu trường về toàn bộ máy Member
     if (isAdminRealtime) {

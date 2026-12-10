@@ -106,6 +106,27 @@ const DEFAULT_FALLBACK_CAMPAIGNS = [
         { gift_id: 'STREAK_SHIELD', icon: '🛡️', title: 'Khiên Bảo Lưu Streak Học Tập', short_title: 'Khiên Streak', description: 'Bảo lưu chuỗi ngày sinh hoạt khi vắng mặt.' }
       ]
     }
+  },
+  {
+    campaign_id: 'BIRTHDAY_2512',
+    title: 'Mừng Sinh Nhật CLB Tin Học VNUF2 · 25/12',
+    start_date: '2026-12-01T00:00',
+    end_date: '2026-12-26T23:59',
+    is_active: false,
+    config: {
+      subtitle: 'Kỷ niệm thành lập · Thắp nến ước mơ công nghệ',
+      target_audience: 'all',
+      icon: '',
+      icon_html: '<i class="fa-solid fa-cake-candles text-amber-600 dark:text-amber-400"></i>',
+      email_subject: '[VNUF2-ITC] Mừng Sinh Nhật CLB Tin Học VNUF2 25/12 - Hộp Quà và Nghi Thức Thắp Nến',
+      email_template: 'Thân gửi {HoTen} (MSSV: {MSSV}),\n\nNhân dịp kỷ niệm Sinh Nhật CLB Tin Học VNUF2 ngày 25/12, Ban Học Thuật gửi lời chúc sức khỏe, niềm vui và thành công tới bạn!\n\nHãy đăng nhập cổng {LinkWeb} để mở Hộp Quà Sinh Nhật 25/12 và tham gia Phòng Thắp & Thổi Nến trực tuyến cùng toàn thể CLB.\n\nThân ái,\nBan Học Thuật CLB Tin Học VNUF2',
+      web_link: '',
+      gifts: [
+        { gift_id: 'BDAY_COINS_250', icon: 'fa-solid fa-gift', title: 'Thưởng Sinh Nhật +250 Xu CLB', short_title: '+250 Xu CLB', description: 'Cộng trực tiếp 250 Xu CLB vào ví thành viên.' },
+        { gift_id: 'BDAY_QUIZ_PLUS10', icon: 'fa-solid fa-award', title: 'Voucher Sinh Nhật +10 Điểm Trắc Nghiệm', short_title: '+10đ Trắc Nghiệm', description: 'Cộng thêm 10 điểm vào bài thi trắc nghiệm.' },
+        { gift_id: 'BDAY_BADGE_2512', icon: 'fa-solid fa-wand-magic-sparkles', title: 'Huy Hiệu Kỷ Niệm Sinh Nhật CLB 25/12', short_title: 'Huy Hiệu 25/12', description: 'Huy hiệu phiên bản giới hạn 25/12.' }
+      ]
+    }
   }
 ];
 
@@ -143,7 +164,7 @@ export async function loadAdminCampaigns(force = false) {
   contentContainer.innerHTML = renderCampaignTabSkeleton();
 
   const sanitizeCampaigns = (list) => {
-    return (list || []).map(c => {
+    const mapped = (list || []).map(c => {
       const cid = c.campaign_id;
       const fb = DEFAULT_FALLBACK_CAMPAIGNS.find(f => f.campaign_id === cid);
       const rawConfig = (typeof c.config === 'string')
@@ -156,13 +177,15 @@ export async function loadAdminCampaigns(force = false) {
         tpl = fbConfig.email_template || '';
       }
 
+      const isBirthday2512 = cid === 'BIRTHDAY_2512';
       const mergedConfig = {
         ...fbConfig,
         ...rawConfig,
         email_subject: rawConfig.email_subject || fbConfig.email_subject || '',
         email_template: tpl,
         target_audience: rawConfig.target_audience || fbConfig.target_audience || 'all',
-        icon: rawConfig.icon || fbConfig.icon || '🎁',
+        icon: isBirthday2512 ? '' : (rawConfig.icon || fbConfig.icon || '🎁'),
+        icon_html: rawConfig.icon_html || fbConfig.icon_html || '',
         subtitle: rawConfig.subtitle || fbConfig.subtitle || '',
         web_link: rawConfig.web_link || fbConfig.web_link || '',
         gifts: Array.isArray(rawConfig.gifts) ? rawConfig.gifts : (fbConfig.gifts || [])
@@ -177,6 +200,13 @@ export async function loadAdminCampaigns(force = false) {
         config: mergedConfig
       };
     });
+
+    // Đảm bảo preset BIRTHDAY_2512 luôn hiện diện để Admin chọn ngay cả khi DB chưa seed bản ghi mới
+    if (!mapped.some(item => item.campaign_id === 'BIRTHDAY_2512')) {
+      const bdayFallback = DEFAULT_FALLBACK_CAMPAIGNS.find(f => f.campaign_id === 'BIRTHDAY_2512');
+      if (bdayFallback) mapped.push(bdayFallback);
+    }
+    return mapped;
   };
 
   try {
@@ -204,11 +234,12 @@ export async function loadAdminCampaigns(force = false) {
     adminCampaignsList = DEFAULT_FALLBACK_CAMPAIGNS;
   }
 
-  // Tải danh sách quà tặng đã nhận của thành viên (Member Gift Claims) & cấu hình Kho quà
+  // Tải danh sách quà tặng đã nhận của thành viên (Member Gift Claims), cấu hình Kho quà & trạng thái Phòng Live 25/12
   try {
-    const [giftsRes, boxCfgRes] = await Promise.all([
+    const [giftsRes, boxCfgRes, bdayLiveRes] = await Promise.all([
       callApi('getMemberGifts', { all: true }, { skipCache: force }),
-      getPrivilegeBoxConfig({ skipCache: force })
+      getPrivilegeBoxConfig({ skipCache: force }),
+      callApi('getBirthdayLiveState', {}, { skipCache: force }).catch(() => null)
     ]);
     if (giftsRes && giftsRes.success && Array.isArray(giftsRes.data)) {
       adminMemberGiftsList = giftsRes.data;
@@ -216,6 +247,9 @@ export async function loadAdminCampaigns(force = false) {
     if (boxCfgRes && boxCfgRes.success && boxCfgRes.data) {
       adminPrivilegeBoxConfig = boxCfgRes.data;
       appState.privilegeBoxConfig = boxCfgRes.data;
+    }
+    if (bdayLiveRes && bdayLiveRes.success && bdayLiveRes.data) {
+      appState.birthdayLiveState = bdayLiveRes.data;
     }
   } catch (err) {
     console.warn('Không thể tải danh sách member gifts / cấu hình kho quà:', err);
@@ -281,7 +315,8 @@ export function renderAdminCampaignsView() {
     activeSubTab: adminCampaignActiveSubTab,
     privilegeBoxConfig: adminPrivilegeBoxConfig,
     giftFilterStatus: adminGiftFilterStatus,
-    giftSearchKeyword: adminGiftSearchKeyword
+    giftSearchKeyword: adminGiftSearchKeyword,
+    birthdayLiveState: appState.birthdayLiveState || null
   });
 
   // Tự động gắn sự kiện input để Live Preview / Tìm kiếm phản hồi theo thời gian thực
@@ -458,6 +493,7 @@ export async function handleSaveCampaignSchedule(campaignId, triggerBtn = null) 
       );
 
       broadcastDataSync('activeCampaign');
+      syncCornerFlower();
       showToast(`Đã kích hoạt và lưu lịch trình sự kiện "${targetId}" thành công!`, 'success');
       renderAdminCampaignsView();
     } else {

@@ -76,7 +76,7 @@
   }
 }
 
-/* Đốm sáng lấp lánh (Sparkles) */
+/* Đốm sáng lấp lánh (Sparkles) - luôn nằm dưới lớp nội dung (z-index: 1) */
 .bht-sparkle {
   position: absolute;
   pointer-events: none;
@@ -85,7 +85,7 @@
   font-size: 12px;
   animation: bht-sparkle-pulse 2.5s ease-in-out infinite alternate;
   will-change: transform, opacity;
-  z-index: 10;
+  z-index: 1;
 }
 
 @keyframes bht-sparkle-pulse {
@@ -122,6 +122,10 @@
   transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.25s ease;
   transform-style: preserve-3d;
   will-change: transform;
+}
+.bht-voucher-holo > * {
+  position: relative;
+  z-index: 6;
 }
 
 .bht-voucher-holo::after {
@@ -176,8 +180,8 @@
 .bht-ticket-cutout-left,
 .bht-ticket-cutout-right {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   background: var(--bg-elevated);
   border-radius: 50%;
   top: 50%;
@@ -186,13 +190,13 @@
 }
 
 .bht-ticket-cutout-left {
-  left: -10px;
+  left: -8px;
   box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.08);
   border-right: 1px solid rgba(244, 63, 94, 0.3);
 }
 
 .bht-ticket-cutout-right {
-  right: -10px;
+  right: -8px;
   box-shadow: inset 2px 0 3px rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(244, 63, 94, 0.3);
 }
@@ -312,8 +316,8 @@
 .bht-shuffle-arena {
   position: relative;
   perspective: 1200px;
-  min-height: 250px;
-  height: 270px;
+  min-height: 265px;
+  height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -323,31 +327,32 @@
 
 @media (min-width: 480px) {
   .bht-shuffle-arena {
-    min-height: 280px;
-    height: 300px;
+    min-height: 295px;
+    height: 310px;
   }
 }
 
 @media (min-width: 640px) {
   .bht-shuffle-arena {
-    min-height: 330px;
-    height: 350px;
+    min-height: 325px;
+    height: 340px;
     border-radius: 22px;
   }
 }
 
 .bht-shuffle-card {
   position: absolute;
-  width: 155px;
-  height: 190px;
+  width: 158px;
+  height: 196px;
   border-radius: 16px;
-  padding: 12px 8px;
+  padding: 12px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 6px;
+  overflow: hidden;
   transition: transform 0.75s cubic-bezier(0.34, 1.25, 0.64, 1), opacity 0.65s ease, box-shadow 0.65s ease, filter 0.65s ease;
   will-change: transform, opacity, box-shadow;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 6px 10px -5px rgba(0, 0, 0, 0.08);
@@ -357,7 +362,7 @@
 @media (min-width: 480px) {
   .bht-shuffle-card {
     width: 195px;
-    height: 220px;
+    height: 224px;
     padding: 14px 12px;
     gap: 8px;
   }
@@ -365,9 +370,9 @@
 
 @media (min-width: 640px) {
   .bht-shuffle-card {
-    width: 250px;
-    height: 255px;
-    padding: 20px 16px;
+    width: 230px;
+    height: 248px;
+    padding: 18px 16px;
     border-radius: 20px;
     gap: 10px;
     box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.12), 0 8px 12px -6px rgba(0, 0, 0, 0.08);
@@ -376,92 +381,92 @@
 
 /* Vị trí ở giữa (Chính diện) */
 .bht-shuffle-card.pos-center {
-  transform: translateX(0) translateZ(35px) scale(1.04);
+  transform: translateX(0) translateZ(30px) scale(1.02);
   z-index: 20;
   opacity: 1;
 }
 
 @media (min-width: 480px) {
   .bht-shuffle-card.pos-center {
-    transform: translateX(0) translateZ(45px) scale(1.05);
+    transform: translateX(0) translateZ(40px) scale(1.03);
   }
 }
 
 @media (min-width: 640px) {
   .bht-shuffle-card.pos-center {
-    transform: translateX(0) translateZ(60px) scale(1.06);
+    transform: translateX(0) translateZ(50px) scale(1.04);
   }
 }
 
 /* Vị trí bên trái (Góc nghiêng 3D) */
 .bht-shuffle-card.pos-left {
-  transform: translateX(-82px) translateZ(-25px) scale(0.82) rotateY(16deg);
+  transform: translateX(-70px) translateZ(-25px) scale(0.8) rotateY(16deg);
   z-index: 10;
-  opacity: 0.65;
+  opacity: 0.55;
 }
 
 @media (min-width: 480px) {
   .bht-shuffle-card.pos-left {
-    transform: translateX(-120px) translateZ(-35px) scale(0.84) rotateY(18deg);
+    transform: translateX(-115px) translateZ(-35px) scale(0.82) rotateY(18deg);
   }
 }
 
 @media (min-width: 640px) {
   .bht-shuffle-card.pos-left {
-    transform: translateX(-220px) translateZ(-50px) scale(0.86) rotateY(20deg);
+    transform: translateX(-185px) translateZ(-45px) scale(0.84) rotateY(18deg);
   }
 }
 
 /* Vị trí bên phải (Góc nghiêng 3D) */
 .bht-shuffle-card.pos-right {
-  transform: translateX(82px) translateZ(-25px) scale(0.82) rotateY(-16deg);
+  transform: translateX(70px) translateZ(-25px) scale(0.8) rotateY(-16deg);
   z-index: 10;
-  opacity: 0.65;
+  opacity: 0.55;
 }
 
 @media (min-width: 480px) {
   .bht-shuffle-card.pos-right {
-    transform: translateX(120px) translateZ(-35px) scale(0.84) rotateY(-18deg);
+    transform: translateX(115px) translateZ(-35px) scale(0.82) rotateY(-18deg);
   }
 }
 
 @media (min-width: 640px) {
   .bht-shuffle-card.pos-right {
-    transform: translateX(220px) translateZ(-50px) scale(0.86) rotateY(-20deg);
+    transform: translateX(185px) translateZ(-45px) scale(0.84) rotateY(-18deg);
   }
 }
 
-/* Khi chốt trúng thưởng */
+/* Khi chốt trúng thưởng (giữ biên an toàn không bị cắt viền) */
 .bht-shuffle-card.pos-winner {
-  transform: translateX(0) translateZ(65px) scale(1.1);
+  transform: translateX(0) translateZ(45px) scale(1.06);
   z-index: 30;
   opacity: 1;
-  box-shadow: 0 0 35px rgba(244, 63, 94, 0.45), 0 15px 25px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0 32px rgba(244, 63, 94, 0.4), 0 14px 24px rgba(0, 0, 0, 0.15);
   animation: bht-winner-pulse 1.2s ease-in-out infinite alternate;
 }
 
 @media (min-width: 640px) {
   .bht-shuffle-card.pos-winner {
-    transform: translateX(0) translateZ(100px) scale(1.15);
-    box-shadow: 0 0 45px rgba(244, 63, 94, 0.5), 0 20px 35px rgba(0, 0, 0, 0.2);
+    transform: translateX(0) translateZ(65px) scale(1.08);
+    box-shadow: 0 0 40px rgba(244, 63, 94, 0.45), 0 18px 30px rgba(0, 0, 0, 0.2);
   }
 }
 
 .bht-shuffle-card.pos-loser {
-  transform: scale(0.68) translateY(45px);
-  opacity: 0.12;
+  transform: scale(0.68) translateY(36px);
+  opacity: 0.1;
   filter: blur(2px);
 }
 
 @keyframes bht-winner-pulse {
-  0% { transform: scale(1.1) translateZ(65px); }
-  100% { transform: scale(1.15) translateZ(75px); }
+  0% { transform: scale(1.05) translateZ(45px); }
+  100% { transform: scale(1.08) translateZ(55px); }
 }
 
 @media (min-width: 640px) {
   @keyframes bht-winner-pulse {
-    0% { transform: scale(1.12) translateZ(100px); }
-    100% { transform: scale(1.18) translateZ(110px); }
+    0% { transform: scale(1.07) translateZ(65px); }
+    100% { transform: scale(1.1) translateZ(75px); }
   }
 }
 

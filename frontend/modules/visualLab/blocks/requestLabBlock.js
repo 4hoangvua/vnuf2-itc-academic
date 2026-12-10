@@ -461,7 +461,11 @@ export function mount(container, config = {}, context = {}) {
   toggleBtns.forEach((b) => b.addEventListener('click', onToggleClick));
   if (urlInput) {
     urlInput.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') onRunClick();
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (ev.isComposing || ev.keyCode === 229) return;
+        onRunClick();
+      }
     });
   }
 

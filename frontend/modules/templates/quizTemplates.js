@@ -1145,7 +1145,7 @@ export function renderAdminQuizPanel(quiz, results = [], stats = null, sessionId
   }).join('');
 
   // Bảng kết quả nộp bài của sinh viên (Sắp xếp theo Điểm giảm dần, sau đó Thời gian làm bài tăng dần)
-  const sortedResults = [...results].sort((a, b) => {
+  const sortedResults = results.toSorted((a, b) => {
     const scoreDiff = (Number(b.score) || 0) - (Number(a.score) || 0);
     if (scoreDiff !== 0) return scoreDiff;
     return (Number(a.time_spent_seconds) || 0) - (Number(b.time_spent_seconds) || 0);

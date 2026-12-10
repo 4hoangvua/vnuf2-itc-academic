@@ -197,12 +197,13 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-hairline grid grid-cols-5 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-5 px-1">
     <button 
       data-action="switch-admin-tab"
       data-tab="submissions"
-      class="flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-accent font-semibold transition-colors relative min-w-0"
+      class="bht-mobile-nav-btn is-active flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-accent font-semibold transition-colors relative min-w-0"
       data-mobile-admin-tab="submissions"
+      aria-current="page"
     >
       <i class="fa-solid fa-file-signature text-sm sm:text-base"></i>
       <span class="text-[10px] sm:text-[11px] truncate max-w-full">Duyệt bài</span>
@@ -210,7 +211,7 @@
     <button 
       data-action="switch-admin-tab"
       data-tab="attendance"
-      class="flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
       data-mobile-admin-tab="attendance"
     >
       <i class="fa-solid fa-chalkboard-user text-sm sm:text-base"></i>
@@ -219,7 +220,7 @@
     <button 
       data-action="switch-admin-tab"
       data-tab="members"
-      class="flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
       data-mobile-admin-tab="members"
     >
       <i class="fa-solid fa-users-gear text-sm sm:text-base"></i>
@@ -228,7 +229,7 @@
     <button 
       data-action="switch-admin-tab"
       data-tab="docs"
-      class="flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
       data-mobile-admin-tab="docs"
     >
       <i class="fa-solid fa-book-bookmark text-sm sm:text-base"></i>
@@ -237,7 +238,7 @@
     <button 
       data-action="switch-admin-tab"
       data-tab="campaigns"
-      class="flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
       data-mobile-admin-tab="campaigns"
     >
       <i class="fa-solid fa-wand-magic-sparkles text-sm sm:text-base"></i>
@@ -246,7 +247,7 @@
   </nav>
 
   <!-- ==================== VÙNG NỘI DUNG CHÍNH (ADMIN CANVAS) ==================== -->
-  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl mx-auto w-full pb-24 md:pb-8">
+  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl mx-auto w-full pb-24 md:pb-8 overflow-x-clip">
 
     <!-- Editorial Metric Strip (4-cell continuous ledger) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline bht-card bg-surface overflow-hidden mb-6">
@@ -1842,6 +1843,9 @@
     <!-- Rendered dynamically by adminArenaHost.js -->
   </div>
 </div>
+
+<!-- MODAL MÀN CHIẾU NGHI THỨC SINH NHẬT 25/12 (ADMIN PROJECTOR) -->
+<div id="modal-birthday-projector" role="dialog" aria-modal="true" aria-label="Màn Chiếu Sinh Nhật 25/12" class="fixed inset-0 z-[60] w-screen h-screen bg-[#0E1110] text-[#F3F1EC] hidden overflow-hidden p-0 font-sans"></div>
 
 
 

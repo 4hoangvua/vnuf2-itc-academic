@@ -12,7 +12,11 @@ import {
   showFormError,
   clearFormError,
   buildDriveFolderUrl,
-  getSessionAttendeeMssvs
+  getSessionAttendeeMssvs,
+  animateTabEnter,
+  scrollSubTabIntoView,
+  syncTabGroupIndicator,
+  animateFilterSwap
 } from '../ui.js';
 import { 
   memberSessionCardTemplate, 
@@ -84,6 +88,12 @@ export let lastMemberFilteredSessions = null;
 export function filterSessionsByCategory(category) {
   currentSessionCategory = category || 'ALL';
   applySessionsFilter();
+  const activePill = document.querySelector('#member-sessions-categories .bht-category-pill.active');
+  if (activePill) scrollSubTabIntoView(activePill);
+  const targetView = memberSessionViewMode === 'map'
+    ? document.getElementById('member-session-map-view')
+    : document.getElementById('member-session-feed');
+  animateFilterSwap(targetView);
 }
 
 /**
@@ -154,31 +164,24 @@ export function setMemberSessionViewMode(mode) {
   const btnFeed = document.getElementById('btn-session-mode-feed');
   const btnMap = document.getElementById('btn-session-mode-map');
 
+  const modeTabsGroup = document.getElementById('member-session-mode-tabs');
   if (memberSessionViewMode === 'map') {
     if (feedContainer) feedContainer.classList.add('hidden');
     if (pagEl) pagEl.classList.add('hidden');
     if (mapContainer) mapContainer.classList.remove('hidden');
-    if (btnFeed) {
-      btnFeed.classList.remove('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
-      btnFeed.classList.add('font-medium', 'text-ink-muted');
-    }
-    if (btnMap) {
-      btnMap.classList.remove('font-medium', 'text-ink-muted');
-      btnMap.classList.add('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
-    }
+    if (btnFeed) btnFeed.className = 'bht-tab-btn';
+    if (btnMap) btnMap.className = 'bht-tab-btn active';
+    if (modeTabsGroup) syncTabGroupIndicator(modeTabsGroup, { scrollActive: true });
     renderMemberSessionMap();
+    animateFilterSwap(mapContainer);
   } else {
     if (feedContainer) feedContainer.classList.remove('hidden');
     if (pagEl) pagEl.classList.remove('hidden');
     if (mapContainer) mapContainer.classList.add('hidden');
-    if (btnMap) {
-      btnMap.classList.remove('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
-      btnMap.classList.add('font-medium', 'text-ink-muted');
-    }
-    if (btnFeed) {
-      btnFeed.classList.remove('font-medium', 'text-ink-muted');
-      btnFeed.classList.add('font-semibold', 'text-accent', 'bg-surface', 'border', 'border-hairline', 'shadow-xs', 'active');
-    }
+    if (btnMap) btnMap.className = 'bht-tab-btn';
+    if (btnFeed) btnFeed.className = 'bht-tab-btn active';
+    if (modeTabsGroup) syncTabGroupIndicator(modeTabsGroup, { scrollActive: true });
+    animateFilterSwap(feedContainer);
   }
 }
 
@@ -211,7 +214,7 @@ function getCurrentQuestCycle(sessions = []) {
   if (list.length > 0) {
     const openSessions = list.filter(s => s.is_open === true);
     const pool = openSessions.length > 0 ? openSessions : list;
-    const sorted = [...pool].sort((a, b) => {
+    const sorted = pool.toSorted((a, b) => {
       const ta = a.session_date ? new Date(a.session_date).getTime() : 0;
       const tb = b.session_date ? new Date(b.session_date).getTime() : 0;
       if (tb !== ta) return tb - ta;
@@ -512,7 +515,7 @@ export function renderMemberSessions(filteredSessions) {
       ? 'Không tìm thấy buổi sinh hoạt nào phù hợp với từ khóa hoặc bộ lọc đã chọn!' 
       : 'Chưa có buổi sinh hoạt nào được lên lịch!';
     container.innerHTML = emptyStateTemplate(msg, 'fa-calendar-xmark');
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -610,7 +613,10 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
     if (sec) sec.classList.add('hidden');
   });
   const detailSection = document.getElementById('member-tab-session-detail');
-  if (detailSection) detailSection.classList.remove('hidden');
+  if (detailSection) {
+    detailSection.classList.remove('hidden');
+    animateTabEnter(detailSection);
+  }
 
   // Cập nhật nhãn nút quay lại trên breadcrumb
   const backBtnText = document.querySelector('[data-action="back-to-member-sessions"] span');
@@ -731,7 +737,7 @@ export function openMemberSessionDetail(sessionId, updateHash = true, targetSubT
       absenceFeedbackBox.classList.remove('hidden');
     } else {
       absenceFeedbackBox.classList.add('hidden');
-      absenceFeedbackBox.innerHTML = '';
+      absenceFeedbackBox.replaceChildren();
     }
   }
 
@@ -996,7 +1002,10 @@ export function backToMemberSessionsList() {
  */
 export function switchMemberSessionSubTab(tab, updateHash = true) {
   const tabs = ['info', 'task', 'quiz'];
+  const prevIdx = tabs.indexOf(currentMemberSessionSubTab);
   const targetTab = tabs.includes(tab) ? tab : 'info';
+  const nextIdx = tabs.indexOf(targetTab);
+  const slideDir = prevIdx === -1 || prevIdx === nextIdx ? 'up' : (nextIdx > prevIdx ? 'right' : 'left');
   currentMemberSessionSubTab = targetTab;
 
   if (updateHash && currentMemberDetailSessionId && typeof window !== 'undefined' && typeof history !== 'undefined') {
@@ -1006,18 +1015,27 @@ export function switchMemberSessionSubTab(tab, updateHash = true) {
     }
   }
 
+  let activeSubPanel = null;
+  let activeSubBtn = null;
   tabs.forEach(t => {
     const content = document.getElementById('member-subtab-' + t + '-content');
     const btn = document.getElementById('btn-member-subtab-' + t);
-    if (content) content.classList.toggle('hidden', t !== targetTab);
+    if (content) {
+      content.classList.toggle('hidden', t !== targetTab);
+      if (t === targetTab) activeSubPanel = content;
+    }
     if (btn) {
       if (t === targetTab) {
-        btn.className = 'px-3.5 py-2 rounded-lg font-semibold text-accent bg-accent-soft border border-hairline flex items-center gap-2 shrink-0 transition-colors';
+        btn.className = 'px-3.5 py-2 rounded-lg font-semibold text-accent bg-accent-soft border border-hairline flex items-center gap-2 shrink-0 transition-all';
+        activeSubBtn = btn;
       } else {
-        btn.className = 'px-3.5 py-2 rounded-lg font-medium text-ink-muted hover:text-ink flex items-center gap-2 shrink-0 transition-colors';
+        btn.className = 'px-3.5 py-2 rounded-lg font-medium text-ink-muted hover:text-ink flex items-center gap-2 shrink-0 transition-all';
       }
     }
   });
+
+  if (activeSubPanel) animateTabEnter(activeSubPanel, slideDir);
+  if (activeSubBtn) scrollSubTabIntoView(activeSubBtn);
 
   // Tự động tải dữ liệu trắc nghiệm khi mở tab Quiz (nạp lười)
   if (targetTab === 'quiz' && currentMemberDetailSessionId) {

@@ -5,7 +5,7 @@
 
 import { callApi } from '../../services/api.js';
 import { appState } from '../store.js';
-import { showToast, isIdEqual, escapeHtml as escapeHTML } from '../ui.js';
+import { showToast, isIdEqual, escapeHtml as escapeHTML, syncTabGroupIndicator, animateFilterSwap } from '../ui.js';
 import {
   renderGift2010Banner,
   renderGift2010ModalContent,
@@ -99,6 +99,11 @@ export async function handleOpenGiftModal() {
 
 let memberNotifFilter = 'all';
 let memberNotifLimit = 8;
+let lastUnreadCount = null;
+let notifBellAnimTimer = null;
+let notifPopoverCloseTimer = null;
+let notifOutsideClickHandler = null;
+let notifEscapeKeyHandler = null;
 
 export function getReadNotificationIds(mssv) {
   if (typeof localStorage === 'undefined' || !mssv) return new Set();
@@ -254,22 +259,56 @@ export function renderMemberNotificationsUI() {
   const items = buildMemberNotifications(user);
   const readSet = getReadNotificationIds(mssv);
   const unreadCount = items.filter(i => !readSet.has(i.id)).length;
+  const shouldRingBell = lastUnreadCount !== null && unreadCount > lastUnreadCount;
+  lastUnreadCount = unreadCount;
 
-  document.querySelectorAll('.js-member-notif-badge').forEach(badge => {
+  const badges = document.querySelectorAll('.js-member-notif-badge');
+  badges.forEach(badge => {
     badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
     if (unreadCount > 0) badge.classList.remove('hidden');
     else badge.classList.add('hidden');
   });
+
+  if (shouldRingBell) {
+    if (notifBellAnimTimer) clearTimeout(notifBellAnimTimer);
+    const bells = document.querySelectorAll('[data-action="toggle-member-notifications"] .fa-bell');
+    bells.forEach(bell => {
+      bell.classList.remove('bht-bell-ring');
+      void bell.offsetWidth;
+      bell.classList.add('bht-bell-ring');
+    });
+    badges.forEach(badge => {
+      badge.classList.remove('bht-badge-pop');
+      void badge.offsetWidth;
+      badge.classList.add('bht-badge-pop');
+    });
+    notifBellAnimTimer = setTimeout(() => {
+      document.querySelectorAll('[data-action="toggle-member-notifications"] .fa-bell').forEach(bell => {
+        bell.classList.remove('bht-bell-ring');
+      });
+      document.querySelectorAll('.js-member-notif-badge').forEach(badge => {
+        badge.classList.remove('bht-badge-pop');
+      });
+      notifBellAnimTimer = null;
+    }, 650);
+  }
 
   const listEl = document.getElementById('member-notifications-list');
   const footerEl = document.getElementById('member-notifications-footer');
   if (!listEl) return;
 
   // Cập nhật trạng thái active cho nút lọc Tất cả / Chưa đọc
+  let notifTabGroup = null;
   document.querySelectorAll('.js-notif-filter-btn').forEach(btn => {
     const active = btn.dataset.filter === memberNotifFilter;
     btn.className = `js-notif-filter-btn bht-tab-btn text-[11px]${active ? ' active' : ''}`;
+    if (!notifTabGroup && typeof btn.closest === 'function') {
+      notifTabGroup = btn.closest('.bht-tab-group');
+    }
   });
+  if (notifTabGroup) {
+    syncTabGroupIndicator(notifTabGroup, { scrollActive: true });
+  }
 
   const filtered = memberNotifFilter === 'unread' ? items.filter(i => !readSet.has(i.id)) : items;
   const visibleItems = filtered.slice(0, memberNotifLimit);
@@ -319,6 +358,7 @@ export function setMemberNotifFilter(filter) {
   memberNotifFilter = filter === 'unread' ? 'unread' : 'all';
   memberNotifLimit = 8;
   renderMemberNotificationsUI();
+  animateFilterSwap(document.getElementById('member-notifications-list'));
 }
 
 export function loadMoreMemberNotifications() {
@@ -326,15 +366,78 @@ export function loadMoreMemberNotifications() {
   renderMemberNotificationsUI();
 }
 
+function detachMemberNotifPopoverListeners() {
+  if (typeof document === 'undefined') return;
+  if (notifOutsideClickHandler) {
+    document.removeEventListener('click', notifOutsideClickHandler);
+    notifOutsideClickHandler = null;
+  }
+  if (notifEscapeKeyHandler) {
+    document.removeEventListener('keydown', notifEscapeKeyHandler);
+    notifEscapeKeyHandler = null;
+  }
+}
+
+export function closeMemberNotificationsPopover() {
+  const popover = document.getElementById('member-notifications-popover');
+  detachMemberNotifPopoverListeners();
+  if (!popover || popover.classList.contains('hidden') || popover.classList.contains('is-closing')) return;
+
+  popover.classList.remove('is-open');
+  popover.classList.add('is-closing');
+  if (notifPopoverCloseTimer) clearTimeout(notifPopoverCloseTimer);
+  notifPopoverCloseTimer = setTimeout(() => {
+    popover.classList.add('hidden');
+    popover.classList.remove('is-closing');
+    notifPopoverCloseTimer = null;
+  }, 160);
+}
+
 export function toggleMemberNotificationsPopover() {
   const popover = document.getElementById('member-notifications-popover');
   if (!popover) return;
-  const isHidden = popover.classList.contains('hidden');
-  if (isHidden) {
+  const isClosed = popover.classList.contains('hidden') || popover.classList.contains('is-closing');
+  if (isClosed) {
+    if (notifPopoverCloseTimer) {
+      clearTimeout(notifPopoverCloseTimer);
+      notifPopoverCloseTimer = null;
+    }
     renderMemberNotificationsUI();
-    popover.classList.remove('hidden');
+    popover.classList.remove('hidden', 'is-closing');
+    void popover.offsetWidth;
+    popover.classList.add('is-open');
+    const tabGroup = popover.querySelector('.bht-tab-group');
+    if (tabGroup) {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => syncTabGroupIndicator(tabGroup, { instant: true }));
+      } else {
+        syncTabGroupIndicator(tabGroup, { instant: true });
+      }
+    }
+
+    detachMemberNotifPopoverListeners();
+    notifOutsideClickHandler = (event) => {
+      const target = event && event.target;
+      if (!target) return;
+      if (popover.contains(target)) return;
+      if (typeof target.closest === 'function' && target.closest('[data-action="toggle-member-notifications"]')) return;
+      closeMemberNotificationsPopover();
+    };
+    notifEscapeKeyHandler = (event) => {
+      if (event && event.key === 'Escape') {
+        closeMemberNotificationsPopover();
+      }
+    };
+    setTimeout(() => {
+      if (notifOutsideClickHandler) {
+        document.addEventListener('click', notifOutsideClickHandler);
+      }
+      if (notifEscapeKeyHandler) {
+        document.addEventListener('keydown', notifEscapeKeyHandler);
+      }
+    }, 0);
   } else {
-    popover.classList.add('hidden');
+    closeMemberNotificationsPopover();
   }
 }
 
@@ -356,8 +459,7 @@ export async function handleClickMemberNotification(ds = {}) {
     saveReadNotificationIds(user.mssv, readSet);
     renderMemberNotificationsUI();
   }
-  const popover = document.getElementById('member-notifications-popover');
-  if (popover) popover.classList.add('hidden');
+  closeMemberNotificationsPopover();
 
   if (ds.sessionId) {
     const { openMemberSessionDetail } = await import('./memberSessions.js');

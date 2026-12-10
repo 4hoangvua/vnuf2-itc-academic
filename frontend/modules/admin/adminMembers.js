@@ -45,7 +45,7 @@ export function renderAdminMembersTable() {
       colspan: 6,
       title: query ? `Không tìm thấy thành viên nào khớp với "${escapeHtml(query)}"` : 'Chưa có thành viên nào!'
     });
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

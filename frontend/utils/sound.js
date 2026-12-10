@@ -534,3 +534,474 @@ export function playArenaReactionSound(reaction) {
     playApplause();
   }
 }
+
+// ====================================================================
+// 13. BỘ ÂM THANH LỄ SINH NHẬT 25/12 PREMIUM (WEB AUDIO SYNTH ENGINE)
+//     - Chuông gió ngũ cung + tiếng bén lửa nhẹ (playCandleChime)
+//     - Tiếng gửi thư bay lên (playEnvelopeSend) & mở niêm phong 3D (playEnvelopeOpen)
+//     - Tiếng gió thổi 2 lớp chân thực (playWindWhoosh)
+//     - Tiếng pháo hoa bắn & nổ bung (playFireworkPop)
+//     - Bản phối Happy Birthday 2 vòng Waltz 3/4 (~24s) với Melody + Chords + Bass + Shimmer
+// ====================================================================
+
+const PENTATONIC_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+let lastCandleChimeAt = 0;
+let lastFireworkPopAt = 0;
+let activeBirthdayAudioEl = null;
+let birthdayMelodyTimers = [];
+let activeMelodyNodes = [];
+
+function registerMelodyNode(node) {
+  if (node) activeMelodyNodes.push(node);
+}
+
+/**
+ * Chuông gió ngũ cung pha lê + tiếng bén lửa ấm áp khi thắp nến (throttle 110ms)
+ * @param {number} [index=0]
+ */
+export function playCandleChime(index = 0) {
+  if (!isSoundEnabled()) return;
+  const nowMs = Date.now();
+  if (nowMs - lastCandleChimeAt < 110) return;
+  lastCandleChimeAt = nowMs;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = PENTATONIC_FREQS[Math.abs(Math.floor(Number(index) || 0)) % PENTATONIC_FREQS.length];
+
+    // Lớp 1: Tiếng bén lửa rất nhẹ (40ms filtered puff)
+    const puffLen = Math.max(1, Math.floor(ctx.sampleRate * 0.055));
+    const puffBuf = ctx.createBuffer(1, puffLen, ctx.sampleRate);
+    const puffData = puffBuf.getChannelData(0);
+    for (let i = 0; i < puffLen; i++) {
+      puffData[i] = (Math.random() * 2 - 1) * (1 - i / puffLen);
+    }
+    const puffSrc = ctx.createBufferSource();
+    puffSrc.buffer = puffBuf;
+    const puffFilter = ctx.createBiquadFilter();
+    puffFilter.type = 'bandpass';
+    puffFilter.frequency.setValueAtTime(1400, now);
+    puffFilter.Q.setValueAtTime(1.1, now);
+    const puffGain = ctx.createGain();
+    puffGain.gain.setValueAtTime(0.06, now);
+    puffGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    puffSrc.connect(puffFilter);
+    puffFilter.connect(puffGain);
+    puffGain.connect(ctx.destination);
+    puffSrc.start(now);
+    puffSrc.stop(now + 0.06);
+
+    // Lớp 2: Chuông pha lê ngũ cung + bội âm lấp lánh (Celesta shimmer)
+    const layers = [
+      { type: 'sine', mult: 1, vol: 0.14, dur: 0.85, delay: 0.01 },
+      { type: 'triangle', mult: 2, vol: 0.042, dur: 0.55, delay: 0.01 },
+      { type: 'sine', mult: 3, vol: 0.018, dur: 0.35, delay: 0.025 }
+    ];
+    layers.forEach(({ type, mult, vol, dur, delay }) => {
+      const start = now + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq * mult, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0006, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    });
+  } catch (_) {}
+}
+
+/**
+ * Tiếng gửi phong bì lời chúc bay lên (paper whoosh + harp sparkle đi lên)
+ */
+export function playEnvelopeSend() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Tiếng gió lướt giấy bay lên
+    const dur = 0.22;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.45;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(480, now);
+    filter.frequency.exponentialRampToValueAtTime(2200, now + dur);
+    filter.Q.setValueAtTime(1.4, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.09, now + 0.05);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+
+    // 4 nốt đàn hạc bay lên (C5 - E5 - G5 - D6)
+    [523.25, 659.25, 783.99, 1174.66].forEach((freq, idx) => {
+      const start = now + 0.04 + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 3 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(idx === 3 ? 0.13 : 0.095, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0006, start + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.45);
+    });
+  } catch (_) {}
+}
+
+/**
+ * Tiếng mở phong bì & bóc niêm phong sáp 3D (mềm ấm, sang trọng)
+ */
+export function playEnvelopeOpen() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Tiếng sột soạt mở giấy rất dịu
+    const dur = 0.16;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1600, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.055, now + 0.03);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+
+    // Hợp âm Cmaj7 ấm áp trải nhẹ (G4 - B4 - E5 - G5)
+    [392.0, 493.88, 659.25, 783.99].forEach((freq, idx) => {
+      const start = now + 0.05 + idx * 0.05;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.09, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0006, start + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.68);
+    });
+  } catch (_) {}
+}
+
+/**
+ * Tiếng gió thoảng 2 lớp chân thực khi thổi tắt nến (Low rush + Airy sweep)
+ */
+export function playWindWhoosh() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const duration = 1.05;
+    const bufferSize = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.6;
+    }
+
+    // Lớp gió trầm mạnh
+    const noiseLow = ctx.createBufferSource();
+    noiseLow.buffer = buffer;
+    const filterLow = ctx.createBiquadFilter();
+    filterLow.type = 'bandpass';
+    filterLow.frequency.setValueAtTime(620, now);
+    filterLow.frequency.exponentialRampToValueAtTime(150, now + duration);
+    filterLow.Q.setValueAtTime(1.1, now);
+    const gainLow = ctx.createGain();
+    gainLow.gain.setValueAtTime(0.001, now);
+    gainLow.gain.linearRampToValueAtTime(0.24, now + 0.16);
+    gainLow.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+    noiseLow.connect(filterLow);
+    filterLow.connect(gainLow);
+    gainLow.connect(ctx.destination);
+    noiseLow.start(now);
+    noiseLow.stop(now + duration + 0.03);
+
+    // Lớp gió rít nhẹ ở dải cao
+    const noiseHigh = ctx.createBufferSource();
+    noiseHigh.buffer = buffer;
+    const filterHigh = ctx.createBiquadFilter();
+    filterHigh.type = 'bandpass';
+    filterHigh.frequency.setValueAtTime(1850, now);
+    filterHigh.frequency.exponentialRampToValueAtTime(680, now + duration * 0.85);
+    filterHigh.Q.setValueAtTime(2.6, now);
+    const gainHigh = ctx.createGain();
+    gainHigh.gain.setValueAtTime(0.001, now);
+    gainHigh.gain.linearRampToValueAtTime(0.08, now + 0.12);
+    gainHigh.gain.exponentialRampToValueAtTime(0.0008, now + duration * 0.85);
+    noiseHigh.connect(filterHigh);
+    filterHigh.connect(gainHigh);
+    gainHigh.connect(ctx.destination);
+    noiseHigh.start(now);
+    noiseHigh.stop(now + duration);
+  } catch (_) {}
+}
+
+/**
+ * Tiếng pháo hoa nổ bung lấp lánh (throttle 280ms)
+ */
+export function playFireworkPop() {
+  if (!isSoundEnabled()) return;
+  const nowMs = Date.now();
+  if (nowMs - lastFireworkPopAt < 280) return;
+  lastFireworkPopAt = nowMs;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Tiếng bụp trầm (punch)
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(165, now);
+    boom.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+    boomGain.gain.setValueAtTime(0.22, now);
+    boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    boom.connect(boomGain);
+    boomGain.connect(ctx.destination);
+    boom.start(now);
+    boom.stop(now + 0.26);
+
+    // Tiếng lách tách hạt sao (crackle)
+    const dur = 0.45;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.pow(1 - i / bufSize, 1.7);
+      data[i] = (Math.random() > 0.72 ? (Math.random() * 2 - 1) : 0) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1400, now);
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.18, now + 0.02);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filter);
+    filter.connect(cGain);
+    cGain.connect(ctx.destination);
+    src.start(now + 0.02);
+    src.stop(now + dur + 0.03);
+  } catch (_) {}
+}
+
+/**
+ * Dừng giai điệu Happy Birthday đang phát (cả Audio element lẫn timer/node Web Audio)
+ */
+export function stopHappyBirthdayMelody() {
+  if (activeBirthdayAudioEl) {
+    try {
+      activeBirthdayAudioEl.pause();
+      activeBirthdayAudioEl.currentTime = 0;
+    } catch (_) {}
+    activeBirthdayAudioEl = null;
+  }
+  birthdayMelodyTimers.forEach((t) => clearTimeout(t));
+  birthdayMelodyTimers = [];
+  activeMelodyNodes.forEach((node) => {
+    try {
+      if (typeof node.stop === 'function') node.stop();
+      if (typeof node.disconnect === 'function') node.disconnect();
+    } catch (_) {}
+  });
+  activeMelodyNodes = [];
+}
+
+/**
+ * Phát giai điệu Happy Birthday Premium (~24 giây, 2 vòng phối khí Waltz 3/4)
+ * Ưu tiên customAudioUrl nếu cấu hình, fallback bản phối Web Audio đa lớp (Music Box + Electric Piano + Bass + Shimmer)
+ * @param {string} [customAudioUrl='']
+ */
+export function playHappyBirthdayMelody(customAudioUrl = '') {
+  stopHappyBirthdayMelody();
+  if (!isSoundEnabled()) return;
+
+  const cleanUrl = String(customAudioUrl || '').trim();
+  if (cleanUrl && /^https?:\/\//i.test(cleanUrl) && typeof Audio === 'function') {
+    try {
+      const audio = new Audio(cleanUrl);
+      audio.volume = 0.75;
+      activeBirthdayAudioEl = audio;
+      const playP = audio.play();
+      if (playP && typeof playP.catch === 'function') {
+        playP.catch(() => {
+          if (activeBirthdayAudioEl === audio) {
+            activeBirthdayAudioEl = null;
+            playHappyBirthdaySynth();
+          }
+        });
+      }
+      return;
+    } catch (_) {}
+  }
+
+  playHappyBirthdaySynth();
+}
+
+function playSynthTone(ctx, { freq, dur, type = 'triangle', vol = 0.12, attack = 0.018, detune = 0 }) {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (detune) osc.detune.setValueAtTime(detune, t);
+
+  gain.gain.setValueAtTime(0.0008, t);
+  gain.gain.linearRampToValueAtTime(vol, t + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0006, t + Math.max(0.16, dur));
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  registerMelodyNode(osc);
+  osc.start(t);
+  osc.stop(t + Math.max(0.18, dur) + 0.03);
+}
+
+function playHappyBirthdaySynth() {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    // Hợp âm đệm C Major / G7 / F Major
+    const CHORDS = {
+      C:  [130.81, 261.63, 329.63, 392.00],
+      G7: [196.00, 246.94, 293.66, 349.23],
+      F:  [174.61, 261.63, 349.23, 440.00],
+      Am: [220.00, 261.63, 329.63, 440.00]
+    };
+
+    // 25 nốt Happy Birthday To You kèm hợp âm tại các phách nhấn: [freq, durSec, chordKey|null]
+    const verse = [
+      [392.00, 0.30, null], [392.00, 0.15, null], [440.00, 0.44, 'C'],  [392.00, 0.44, null], [523.25, 0.44, null], [493.88, 0.86, 'G7'],
+      [392.00, 0.30, null], [392.00, 0.15, null], [440.00, 0.44, 'G7'], [392.00, 0.44, null], [587.33, 0.44, null], [523.25, 0.86, 'C'],
+      [392.00, 0.30, null], [392.00, 0.15, null], [783.99, 0.44, 'C'],  [659.25, 0.44, 'Am'], [523.25, 0.44, 'F'],  [493.88, 0.44, null], [440.00, 0.84, 'F'],
+      [698.46, 0.30, null], [698.46, 0.15, null], [659.25, 0.44, 'C'],  [523.25, 0.44, 'G7'], [587.33, 0.44, null], [523.25, 1.05, 'C']
+    ];
+
+    let offsetMs = 0;
+
+    // Chạy 2 vòng: Vòng 1 (ấm áp, hộp nhạc) -> Vòng 2 (bùng nổ, thêm quãng 8 lấp lánh + arpeggio)
+    [0, 1].forEach((round) => {
+      const octaveMult = round === 1 ? 1.0 : 1.0;
+      verse.forEach(([baseFreq, durSec, chordKey]) => {
+        const freq = baseFreq * octaveMult;
+        const timer = setTimeout(() => {
+          if (!isSoundEnabled()) return;
+          try {
+            const c = getAudioContext();
+            if (!c) return;
+
+            // Giai điệu chính (Electric Piano ấm + detune nhẹ tạo độ dày stereo)
+            playSynthTone(c, { freq, dur: durSec * 1.35, type: 'triangle', vol: round === 1 ? 0.13 : 0.115 });
+            playSynthTone(c, { freq, dur: durSec * 1.15, type: 'sine', vol: 0.06, detune: 5 });
+
+            // Vòng 2 thêm tiếng chuông pha lê quãng 8 cao (Music Box shimmer)
+            if (round === 1) {
+              playSynthTone(c, { freq: freq * 2, dur: durSec * 0.9, type: 'sine', vol: 0.035, attack: 0.008 });
+            }
+
+            // Đệm hợp âm Waltz ở các phách chính
+            if (chordKey && CHORDS[chordKey]) {
+              const notes = CHORDS[chordKey];
+              // Nốt bass ấm
+              playSynthTone(c, { freq: notes[0], dur: durSec * 2.1, type: 'sine', vol: 0.075, attack: 0.025 });
+              // Hợp âm rải nhẹ (arpeggio)
+              notes.slice(1).forEach((chFreq, idx) => {
+                const subTimer = setTimeout(() => {
+                  if (!isSoundEnabled()) return;
+                  try {
+                    const cc = getAudioContext();
+                    if (cc) {
+                      playSynthTone(cc, {
+                        freq: chFreq,
+                        dur: durSec * 1.7,
+                        type: 'sine',
+                        vol: round === 1 ? 0.036 : 0.028,
+                        attack: 0.02
+                      });
+                    }
+                  } catch (_) {}
+                }, idx * (round === 1 ? 35 : 55));
+                birthdayMelodyTimers.push(subTimer);
+              });
+            }
+          } catch (_) {}
+        }, offsetMs);
+        birthdayMelodyTimers.push(timer);
+        offsetMs += Math.round(durSec * 1000);
+      });
+
+      // Khoảng nghỉ chuyển vòng 380ms + dạo chuông ngắn
+      if (round === 0) {
+        const bridgeTimer = setTimeout(() => {
+          if (!isSoundEnabled()) return;
+          try {
+            const c = getAudioContext();
+            if (!c) return;
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const t2 = setTimeout(() => {
+                if (isSoundEnabled()) playSynthTone(c, { freq: f, dur: 0.45, type: 'sine', vol: 0.045 });
+              }, i * 70);
+              birthdayMelodyTimers.push(t2);
+            });
+          } catch (_) {}
+        }, offsetMs);
+        birthdayMelodyTimers.push(bridgeTimer);
+        offsetMs += 420;
+      }
+    });
+
+    // Kết thúc hoành tráng bằng hợp âm Cmaj9 ngân vang
+    const finaleTimer = setTimeout(() => {
+      if (!isSoundEnabled()) return;
+      try {
+        const c = getAudioContext();
+        if (!c) return;
+        [261.63, 329.63, 392.0, 493.88, 587.33, 1046.5].forEach((f, i) => {
+          const t3 = setTimeout(() => {
+            if (isSoundEnabled()) playSynthTone(c, { freq: f, dur: 1.9, type: i % 2 === 0 ? 'sine' : 'triangle', vol: 0.055 });
+          }, i * 55);
+          birthdayMelodyTimers.push(t3);
+        });
+      } catch (_) {}
+    }, offsetMs + 80);
+    birthdayMelodyTimers.push(finaleTimer);
+  } catch (_) {}
+}

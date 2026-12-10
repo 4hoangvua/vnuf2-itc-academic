@@ -103,6 +103,48 @@ export function normalizeCampaignRow(row) {
 }
 
 /**
+ * Chuẩn hóa bản ghi campaign_wishes (Chiến dịch Sinh Nhật 25/12) theo chuẩn snake_case
+ * @param {any} row
+ */
+export function normalizeBirthdayWishRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  return {
+    id: row.id ?? null,
+    campaign_id: String(row.campaign_id || 'BIRTHDAY_2512').trim().toUpperCase(),
+    mssv: String(row.mssv || '').trim().toUpperCase(),
+    full_name: String(row.full_name || '').trim(),
+    wish_text: String(row.wish_text || '').trim(),
+    candle_color: String(row.candle_color || 'amber').trim() || 'amber',
+    is_lit: Boolean(row.is_lit),
+    lit_at: row.lit_at || null,
+    is_hidden: Boolean(row.is_hidden),
+    created_at: row.created_at || ''
+  };
+}
+
+/**
+ * Chuẩn hóa trạng thái Phòng Live Sinh Nhật 25/12 từ system_configs
+ * @param {any} raw
+ */
+export function normalizeBirthdayLiveState(raw) {
+  let obj = raw;
+  if (typeof obj === 'string') {
+    try { obj = JSON.parse(obj); } catch { obj = {}; }
+  }
+  if (!obj || typeof obj !== 'object') obj = {};
+  const rawStatus = String(obj.room_status || 'closed').trim().toLowerCase();
+  const room_status = ['closed', 'lobby', 'open_wishes', 'lighting', 'countdown', 'blow_countdown', 'celebration'].includes(rawStatus)
+    ? rawStatus
+    : 'closed';
+  return {
+    room_status,
+    countdown_ends_at: obj.countdown_ends_at || null,
+    live_reward_unlocked: Boolean(obj.live_reward_unlocked),
+    updated_at: obj.updated_at || null
+  };
+}
+
+/**
  * Xử lý tất cả các câu truy vấn và ghi dữ liệu Supabase thuộc phân hệ Thành viên, Ví/Xu, Quà tặng & Chiến dịch
  * @param {string} action
  * @param {any} payload
@@ -497,7 +539,7 @@ export async function handleMembersGamificationSupabase(action, payload, client)
         .select('*, gifts_catalog(bonus_value)')
         .eq('mssv', mssv)
         .eq('status', 'active')
-        .in('gift_id', ['BONUS_10PT', 'BONUS_10PT_ANNI'])
+        .in('gift_id', ['BONUS_10PT', 'BONUS_10PT_ANNI', 'BDAY_QUIZ_PLUS10'])
         .order('claimed_at', { ascending: false })
         .limit(1);
       if (fbErr) throw fbErr;
@@ -918,6 +960,248 @@ export async function handleMembersGamificationSupabase(action, payload, client)
       }, { onConflict: 'config_key' });
     if (error) throw error;
     return normalizeSupabaseResponse({ success: true, data: readIds });
+  }
+
+  // 4.24 Lấy danh sách lời chúc & nến Chiến dịch Sinh Nhật 25/12
+  if (action === 'getBirthdayWishes') {
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const includeHidden = Boolean(payload && (payload.include_hidden ?? payload.includeHidden));
+    let query = client
+      .from('campaign_wishes')
+      .select('*')
+      .eq('campaign_id', campaignId)
+      .order('created_at', { ascending: false });
+    if (!includeHidden) {
+      query = query.eq('is_hidden', false);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return normalizeSupabaseResponse((data || []).map(normalizeBirthdayWishRow));
+  }
+
+  // 4.25 Gửi hoặc cập nhật lời chúc Sinh Nhật 25/12 (upsert theo campaign_id, mssv)
+  if (action === 'upsertBirthdayWish') {
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const mssv = String((payload && (payload.mssv || payload.MSSV)) || safeStorage.getItem('bht_mssv') || '').trim().toUpperCase();
+    const wishText = String((payload && (payload.wish_text ?? payload.wishText)) || '').trim();
+    const candleColor = String((payload && (payload.candle_color || payload.candleColor)) || 'amber').trim() || 'amber';
+    if (!mssv) throw new Error('Thiếu MSSV');
+    if (!wishText) throw new Error('Lời chúc không được để trống');
+
+    let fullName = String((payload && (payload.full_name || payload.fullName)) || safeStorage.getItem('bht_name') || '').trim();
+    if (!fullName) {
+      const { data: memRow } = await client
+        .from('members')
+        .select('full_name')
+        .eq('mssv', mssv)
+        .maybeSingle();
+      fullName = String((memRow && memRow.full_name) || mssv).trim();
+    }
+
+    const row = {
+      campaign_id: campaignId,
+      mssv,
+      full_name: fullName.slice(0, 100),
+      wish_text: wishText.slice(0, 120),
+      candle_color: candleColor.slice(0, 24),
+      is_hidden: false
+    };
+
+    const { data, error } = await client
+      .from('campaign_wishes')
+      .upsert(row, { onConflict: 'campaign_id,mssv' })
+      .select()
+      .single();
+    if (error) throw error;
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: 'Đã lưu lời chúc sinh nhật thành công!',
+      data: normalizeBirthdayWishRow(data)
+    });
+  }
+
+  // 4.26 Thắp nến sinh nhật cho lời chúc của thành viên hiện tại
+  if (action === 'lightBirthdayCandle') {
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const mssv = String((payload && (payload.mssv || payload.MSSV)) || safeStorage.getItem('bht_mssv') || '').trim().toUpperCase();
+    if (!mssv) throw new Error('Thiếu MSSV');
+
+    const { data, error } = await client
+      .from('campaign_wishes')
+      .update({
+        is_lit: true,
+        lit_at: new Date().toISOString()
+      })
+      .eq('campaign_id', campaignId)
+      .eq('mssv', mssv)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+
+    if (!data) {
+      return {
+        success: false,
+        errorCode: 'WISH_NOT_FOUND',
+        message: 'Bạn cần gửi lời chúc sinh nhật trước khi thắp nến!'
+      };
+    }
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: 'Đã thắp sáng ngọn nến sinh nhật!',
+      data: normalizeBirthdayWishRow(data)
+    });
+  }
+
+  // 4.27 Admin ẩn/hiện lời chúc Sinh Nhật 25/12
+  if (action === 'toggleBirthdayWishVisibility') {
+    const wishId = safePostgresId(payload && payload.id);
+    if (wishId === null || wishId === undefined || wishId === '') {
+      throw new Error('Thiếu ID lời chúc cần cập nhật');
+    }
+    const isHidden = Boolean(payload && (payload.is_hidden ?? payload.isHidden));
+
+    const { data, error } = await client
+      .from('campaign_wishes')
+      .update({ is_hidden: isHidden })
+      .eq('id', wishId)
+      .select()
+      .single();
+    if (error) throw error;
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: isHidden ? 'Đã ẩn lời chúc khỏi bảng chúc mừng!' : 'Đã hiện lại lời chúc trên bảng chúc mừng!',
+      data: normalizeBirthdayWishRow(data)
+    });
+  }
+
+  // 4.28 Lấy trạng thái Phòng Live Sinh Nhật 25/12 (system_configs: birthday_2512_live_state)
+  if (action === 'getBirthdayLiveState') {
+    const { data, error } = await client
+      .from('system_configs')
+      .select('config_key, config_value')
+      .eq('config_key', 'birthday_2512_live_state')
+      .maybeSingle();
+    if (error) throw error;
+    return normalizeSupabaseResponse(normalizeBirthdayLiveState(data && data.config_value));
+  }
+
+  // 4.29 Admin cập nhật trạng thái Phòng Live Sinh Nhật 25/12
+  if (action === 'setBirthdayLiveState') {
+    const rawStatus = String((payload && (payload.room_status || payload.roomStatus)) || 'closed').trim().toLowerCase();
+    const roomStatus = ['closed', 'lobby', 'open_wishes', 'lighting', 'countdown', 'blow_countdown', 'celebration'].includes(rawStatus)
+      ? rawStatus
+      : 'closed';
+    const rawEndsAt = payload && (payload.countdown_ends_at !== undefined ? payload.countdown_ends_at : payload.countdownEndsAt);
+    const countdownEndsAt = rawEndsAt ? normalizeDateTimeToVN(String(rawEndsAt)) : null;
+    const liveRewardUnlocked = Boolean(
+      payload && (payload.live_reward_unlocked !== undefined ? payload.live_reward_unlocked : payload.liveRewardUnlocked)
+    );
+    const rawUpdatedAt = payload && (payload.updated_at || payload.updatedAt);
+    const updatedAt = rawUpdatedAt ? normalizeDateTimeToVN(String(rawUpdatedAt)) : new Date().toISOString();
+
+    const nextState = {
+      room_status: roomStatus,
+      countdown_ends_at: countdownEndsAt,
+      live_reward_unlocked: liveRewardUnlocked,
+      updated_at: updatedAt
+    };
+
+    const { data, error } = await client
+      .from('system_configs')
+      .upsert({
+        config_key: 'birthday_2512_live_state',
+        config_value: nextState,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'config_key' })
+      .select('config_key, config_value')
+      .single();
+    if (error) throw error;
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: 'Đã cập nhật trạng thái Phòng Live Sinh Nhật 25/12!',
+      data: normalizeBirthdayLiveState((data && data.config_value) || nextState)
+    });
+  }
+
+  // 4.30 Nhận quà / thưởng Live Sinh Nhật 25/12 (Atomic RPC claim_birthday_reward)
+  if (action === 'claimBirthdayReward') {
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const giftId = String((payload && (payload.gift_id || payload.giftId)) || 'BDAY_COINS_250').trim().toUpperCase();
+    const isLiveReward = Boolean(payload && (payload.is_live_reward ?? payload.isLiveReward));
+
+    const { data, error } = await client.rpc('claim_birthday_reward', {
+      p_campaign_id: campaignId,
+      p_gift_id: giftId,
+      p_is_live_reward: isLiveReward
+    });
+    if (error) throw error;
+
+    if (!data || data.success === false) {
+      return {
+        success: false,
+        errorCode: (data && data.error) || 'CLAIM_BIRTHDAY_FAILED',
+        message: (data && data.message) || 'Không thể nhận phần quà sinh nhật!',
+        data: data || null
+      };
+    }
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: data.is_x2
+        ? `Chúc mừng! Bạn đã nhận thưởng Live x2 (+${data.coins_awarded} Xu)!`
+        : (data.coins_awarded > 0
+          ? `Nhận quà thành công (+${data.coins_awarded} Xu)!`
+          : `Nhận quà "${data.gift_name || giftId}" thành công!`),
+      data
+    });
+  }
+
+  // 4.31 Admin Reset Phòng Live Sinh Nhật 25/12 để test nhiều lần
+  if (action === 'resetBirthdayLiveRoom') {
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const rawNextStatus = String((payload && (payload.next_status || payload.nextStatus)) || 'open_wishes').trim().toLowerCase();
+    const roomStatus = ['closed', 'open_wishes'].includes(rawNextStatus) ? rawNextStatus : 'open_wishes';
+
+    const { error: wishErr } = await client
+      .from('campaign_wishes')
+      .delete()
+      .eq('campaign_id', campaignId);
+    if (wishErr) throw wishErr;
+
+    const { error: giftErr } = await client
+      .from('member_gifts')
+      .delete()
+      .eq('campaign_id', campaignId)
+      .eq('gift_id', 'BDAY_LIVE_X2_PACK');
+    if (giftErr) throw giftErr;
+
+    const nextState = {
+      room_status: roomStatus,
+      countdown_ends_at: null,
+      live_reward_unlocked: false,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error: cfgErr } = await client
+      .from('system_configs')
+      .upsert({
+        config_key: 'birthday_2512_live_state',
+        config_value: nextState,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'config_key' })
+      .select('config_key, config_value')
+      .single();
+    if (cfgErr) throw cfgErr;
+
+    return normalizeSupabaseResponse({
+      success: true,
+      message: 'Đã reset toàn bộ nến, lời chúc và trạng thái Phòng Live 25/12!',
+      data: normalizeBirthdayLiveState((data && data.config_value) || nextState)
+    });
   }
 
   return null; // Không thuộc domain Members/Gamification

@@ -6,7 +6,32 @@ import { callApi, isMockMode, isDevMode, setToken, clearToken, getToken, getSupa
 import { safeStorage } from '../services/api/apiHelpers.js';
 import { ensureViewLoaded } from '../services/viewLoader.js';
 import { startRealtimeSync, stopRealtimeSync } from '../services/realtimeSync.js';
-import { appState, store, showToast, showView, showGlobalLoading, hideGlobalLoading, setButtonLoading, showFormError, clearFormError, registerViewCleanup, runViewCleanup } from './ui.js';
+import { appState, store, showToast, showView, showGlobalLoading, hideGlobalLoading, setButtonLoading, showFormError, clearFormError, registerViewCleanup, runViewCleanup, animateTabEnter } from './ui.js';
+
+function syncAuthOtpStepper(step = 0) {
+  if (typeof document === 'undefined') return;
+  const stepper = document.getElementById('auth-otp-stepper');
+  const label = document.getElementById('auth-otp-step-label');
+  if (stepper) {
+    stepper.classList.toggle('hidden', step <= 0);
+    stepper.querySelectorAll('[data-auth-step]').forEach(pill => {
+      const idx = Number(pill.getAttribute('data-auth-step') || 0);
+      pill.classList.toggle('is-active', idx === step);
+      pill.classList.toggle('is-done', idx > 0 && idx < step);
+    });
+  }
+  if (label) {
+    label.classList.toggle('hidden', step <= 0);
+    if (step > 0) label.textContent = `Bước ${step} / 3`;
+  }
+}
+
+function triggerAuthStepEnter(formEl, direction = 'right', step = 0) {
+  syncAuthOtpStepper(step);
+  if (formEl && typeof animateTabEnter === 'function') {
+    animateTabEnter(formEl, direction);
+  }
+}
 
 function buildInternalAuthEmail(mssv) {
   return `${String(mssv || '').trim().toLowerCase()}@bht.vnuf2.local`;
@@ -269,6 +294,7 @@ export async function checkAuthSession() {
       } else if (target.id === 'input-otp-code' || target.id === 'input-verify-otp') {
         const cleaned = String(target.value || '').replace(/[^0-9]/g, '').slice(0, 6);
         target.value = cleaned;
+        target.classList.toggle('is-complete', cleaned.length === 6);
         clearFormError('form-verify-otp');
         if (cleaned.length === 6 && !target.disabled && !appState._isVerifyingOtp) {
           handleVerifyOtp();
@@ -450,7 +476,10 @@ function transitionToVerifyOtpStep(mssv, maskedText) {
   const reqForm = document.getElementById('form-request-otp');
   const verForm = document.getElementById('form-verify-otp');
   if (reqForm) reqForm.classList.add('hidden');
-  if (verForm) verForm.classList.remove('hidden');
+  if (verForm) {
+    verForm.classList.remove('hidden');
+    triggerAuthStepEnter(verForm, 'right', 2);
+  }
 
   const maskedEl = document.getElementById('otp-sent-email') || document.getElementById('otp-target-email');
   if (maskedEl) maskedEl.textContent = maskedText || 'Gmail của bạn';
@@ -462,6 +491,7 @@ function transitionToVerifyOtpStep(mssv, maskedText) {
     if (isMockMode() || isDevMode()) {
       otpInput.value = '123456';
     }
+    otpInput.classList.toggle('is-complete', otpInput.value.length === 6);
     otpInput.focus();
   }
 
@@ -706,6 +736,7 @@ export async function handleVerifyOtp(e) {
         appState.pendingAuthResult = { user: res.user, token: res.token };
         if (verifyForm) verifyForm.classList.add('hidden');
         setPassForm.classList.remove('hidden');
+        triggerAuthStepEnter(setPassForm, 'right', 3);
         clearFormError('form-set-password');
         const newPassEl = document.getElementById('input-new-password');
         if (newPassEl) newPassEl.focus();
@@ -740,7 +771,10 @@ export function showResetPasswordFlow() {
   if (passForm) passForm.classList.add('hidden');
   if (verForm) verForm.classList.add('hidden');
   if (setPassForm) setPassForm.classList.add('hidden');
-  if (reqForm) reqForm.classList.remove('hidden');
+  if (reqForm) {
+    reqForm.classList.remove('hidden');
+    triggerAuthStepEnter(reqForm, 'right', 1);
+  }
 
   const loginMssv = document.getElementById('input-login-mssv');
   const bindMssv = document.getElementById('input-bind-mssv');
@@ -771,7 +805,10 @@ export function backToPasswordLogin() {
   if (reqForm) reqForm.classList.add('hidden');
   if (verForm) verForm.classList.add('hidden');
   if (setPassForm) setPassForm.classList.add('hidden');
-  if (passForm) passForm.classList.remove('hidden');
+  if (passForm) {
+    passForm.classList.remove('hidden');
+    triggerAuthStepEnter(passForm, 'left', 0);
+  }
   clearFormError('form-password-login');
   const loginMssv = document.getElementById('input-login-mssv');
   if (loginMssv) loginMssv.focus();
@@ -1069,7 +1106,10 @@ export function backToMssvStep() {
   const reqForm = document.getElementById('form-request-otp');
   const verForm = document.getElementById('form-verify-otp');
   if (verForm) verForm.classList.add('hidden');
-  if (reqForm) reqForm.classList.remove('hidden');
+  if (reqForm) {
+    reqForm.classList.remove('hidden');
+    triggerAuthStepEnter(reqForm, 'left', 1);
+  }
 
   const mssvInput = document.getElementById('input-bind-mssv');
   if (mssvInput) {
@@ -1152,7 +1192,10 @@ export async function handleResendOtp() {
     if (isDevMode() && !isMockMode()) {
       if (resendBtn) resendBtn.textContent = 'Gửi lại mã OTP';
       const otpInput = document.getElementById('input-otp-code') || document.getElementById('input-verify-otp');
-      if (otpInput) otpInput.value = '123456';
+      if (otpInput) {
+        otpInput.value = '123456';
+        otpInput.classList.toggle('is-complete', true);
+      }
       startOtpCountdown(300);
       showToast('Chế độ Dev (Supabase): Mã OTP test là 123456', 'info');
       return;

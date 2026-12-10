@@ -325,7 +325,7 @@ export function mount(container, config = {}, context = {}) {
       optionBtns.forEach((btn) => btn.removeEventListener('click', onButtonClick));
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
       if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

@@ -57,6 +57,19 @@
 
       <button 
         data-action="switch-member-tab"
+        data-tab="labs"
+        id="tab-btn-labs" 
+        class="bht-nav-item justify-between"
+        title="Phòng Lab Trực Quan"
+      >
+        <div class="flex items-center gap-2.5 truncate sidebar-nav-content">
+          <i class="fa-solid fa-flask-vial w-4 text-center text-ink-muted shrink-0"></i>
+          <span class="truncate sidebar-text">Phòng Lab</span>
+        </div>
+      </button>
+
+      <button 
+        data-action="switch-member-tab"
         data-tab="docs"
         id="tab-btn-docs" 
         class="bht-nav-item justify-between"
@@ -174,12 +187,13 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-hairline grid grid-cols-3 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-4 px-1.5">
     <button 
       data-action="switch-member-tab"
       data-tab="dashboard"
-      class="flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors"
+      class="bht-mobile-nav-btn is-active flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors"
       data-mobile-tab="dashboard"
+      aria-current="page"
     >
       <i class="fa-solid fa-gauge-high text-base"></i>
       <span class="text-[11px]">Tổng quan</span>
@@ -187,7 +201,7 @@
     <button 
       data-action="switch-member-tab"
       data-tab="sessions"
-      class="flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
       data-mobile-tab="sessions"
     >
       <i class="fa-solid fa-route text-base"></i>
@@ -195,8 +209,17 @@
     </button>
     <button 
       data-action="switch-member-tab"
+      data-tab="labs"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
+      data-mobile-tab="labs"
+    >
+      <i class="fa-solid fa-flask-vial text-base"></i>
+      <span class="text-[11px]">Phòng Lab</span>
+    </button>
+    <button 
+      data-action="switch-member-tab"
       data-tab="docs"
-      class="flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
       data-mobile-tab="docs"
     >
       <i class="fa-solid fa-book-bookmark text-base"></i>
@@ -205,7 +228,7 @@
   </nav>
 
   <!-- ==================== VÙNG NỘI DUNG CHÍNH (EDITORIAL CANVAS) ==================== -->
-  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24 md:pb-8 relative">
+  <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24 md:pb-8 relative overflow-x-clip">
 
     <!-- Nút Chuông Thông Báo (Desktop) & Popover Thông Báo Chung -->
     <div class="hidden md:flex justify-end mb-3">
@@ -501,24 +524,26 @@
 
         <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <!-- View Mode Toggle: Danh sách thẻ vs Bản đồ 2D -->
-          <div class="flex items-center gap-1 p-1 rounded-xl bg-subtle border border-hairline shrink-0 text-xs">
+          <div id="member-session-mode-tabs" class="bht-tab-group shrink-0">
             <button 
               data-action="set-session-view-mode" 
               data-mode="feed" 
               id="btn-session-mode-feed"
-              class="px-2.5 py-1 rounded-lg font-semibold text-accent bg-surface border border-hairline shadow-xs transition-all active"
+              class="bht-tab-btn active"
               title="Xem dạng Danh sách thẻ"
             >
-              <i class="fa-solid fa-list mr-1"></i> Danh sách
+              <i class="fa-solid fa-list"></i>
+              <span>Danh sách</span>
             </button>
             <button 
               data-action="set-session-view-mode" 
               data-mode="map" 
               id="btn-session-mode-map"
-              class="px-2.5 py-1 rounded-lg font-medium text-ink-muted hover:text-ink transition-all"
+              class="bht-tab-btn"
               title="Xem dạng Bản đồ Hải trình 2D"
             >
-              <i class="fa-solid fa-map-location-dot mr-1"></i> Bản đồ 2D
+              <i class="fa-solid fa-map-location-dot"></i>
+              <span>Bản đồ 2D</span>
             </button>
           </div>
 
@@ -681,7 +706,59 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: KHO HỌC LIỆU ==================== -->
+    <!-- ==================== TAB 3: PHÒNG LAB TRỰC QUAN (XEM NHANH TOÀN BỘ CHỦ ĐỀ) ==================== -->
+    <section id="member-tab-labs" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
+        <div>
+          <h3 class="bht-heading-serif text-lg font-semibold text-ink flex items-center gap-2">
+            <i class="fa-solid fa-flask-vial text-accent text-sm"></i>
+            <span>Phòng Lab Trực Quan</span>
+          </h3>
+          <p class="text-xs text-ink-muted">Xem nhanh toàn bộ chủ đề &amp; bài thực hành tương tác (Web, GAS, SQL) — bấm vào học ngay không cần tìm theo buổi</p>
+        </div>
+
+        <div class="relative w-full sm:w-72">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-faint">
+            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+          </div>
+          <input
+            type="text"
+            id="input-search-labs"
+            placeholder="Tìm bài học, HTML, Flexbox, SQL, GAS..."
+            class="bht-input pl-8 text-xs sm:text-sm"
+          >
+        </div>
+      </div>
+
+      <!-- Thanh thống kê nhanh & Bộ lọc chủ đề trượt mượt -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="member-labs-topic-tabs" class="bht-tab-group self-start overflow-x-auto scrollbar-hide max-w-full">
+          <button type="button" data-action="filter-member-lab-topic" data-topic="all" class="bht-tab-btn active">
+            <i class="fa-solid fa-layer-group text-[11px]"></i>
+            <span>Tất cả</span>
+          </button>
+          <button type="button" data-action="filter-member-lab-topic" data-topic="web" class="bht-tab-btn">
+            <i class="fa-solid fa-globe text-[11px]"></i>
+            <span>Web &amp; JS</span>
+          </button>
+          <button type="button" data-action="filter-member-lab-topic" data-topic="gas" class="bht-tab-btn">
+            <i class="fa-solid fa-table-cells text-[11px]"></i>
+            <span>Google Apps Script</span>
+          </button>
+          <button type="button" data-action="filter-member-lab-topic" data-topic="sql" class="bht-tab-btn">
+            <i class="fa-solid fa-database text-[11px]"></i>
+            <span>CSDL &amp; SQL</span>
+          </button>
+        </div>
+
+        <div id="member-labs-summary-pill" class="flex items-center gap-2 text-xs text-ink-muted font-mono shrink-0"></div>
+      </div>
+
+      <!-- Danh sách chủ đề & thẻ bài học xem nhanh -->
+      <div id="member-labs-catalog-grid" class="space-y-6"></div>
+    </section>
+
+    <!-- ==================== TAB 4: KHO HỌC LIỆU ==================== -->
     <section id="member-tab-docs" class="hidden space-y-4">
       <!-- Docs Header & Filter Row -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
@@ -1071,17 +1148,26 @@
   </footer>
 </div>
 
-<!-- Modal Hộp Quà 20/10 Dành Riêng Cho Nữ -->
+<!-- Modal Hộp Quà Sự Kiện (Responsive Mobile & Desktop, Header Bar tách biệt chống che chữ) -->
 <div id="modal-gift-2010" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-2.5 sm:p-4 md:p-6">
-  <div class="bht-card bg-elevated max-w-2xl sm:max-w-3xl lg:max-w-4xl w-full p-3.5 sm:p-6 md:p-8 lg:p-10 shadow-[var(--shadow-float)] border border-rose-400/30 relative animate-fade-in overflow-hidden max-h-[92vh] overflow-y-auto">
-    <button type="button" data-action="close-gift-modal" class="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 z-20 bht-btn bht-btn-ghost bht-btn-icon text-ink-muted hover:text-ink" title="Đóng">
-      <i class="fa-solid fa-xmark text-sm"></i>
-    </button>
-    <div id="gift-2010-modal-body">
+  <div class="bht-card bht-gift-modal-card bg-elevated max-w-2xl sm:max-w-3xl lg:max-w-4xl w-full shadow-[var(--shadow-float)] border border-rose-400/30 relative overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="bht-gift-modal-topbar flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 border-b border-hairline/70 shrink-0 relative z-20">
+      <span class="text-[11px] font-mono font-semibold text-ink-muted flex items-center gap-1.5 truncate">
+        <i class="fa-solid fa-gift text-accent"></i>
+        <span>Hộp Quà Sự Kiện · VNUF2 ITC</span>
+      </span>
+      <button type="button" data-action="close-gift-modal" class="bht-btn bht-btn-ghost bht-btn-icon text-ink-muted hover:text-ink shrink-0" title="Đóng">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+    </div>
+    <div id="gift-2010-modal-body" class="p-4 sm:p-6 md:p-7 overflow-y-auto flex-1 min-h-0 relative max-w-3xl mx-auto w-full">
       <!-- Nội dung render động từ gift2010.js -->
     </div>
   </div>
 </div>
+
+<!-- Modal Phòng Nghi Thức Thắp & Thổi Nến Live 25/12 (Member) -->
+<div id="modal-birthday-2512-live" role="dialog" aria-modal="true" aria-label="Phòng Nghi Thức Sinh Nhật 25/12" class="fixed inset-0 z-[55] bg-canvas text-ink flex flex-col hidden overflow-y-auto overflow-x-hidden max-w-[100vw]"></div>
 
 
 

@@ -14,13 +14,13 @@
   white-space: nowrap;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out-expo), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, color var(--dur-fast) ease;
   user-select: none;
 }
-.bht-btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+.bht-btn:active:not(:disabled) { transform: scale(0.975); }
 .bht-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-base);
+  box-shadow: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-base), 0 0 0 7px var(--accent-glow);
 }
 .bht-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .bht-btn.bht-btn-loading {
@@ -134,7 +134,7 @@ html.dark .bht-btn-secondary {
 .bht-input:focus, .bht-select:focus, .bht-textarea:focus {
   border-color: var(--accent-base);
   background-color: var(--bg-surface);
-  box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 1px rgba(28, 32, 30, 0.02);
+  box-shadow: 0 0 0 3px var(--accent-glow), inset 0 1px 1px rgba(28, 32, 30, 0.02);
 }
 .bht-input:disabled, .bht-select:disabled, .bht-textarea:disabled {
   opacity: 0.55;
@@ -157,7 +157,7 @@ html.dark .bht-select:focus,
 html.dark .bht-textarea:focus {
   background-color: var(--bg-surface);
   border-color: var(--accent-base);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .bht-input-mono {
@@ -181,7 +181,11 @@ html.dark .bht-textarea:focus {
   background-color: color-mix(in srgb, var(--bg-subtle) 60%, var(--bg-surface));
   color: var(--text-secondary);
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.bht-dropzone i,
+.bht-dropzone svg {
+  transition: transform var(--dur-base) var(--ease-out-expo), color var(--dur-fast) ease;
 }
 .bht-dropzone:hover,
 .bht-dropzone:focus-within {
@@ -189,12 +193,25 @@ html.dark .bht-textarea:focus {
   background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-surface));
   color: var(--text-primary);
 }
+.bht-dropzone:hover i,
+.bht-dropzone:hover svg,
+.bht-dropzone:focus-within i,
+.bht-dropzone:focus-within svg {
+  transform: translateY(-3px) scale(1.06);
+}
 .bht-dropzone.is-dragover,
 .bht-dropzone.border-accent {
   border-style: solid;
   border-color: var(--accent-base);
   background-color: var(--accent-soft);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.bht-dropzone.is-dragover i,
+.bht-dropzone.is-dragover svg,
+.bht-dropzone.border-accent i,
+.bht-dropzone.border-accent svg {
+  transform: translateY(-4px) scale(1.1);
+  color: var(--accent-base);
 }
 html.dark .bht-dropzone {
   background-color: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg-canvas));
@@ -213,6 +230,29 @@ html.dark .bht-dropzone:focus-within {
   box-shadow: 0 0 0 3px var(--status-err-bg) !important;
 }
 
+@keyframes bht-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.bht-input-shake {
+  animation: bht-shake 340ms var(--ease-out-expo);
+}
+
+@keyframes bht-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .bht-form-error-alert {
   border-left: 4px solid var(--status-err-text);
   background-color: var(--status-err-bg);
@@ -223,7 +263,7 @@ html.dark .bht-dropzone:focus-within {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  animation: fadeIn 0.2s ease-in-out;
+  animation: bht-alert-in var(--dur-base) var(--ease-out-expo) both;
 }
 
 .bht-label {
@@ -244,10 +284,12 @@ html.dark .bht-dropzone:focus-within {
   box-shadow: var(--shadow-card);
 }
 .bht-card-interactive {
-  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--dur-base) var(--ease-out-expo), transform var(--dur-base) var(--ease-out-expo), box-shadow var(--dur-base) var(--ease-out-expo);
 }
 .bht-card-interactive:hover {
-  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent-base) 38%, var(--border-strong));
+  box-shadow: var(--shadow-elevated);
 }
 
 .bht-callout {
@@ -300,8 +342,10 @@ html.dark .bht-dropzone:focus-within {
   border-color: color-mix(in srgb, var(--status-info-text) 22%, transparent);
 }
 
-/* Segmented Tab System (Vercel / Linear Style) */
+/* Segmented Tab System (Vercel / Linear Style + Sliding Pill Indicator) */
 .bht-tab-group {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -312,14 +356,45 @@ html.dark .bht-dropzone:focus-within {
   box-shadow: inset 0 1px 2px rgba(28, 32, 30, 0.04);
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
 .bht-tab-group::-webkit-scrollbar { display: none; }
 html.dark .bht-tab-group {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
+.bht-tab-indicator {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0;
+  z-index: 0;
+  border-radius: 0.4375rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 3px rgba(28, 32, 30, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+  transition:
+    transform var(--dur-base) var(--ease-out-expo),
+    width var(--dur-base) var(--ease-out-expo),
+    opacity var(--dur-fast) ease;
+}
+html.dark .bht-tab-indicator {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.bht-tab-group.is-indicator-instant .bht-tab-indicator {
+  transition: none !important;
+}
+
 .bht-tab-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -337,7 +412,10 @@ html.dark .bht-tab-group {
   flex-shrink: 0;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform var(--dur-fast) var(--ease-out-expo), background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.bht-tab-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .bht-tab-btn:hover:not(.active):not(:disabled) {
   color: var(--text-primary);
@@ -345,7 +423,7 @@ html.dark .bht-tab-group {
 }
 .bht-tab-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 .bht-tab-btn:disabled {
   opacity: 0.45;
@@ -362,6 +440,36 @@ html.dark .bht-tab-btn.active {
   color: var(--text-primary);
   border-color: var(--border-strong);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.bht-tab-group.has-tab-indicator .bht-tab-btn.active,
+html.dark .bht-tab-group.has-tab-indicator .bht-tab-btn.active {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+@keyframes bhtFilterSwapIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.bht-filter-swap-in {
+  animation: bhtFilterSwapIn 210ms var(--ease-out-expo) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bht-tab-indicator {
+    transition: none !important;
+  }
+  .bht-filter-swap-in {
+    animation: none !important;
+  }
 }
 
 /* Modal Header Technical Dot-Grid */
@@ -411,6 +519,7 @@ html.dark .bht-modal-header-grid {
   text-align: left;
   border-collapse: collapse;
   font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 .bht-table th {
   background-color: var(--bg-subtle);
@@ -426,6 +535,7 @@ html.dark .bht-modal-header-grid {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-primary);
+  transition: background-color var(--dur-fast) ease;
 }
 .bht-table tr:hover td {
   background-color: var(--bg-subtle);
@@ -463,6 +573,115 @@ html.dark .bht-modal-header-grid {
 }
 
 /* 6. HỆ THỐNG HIỆU ỨNG CHUYỂN ĐỘNG & KEYFRAMES (MICRO-ANIMATIONS) */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bht-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bht-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes bht-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes bht-modal-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+
+/* Modal & Loading Overlay Automatic Entrance / Exit */
+.bht-modal:not(.hidden),
+[id^="modal-"]:not(.hidden) {
+  animation: bht-backdrop-in var(--dur-fast) ease-out both;
+}
+.bht-modal:not(.hidden) > .bht-card,
+.bht-modal:not(.hidden) > [role="dialog"],
+.bht-modal:not(.hidden) > .bht-modal-dialog,
+[id^="modal-"]:not(.hidden) > .bht-card,
+[id^="modal-"]:not(.hidden) > [role="dialog"],
+[id^="modal-"]:not(.hidden) > .bht-modal-dialog {
+  animation: bht-modal-in var(--dur-base) var(--ease-out-expo) both;
+  will-change: transform, opacity;
+}
+.bht-modal.is-closing,
+[id^="modal-"].is-closing {
+  animation: bht-backdrop-out var(--dur-fast) ease-in both;
+  pointer-events: none;
+}
+.bht-modal.is-closing > .bht-card,
+.bht-modal.is-closing > [role="dialog"],
+.bht-modal.is-closing > .bht-modal-dialog,
+[id^="modal-"].is-closing > .bht-card,
+[id^="modal-"].is-closing > [role="dialog"],
+[id^="modal-"].is-closing > .bht-modal-dialog {
+  animation: bht-modal-out var(--dur-fast) ease-in both;
+}
+
+.bht-loading-overlay,
+#global-loading-overlay:not(.hidden) {
+  background-color: var(--surface-glass-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fadeIn var(--dur-fast) var(--ease-out-expo) both;
+}
+.bht-loading-overlay > .bht-card,
+#global-loading-overlay:not(.hidden) > .bht-card {
+  border-color: var(--surface-glass-border);
+  box-shadow: var(--shadow-elevated);
+  animation: bht-modal-in var(--dur-base) var(--ease-out-expo) both;
+}
+
+/* Tab Panel Enter & Staggered List Reveal */
+@keyframes bht-tab-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.bht-tab-panel-enter {
+  animation: bht-tab-panel-in 150ms var(--ease-out-expo) backwards;
+}
+
+@keyframes bht-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.bht-stagger-item {
+  animation: bht-stagger-in var(--dur-base) var(--ease-out-expo) both;
+  animation-delay: calc(var(--stagger-index, 0) * 25ms);
+}
+
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -593,7 +812,7 @@ html.dark .bht-modal-header-grid {
   z-index: 50;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
 }
 .bht-drawer-backdrop.active {
   opacity: 1;
@@ -611,7 +830,7 @@ html.dark .bht-modal-header-grid {
   box-shadow: var(--shadow-float);
   z-index: 51;
   transform: translateX(100%);
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--dur-slow) var(--ease-out-expo);
   display: flex;
   flex-direction: column;
 }
@@ -653,7 +872,7 @@ html.dark .bht-modal-header-grid {
   position: sticky;
   top: 0;
   overflow-x: hidden;
-  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), padding 0.22s ease;
+  transition: width var(--dur-base) var(--ease-out-expo), padding var(--dur-base) var(--ease-out-expo);
   will-change: width;
 }
 @media (min-width: 1024px) {
@@ -663,9 +882,62 @@ html.dark .bht-modal-header-grid {
 }
 
 .bht-sidebar nav {
+  position: relative;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.bht-sidebar nav .bht-nav-item {
+  position: relative;
+  z-index: 1;
+}
+
+/* Sliding Active Sidebar Indicator Pill */
+.bht-sidebar-indicator {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 0;
+  border-radius: 0.5rem;
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-base) 22%, transparent);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: transform var(--dur-base) var(--ease-out-expo), height var(--dur-base) var(--ease-out-expo), opacity var(--dur-fast) ease;
+  will-change: transform, height;
+}
+.bht-sidebar-indicator::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 9999px 9999px 0;
+  background-color: var(--accent-base);
+}
+.bht-sidebar.is-collapsed .bht-sidebar-indicator {
+  left: 0.875rem;
+  right: 0.875rem;
+}
+.bht-sidebar.is-collapsed .bht-sidebar-indicator::before {
+  display: none;
+}
+.bht-sidebar nav.has-sliding-indicator .bht-nav-item.active {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* Smooth text fade transitions for Sidebar collapse/expand */
+.bht-sidebar .sidebar-text,
+.bht-sidebar .sidebar-section-title {
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 1;
+  max-width: 14rem;
+  transition: opacity var(--dur-fast) ease, max-width var(--dur-base) var(--ease-out-expo), max-height var(--dur-base) var(--ease-out-expo), margin var(--dur-base) var(--ease-out-expo), padding var(--dur-base) var(--ease-out-expo);
 }
 
 /* Trạng thái thu nhỏ (Collapsed State) */
@@ -683,6 +955,7 @@ html.dark .bht-modal-header-grid {
 
 .bht-sidebar.is-collapsed .sidebar-brand-box {
   justify-content: center;
+  gap: 0 !important;
   width: 100%;
 }
 
@@ -690,10 +963,22 @@ html.dark .bht-modal-header-grid {
   margin: 0 auto;
 }
 
-/* Ẩn text và nhãn tiêu đề khi thu nhỏ */
-.bht-sidebar.is-collapsed .sidebar-text,
+/* Ẩn text và nhãn tiêu đề mượt mà khi thu nhỏ */
+.bht-sidebar.is-collapsed .sidebar-text {
+  opacity: 0;
+  max-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
 .bht-sidebar.is-collapsed .sidebar-section-title {
-  display: none !important;
+  opacity: 0;
+  max-width: 0 !important;
+  max-height: 0 !important;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  pointer-events: none;
 }
 
 /* Nút toggle khi thu nhỏ: đặt gọn gàng ở góc header */
@@ -728,6 +1013,7 @@ html.dark .bht-modal-header-grid {
 
 .bht-sidebar.is-collapsed .bht-nav-item .sidebar-nav-content {
   justify-content: center;
+  gap: 0 !important;
   margin: 0;
 }
 
@@ -758,6 +1044,7 @@ html.dark .bht-modal-header-grid {
 
 .bht-sidebar.is-collapsed .sidebar-footer-profile {
   justify-content: center;
+  gap: 0 !important;
   padding: 0.25rem 0;
 }
 
@@ -857,23 +1144,31 @@ html.dark .bht-modal-header-grid {
   color: var(--text-secondary);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  transition: all 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out-expo), background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
 }
-.bht-category-pill:hover {
+.bht-category-pill:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.bht-category-pill:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.bht-category-pill:hover:not(.active) {
   background-color: var(--bg-subtle);
   color: var(--text-primary);
   border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 .bht-category-pill.active {
   background-color: var(--accent-base);
   color: var(--accent-fg);
   border-color: var(--accent-base);
-  box-shadow: 0 1px 3px rgba(15, 98, 86, 0.2);
+  box-shadow: 0 2px 8px -2px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 /* Mentor Feedback Card */
@@ -889,6 +1184,7 @@ html.dark .bht-modal-header-grid {
    ==================================================================== */
 .bht-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.625rem;
@@ -896,6 +1192,11 @@ html.dark .bht-modal-header-grid {
   padding-bottom: 0.25rem;
   font-size: 0.75rem;
   color: var(--text-secondary);
+}
+@media (min-width: 640px) {
+  .bht-pagination {
+    justify-content: space-between;
+  }
 }
 
 .bht-pagination-info {
@@ -924,9 +1225,19 @@ html.dark .bht-modal-header-grid {
   color: var(--text-secondary);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  transition: all 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out-expo), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
   cursor: pointer;
   user-select: none;
+}
+
+.bht-pagination-btn:active:not(:disabled):not(.disabled) {
+  transform: scale(0.94);
+}
+
+.bht-pagination-btn:focus-visible {
+  outline: none;
+  border-color: var(--accent-base);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .bht-pagination-btn:hover:not(:disabled):not(.active) {
@@ -973,33 +1284,47 @@ html.dark .bht-modal-header-grid {
    14. HỆ THỐNG SKELETON SHIMMER LOADING (ACADEMIC SKELETON ENGINE)
    ==================================================================== */
 .bht-skeleton {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.04) 25%,
-    rgba(255, 255, 255, 0.1) 50%,
-    rgba(255, 255, 255, 0.04) 75%
-  );
-  background-size: 200% 100%;
-  animation: bht-shimmer 1.8s infinite ease-in-out;
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.05);
   border-radius: 0.375rem;
 }
 
-[data-theme='light'] .bht-skeleton {
+.bht-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
   background: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.04) 25%,
-    rgba(0, 0, 0, 0.09) 50%,
-    rgba(0, 0, 0, 0.04) 75%
+    transparent 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    transparent 100%
   );
-  background-size: 200% 100%;
+  animation: bht-shimmer 1.6s infinite ease-in-out;
+  will-change: transform;
+  pointer-events: none;
+}
+
+[data-theme='light'] .bht-skeleton {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+[data-theme='light'] .bht-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.07) 50%,
+    transparent 100%
+  );
 }
 
 @keyframes bht-shimmer {
   0% {
-    background-position: 200% 0;
+    transform: translateX(-100%);
   }
   100% {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -1097,4 +1422,536 @@ html.dark .bht-modal-header-grid {
     animation: none !important;
   }
 }
+
+/* ====================================================================
+   17. VIEW TRANSITIONS, THEME ICON & MOBILE BOTTOM NAV TACTILE FEEDBACK
+   ==================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+.js-theme-icon {
+  display: inline-block;
+  transition: transform var(--dur-base) var(--ease-out-expo), opacity var(--dur-fast) ease;
+}
+.js-theme-icon.is-rotating {
+  transform: rotate(180deg) scale(0.85);
+}
+
+[data-mobile-tab],
+[data-mobile-admin-tab],
+.bht-mobile-nav-btn {
+  transition: transform var(--dur-fast) var(--ease-out-expo), color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  touch-action: manipulation;
+}
+[data-mobile-tab]:active,
+[data-mobile-admin-tab]:active,
+.bht-mobile-nav-btn:active {
+  transform: scale(0.95);
+}
+
+/* ====================================================================
+   18. AUTH STAGE & OTP INPUT PRECISION
+   ==================================================================== */
+.bht-auth-stage {
+  position: relative;
+  background-image: radial-gradient(
+    ellipse 68% 42% at 50% -6%,
+    rgba(15, 98, 86, 0.11) 0%,
+    rgba(15, 98, 86, 0.03) 48%,
+    transparent 78%
+  );
+}
+html.dark .bht-auth-stage {
+  background-image: radial-gradient(
+    ellipse 68% 42% at 50% -6%,
+    rgba(16, 185, 129, 0.13) 0%,
+    rgba(16, 185, 129, 0.03) 48%,
+    transparent 78%
+  );
+}
+
+.bht-otp-input {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  letter-spacing: 0.28em;
+  transition: border-color var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo), background-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out-expo);
+}
+.bht-otp-input:focus {
+  border-color: var(--accent-base);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.bht-otp-input.is-complete {
+  border-color: var(--accent-base);
+  background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-surface));
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+html.dark .bht-otp-input.is-complete {
+  border-color: var(--accent-base);
+  background-color: color-mix(in srgb, var(--accent-soft) 75%, var(--bg-surface));
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* ====================================================================
+   19. NOTIFICATION BELL, POPOVER & GLASS TOAST STACK
+   ==================================================================== */
+@keyframes bht-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+.bht-bell-ring {
+  display: inline-block;
+  transform-origin: top center;
+  animation: bht-bell-ring 650ms var(--ease-out-expo);
+}
+
+@keyframes bht-badge-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  65% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.bht-badge-pop {
+  animation: bht-badge-pop var(--dur-base) var(--ease-spring) both;
+}
+
+@keyframes bht-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes bht-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+#member-notifications-popover {
+  transform-origin: top right;
+  will-change: transform, opacity;
+}
+#member-notifications-popover.is-open,
+#member-notifications-popover:not(.hidden):not(.is-closing) {
+  animation: bht-popover-in var(--dur-base) var(--ease-out-expo) both;
+}
+#member-notifications-popover.is-closing {
+  animation: bht-popover-out var(--dur-fast) ease-in both;
+  pointer-events: none;
+}
+
+/* Multi-Toast Stack (Glassmorphism + Countdown Bar) */
+.bht-toast-stack {
+  position: fixed;
+  bottom: 5rem;
+  left: 1rem;
+  right: 1rem;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  pointer-events: none;
+  max-width: 24rem;
+  margin-left: auto;
+}
+@media (min-width: 640px) {
+  .bht-toast-stack {
+    left: auto;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    max-width: 28rem;
+    width: 100%;
+  }
+}
+
+@keyframes bht-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes bht-toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(18px) scale(0.96);
+  }
+}
+@keyframes bht-toast-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.bht-toast-item {
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.625rem;
+  background-color: var(--surface-glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--surface-glass-border);
+  border-left-width: 3px;
+  border-left-color: var(--accent-base);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text-primary);
+  will-change: transform, opacity;
+}
+.bht-toast-success {
+  border-left-color: var(--status-ok-text);
+}
+.bht-toast-warning {
+  border-left-color: var(--status-warn-text);
+}
+.bht-toast-error {
+  border-left-color: var(--status-err-text);
+}
+.bht-toast-info {
+  border-left-color: var(--status-info-text);
+}
+.bht-toast-item.is-entering {
+  animation: bht-toast-in var(--dur-base) var(--ease-out-expo) both;
+}
+.bht-toast-item.is-leaving {
+  animation: bht-toast-out var(--dur-fast) ease-in both;
+  pointer-events: none;
+}
+
+.bht-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: color-mix(in srgb, var(--border-subtle) 65%, transparent);
+  overflow: hidden;
+  pointer-events: none;
+}
+.bht-toast-progress-bar {
+  width: 100%;
+  height: 100%;
+  background-color: var(--accent-base);
+  transform-origin: left;
+  animation: bht-toast-countdown var(--toast-duration, 4000ms) linear forwards;
+}
+.bht-toast-success .bht-toast-progress-bar {
+  background-color: var(--status-ok-text);
+}
+.bht-toast-warning .bht-toast-progress-bar {
+  background-color: var(--status-warn-text);
+}
+.bht-toast-error .bht-toast-progress-bar {
+  background-color: var(--status-err-text);
+}
+.bht-toast-info .bht-toast-progress-bar {
+  background-color: var(--status-info-text);
+}
+.bht-toast-item:hover .bht-toast-progress-bar {
+  animation-play-state: paused;
+}
+
+/* ====================================================================
+   20. MOBILE BOTTOM NAV SLIDING INDICATOR & DIRECTIONAL TAB SLIDES
+   ==================================================================== */
+.bht-mobile-nav {
+  background-color: var(--surface-glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 -8px 24px -10px rgba(28, 32, 30, 0.12);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.dark .bht-mobile-nav {
+  box-shadow: 0 -10px 28px -8px rgba(0, 0, 0, 0.55);
+}
+
+.bht-mobile-nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 0 0 9999px 9999px;
+  background: linear-gradient(90deg, var(--accent-base), var(--accent-emerald));
+  box-shadow: 0 2px 10px var(--accent-glow);
+  pointer-events: none;
+  z-index: 5;
+  will-change: transform, width, opacity;
+  transition: transform var(--dur-base) var(--ease-out-expo), width var(--dur-base) var(--ease-out-expo), opacity var(--dur-fast) ease;
+}
+
+.bht-mobile-nav-btn {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.bht-mobile-nav-btn i {
+  transition: transform var(--dur-base) var(--ease-spring), color var(--dur-fast) ease;
+}
+.bht-mobile-nav-btn.is-active i {
+  transform: translateY(-2px) scale(1.1);
+}
+.bht-mobile-nav-btn:active {
+  transform: scale(0.92);
+}
+
+@keyframes bht-tab-slide-from-right {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bht-tab-slide-from-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bht-tab-enter-right {
+  animation: bht-tab-slide-from-right 160ms var(--ease-out-expo) backwards;
+}
+.bht-tab-enter-left {
+  animation: bht-tab-slide-from-left 160ms var(--ease-out-expo) backwards;
+}
+
+/* ====================================================================
+   21. CUSTOM STUDIO FORM CONTROLS (DATE, SELECT, CHECKBOX, BUTTON CRAFT)
+   ==================================================================== */
+/* Custom Technical Select Dropdown */
+.bht-select {
+  border-radius: 0.5625rem;
+  padding-right: 2.5rem;
+  font-weight: 500;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4.5 6.25L8 9.75l3.5-3.5' stroke='%230F6256' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(to left, color-mix(in srgb, var(--bg-subtle) 75%, transparent) 2.2rem, transparent 2.2rem);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 0.65rem center, right center;
+  background-size: 0.9rem 0.9rem, 100% 100%;
+  box-shadow: 0 1px 2px rgba(28, 32, 30, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html.dark .bht-select {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4.5 6.25L8 9.75l3.5-3.5' stroke='%2310B981' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(to left, rgba(255, 255, 255, 0.04) 2.2rem, transparent 2.2rem);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.bht-select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Custom Date / DateTime-Local / Time Inputs */
+input[type="date"].bht-input,
+input[type="datetime-local"].bht-input,
+input[type="time"].bht-input {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
+  padding-right: 0.5rem;
+  cursor: pointer;
+}
+
+input[type="date"].bht-input::-webkit-calendar-picker-indicator,
+input[type="datetime-local"].bht-input::-webkit-calendar-picker-indicator,
+input[type="time"].bht-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 0.3rem;
+  margin-left: 0.25rem;
+  border-radius: 0.375rem;
+  background-color: var(--accent-soft);
+  opacity: 0.88;
+  transition: background-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out-expo), opacity var(--dur-fast) ease;
+}
+input[type="date"].bht-input::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"].bht-input::-webkit-calendar-picker-indicator:hover,
+input[type="time"].bht-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  transform: scale(1.06);
+  background-color: color-mix(in srgb, var(--accent-base) 22%, transparent);
+}
+html.dark input[type="date"].bht-input::-webkit-calendar-picker-indicator,
+html.dark input[type="datetime-local"].bht-input::-webkit-calendar-picker-indicator,
+html.dark input[type="time"].bht-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.86) sepia(0.25) saturate(3) hue-rotate(112deg);
+}
+
+/* Custom Studio Checkbox */
+.bht-checkbox,
+form input[type="checkbox"]:not(.sr-only) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 0.32rem;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out-expo), border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) ease;
+}
+.bht-checkbox:hover:not(:disabled),
+form input[type="checkbox"]:not(.sr-only):hover:not(:disabled) {
+  border-color: var(--accent-base);
+}
+.bht-checkbox:focus-visible,
+form input[type="checkbox"]:not(.sr-only):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.bht-checkbox:checked,
+form input[type="checkbox"]:not(.sr-only):checked {
+  background-color: var(--accent-base);
+  border-color: var(--accent-base);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6.2L5 8.7L9.5 3.5' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.72rem 0.72rem;
+}
+html.dark .bht-checkbox:checked,
+html.dark form input[type="checkbox"]:not(.sr-only):checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6.2L5 8.7L9.5 3.5' stroke='%2303221A' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.bht-checkbox:active:not(:disabled),
+form input[type="checkbox"]:not(.sr-only):active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+/* Studio Button Craft: Subtle Icon Nudge & Depth */
+.bht-btn-primary {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.04) 100%);
+}
+.bht-btn-primary .fa-arrow-right,
+.bht-btn-primary .fa-right-to-bracket,
+.bht-btn-primary .fa-paper-plane {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+.bht-btn-primary:hover:not(:disabled) .fa-arrow-right,
+.bht-btn-primary:hover:not(:disabled) .fa-right-to-bracket,
+.bht-btn-primary:hover:not(:disabled) .fa-paper-plane {
+  transform: translateX(2px);
+}
+.bht-btn-secondary {
+  box-shadow: 0 1px 2px rgba(28, 32, 30, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+.bht-btn-secondary:hover:not(:disabled) {
+  box-shadow: 0 3px 10px -4px rgba(28, 32, 30, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* ====================================================================
+   22. SPLIT-SCREEN AUTH EDITORIAL SHOWCASE & STEP INDICATOR
+   ==================================================================== */
+.bht-auth-shell {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-elevated);
+  overflow: hidden;
+}
+html.dark .bht-auth-shell {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.bht-auth-showcase {
+  position: relative;
+  background:
+    radial-gradient(circle at 18% 15%, rgba(16, 185, 129, 0.24) 0%, transparent 48%),
+    radial-gradient(circle at 86% 84%, rgba(245, 158, 11, 0.14) 0%, transparent 45%),
+    linear-gradient(155deg, #0B3D36 0%, #092420 52%, #0B1513 100%);
+  color: #F4F7F6;
+  overflow: hidden;
+}
+.bht-auth-showcase-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 25%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 25%, transparent 100%);
+  pointer-events: none;
+}
+.bht-auth-feature-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 0.75rem;
+  transition: transform var(--dur-base) var(--ease-out-expo), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.bht-auth-feature-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(16, 185, 129, 0.45);
+  transform: translateY(-1px);
+}
+
+.bht-auth-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.bht-auth-step-pill {
+  flex: 1;
+  height: 3px;
+  border-radius: 9999px;
+  background-color: var(--border-subtle);
+  transition: background-color var(--dur-base) var(--ease-out-expo), transform var(--dur-base) var(--ease-out-expo);
+}
+.bht-auth-step-pill.is-done {
+  background-color: color-mix(in srgb, var(--accent-base) 55%, transparent);
+}
+.bht-auth-step-pill.is-active {
+  background-color: var(--accent-base);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* Gift modal header bar glass surface */
+.bht-gift-modal-topbar {
+  background-color: var(--surface-glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
 

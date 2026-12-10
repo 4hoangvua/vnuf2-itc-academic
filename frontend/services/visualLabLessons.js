@@ -405,7 +405,7 @@ export function getRelatedLessonsForTopic(lesson) {
   const filtered = (!lesson || !lesson.topic)
     ? list
     : list.filter((item) => (lesson.topic === 'sql' ? item.topic === 'sql' : item.topic === 'html' || item.topic === 'web'));
-  return [...filtered].sort((a, b) => (Number(a.session_order) || 99) - (Number(b.session_order) || 99));
+  return filtered.toSorted((a, b) => (Number(a.session_order) || 99) - (Number(b.session_order) || 99));
 }
 
 /**
@@ -414,6 +414,32 @@ export function getRelatedLessonsForTopic(lesson) {
  */
 export function getVisualLabLessons() {
   return VISUAL_LAB_CATALOG.map((item) => LESSON_CACHE.get(item.lesson_id) || item);
+}
+
+/**
+ * Phân loại bài học Lab về 1 trong 3 nhóm chủ đề hiển thị ('web' | 'gas' | 'sql')
+ * @param {any} lesson
+ * @returns {'web'|'gas'|'sql'}
+ */
+export function classifyCatalogTopic(lesson) {
+  if (!lesson || typeof lesson !== 'object') return 'web';
+  const id = String(lesson.lesson_id || '').toLowerCase();
+  const topic = String(lesson.topic || '').toLowerCase();
+  const text = `${lesson.chapter_title || ''} ${lesson.title || ''}`.toLowerCase();
+  if (topic === 'sql' || id.startsWith('sql-')) return 'sql';
+  if (id.startsWith('gas-') || /apps\s*script|\bgas\b/.test(text)) return 'gas';
+  return 'web';
+}
+
+/**
+ * Lấy toàn bộ bài học Lab công khai (đã loại bỏ các bài bị ẩn) sắp xếp theo thứ tự buổi học
+ * @returns {any[]}
+ */
+export function getVisibleCatalogLessons() {
+  return VISUAL_LAB_CATALOG
+    .filter((item) => item && !HIDDEN_LESSON_IDS.has(item.lesson_id))
+    .map((item) => LESSON_CACHE.get(item.lesson_id) || item)
+    .sort((a, b) => (Number(a.session_order) || 99) - (Number(b.session_order) || 99));
 }
 
 /**
@@ -564,7 +590,7 @@ export function buildSessionCourseTree(sessions, topic = 'web', opts = {}) {
     return { topicTitle, sessions: [] };
   }
 
-  const sortedSessions = [...sessions].sort((a, b) => {
+  const sortedSessions = sessions.toSorted((a, b) => {
     const ta = a && a.session_date ? new Date(a.session_date).getTime() : 0;
     const tb = b && b.session_date ? new Date(b.session_date).getTime() : 0;
     if (ta !== tb) return ta - tb;

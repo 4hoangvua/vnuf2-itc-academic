@@ -297,7 +297,7 @@ export function mountSqlWorkbench(container, config = {}, context = {}, opts = {
         }
       } else {
         summaryEl.className = 'hidden js-challenge-summary';
-        summaryEl.innerHTML = '';
+        summaryEl.replaceChildren();
       }
     }
   };
@@ -462,7 +462,7 @@ export function mountSqlWorkbench(container, config = {}, context = {}, opts = {
       if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
       tabBtns.forEach((btn) => btn.removeEventListener('click', handleTabClick));
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

@@ -30,9 +30,9 @@ export function setDevBannerRenderer(fn) {
 
 export const UI_ACTIONS = {
   // --- UI CHUNG & THEME ---
-  'toggle-theme': () => toggleTheme(),
+  'toggle-theme': (el, ev) => toggleTheme(ev),
   'toggle-sidebar': () => toggleSidebar(),
-  'hide-toast': () => hideToast(),
+  'hide-toast': (el) => hideToast(el),
   'show-view': (el, ev, ds) => showView(ds.view || ds.id),
   'reload-page': () => location.reload(),
   'logout': () => handleLogout(),

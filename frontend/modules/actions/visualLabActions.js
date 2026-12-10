@@ -14,5 +14,7 @@ export const VISUAL_LAB_ACTIONS = {
   'select-member-lab-lesson': (el, ev, ds) =>
     getMemberVisualLab().then((m) => m.initMemberVisualLab(ds.lessonId)),
   'select-admin-lab-lesson': (el, ev, ds) =>
-    getAdminVisualLab().then((a) => a.initAdminVisualLab(ds.lessonId))
+    getAdminVisualLab().then((a) => a.initAdminVisualLab(ds.lessonId)),
+  'filter-member-lab-topic': (el, ev, ds) =>
+    getMemberVisualLab().then((m) => m.filterMemberLabCatalogTopic(ds.topic))
 };

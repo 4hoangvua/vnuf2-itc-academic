@@ -1739,7 +1739,7 @@ export function renderAdminArenaHostScreen() {
   const currentQNum = arenaHostState.currentQuestionIndex + 1;
   const isLastQuestion = currentQNum >= totalQ;
   const participantsList = Array.from(arenaHostState.participants.values());
-  const sortedLeaderboard = [...participantsList].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+  const sortedLeaderboard = participantsList.toSorted((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
   const soundActive = isSoundEnabled();
   const status = arenaHostState.status || 'LOBBY';
   const currentDur = arenaHostState.config.durationSec || 20;

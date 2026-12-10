@@ -103,7 +103,7 @@ export function renderAdminDocsGrid() {
         <p class="text-sm">Không tìm thấy tài liệu học thuật nào phù hợp!</p>
       </div>
     `;
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

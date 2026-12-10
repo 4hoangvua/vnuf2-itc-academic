@@ -446,7 +446,7 @@ export function mount(container, config = {}, context = {}) {
     destroy() {
       closeActiveExpandModal();
       if (listEl) listEl.removeEventListener('click', handleListClick);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

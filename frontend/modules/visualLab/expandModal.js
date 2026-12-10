@@ -6,6 +6,7 @@
 import { escapeHTML } from '../../utils/dom.js';
 
 let activeModalCleanup = null;
+let modalSeq = 0;
 
 /**
  * Đóng modal phóng to đang mở (nếu có).
@@ -18,20 +19,31 @@ export function closeActiveExpandModal() {
   }
 }
 
+function isPointerOutsideDialog(ev, dialogEl) {
+  const rect = dialogEl.getBoundingClientRect();
+  return (
+    ev.clientX < rect.left
+    || ev.clientX > rect.right
+    || ev.clientY < rect.top
+    || ev.clientY > rect.bottom
+  );
+}
+
 function createModalShell(title, headerExtraHtml = '') {
   closeActiveExpandModal();
 
-  const modal = document.createElement('div');
-  modal.className = 'fixed inset-0 z-50 bg-black/75 p-3 sm:p-6 flex items-center justify-center';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
+  const titleId = `bht-vlab-expand-title-${++modalSeq}`;
+  const modal = document.createElement('dialog');
+  modal.className = 'bht-vlab-expand-dialog';
+  modal.setAttribute('closedby', 'any');
+  modal.setAttribute('aria-labelledby', titleId);
   modal.innerHTML = `
-    <div class="w-full max-w-5xl bg-surface border border-hairline rounded-xl shadow-2xl flex flex-col overflow-hidden bht-vlab-modal-card" style="height:88vh;">
+    <div class="w-full h-full bg-surface border border-hairline rounded-xl shadow-2xl flex flex-col overflow-hidden bht-vlab-modal-card">
       <div class="px-4 py-2.5 bg-subtle border-b border-hairline flex items-center justify-between gap-2 shrink-0">
-        <span class="text-xs sm:text-sm font-bold text-ink truncate">
+        <h1 id="${titleId}" class="text-xs sm:text-sm font-bold text-ink truncate m-0">
           <i class="fa-solid fa-up-right-and-down-left-from-center text-accent mr-1.5"></i>
           ${escapeHTML(title)}
-        </span>
+        </h1>
         <div class="flex items-center gap-2 shrink-0">
           ${headerExtraHtml}
           <button type="button" class="bht-btn bht-btn-secondary bht-btn-xs js-vlab-modal-close">
@@ -43,33 +55,55 @@ function createModalShell(title, headerExtraHtml = '') {
     </div>
   `;
 
-  const close = () => {
+  let cleaned = false;
+  let pressedOutside = false;
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
     if (activeModalCleanup === cleanup) {
       activeModalCleanup = null;
     }
-    cleanup();
+    if (modal.open && typeof modal.close === 'function') {
+      modal.close();
+    }
+    if (modal.parentNode) {
+      modal.parentNode.removeChild(modal);
+    }
   };
 
-  const onKeyDown = (ev) => {
-    if (ev.key === 'Escape') close();
+  const close = () => {
+    if (modal.open && typeof modal.close === 'function') {
+      modal.close();
+    } else {
+      cleanup();
+    }
   };
 
-  const onBackdropClick = (ev) => {
-    if (ev.target === modal) close();
-  };
+  modal.addEventListener('close', cleanup);
 
-  const cleanup = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    modal.removeEventListener('click', onBackdropClick);
-    if (modal.parentNode) modal.parentNode.removeChild(modal);
-  };
+  // Fallback light-dismiss cho trình duyệt chưa hỗ trợ thuộc tính closedby (ví dụ Safari)
+  if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+    modal.addEventListener('pointerdown', (ev) => {
+      pressedOutside = isPointerOutsideDialog(ev, modal);
+    });
+    modal.addEventListener('pointerup', (ev) => {
+      if (pressedOutside && isPointerOutsideDialog(ev, modal)) {
+        close();
+      }
+      pressedOutside = false;
+    });
+  }
 
   const closeBtn = modal.querySelector('.js-vlab-modal-close');
   if (closeBtn) closeBtn.addEventListener('click', close);
-  modal.addEventListener('click', onBackdropClick);
-  document.addEventListener('keydown', onKeyDown);
 
   document.body.appendChild(modal);
+  if (typeof modal.showModal === 'function') {
+    modal.showModal();
+  } else {
+    modal.setAttribute('open', '');
+  }
   activeModalCleanup = cleanup;
 
   return {

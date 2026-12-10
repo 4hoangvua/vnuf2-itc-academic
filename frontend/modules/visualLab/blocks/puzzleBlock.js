@@ -162,7 +162,7 @@ export function mount(container, config = {}, context = {}) {
         feedbackEl.innerHTML = `<i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i><span>${escapeHTML(config.hintWrong || 'Thứ tự hoặc mảnh ghép chưa đúng. Hãy thử lại nhé!')}</span>`;
       } else {
         feedbackEl.className = 'js-puzzle-feedback hidden';
-        feedbackEl.innerHTML = '';
+        feedbackEl.replaceChildren();
       }
     }
 
@@ -270,7 +270,7 @@ export function mount(container, config = {}, context = {}) {
       if (resetBtn) resetBtn.removeEventListener('click', handleReset);
       if (checkBtn) checkBtn.removeEventListener('click', handleCheck);
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

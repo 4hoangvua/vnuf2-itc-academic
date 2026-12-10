@@ -5,7 +5,7 @@
 import { callApi, hydrateAppFromBootstrap } from '../services/api.js';
 import { markDataSynced } from '../services/realtimeSync.js';
 import { getReadNotificationIds, saveReadNotificationIds, renderMemberNotificationsUI, setNotificationUserResolver } from './member/memberNotifications.js';
-import { appState, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, isIdEqual, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError } from './ui.js';
+import { appState, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, isIdEqual, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError, animateTabEnter, syncSidebarIndicator, syncMobileNavIndicator, syncTabGroupIndicator, syncAllTabGroupIndicators, animateFilterSwap } from './ui.js';
 import {
   renderMemberDrlWidget,
   renderMemberSpotlightCard,
@@ -218,12 +218,20 @@ export function initMemberView(silent = true, fetchApi = true) {
     window._memberInputsBound = true;
     const docSearch = document.getElementById('input-search-docs');
     const sessionSearch = document.getElementById('input-search-sessions');
+    const labSearch = document.getElementById('input-search-labs');
     const fileInput = document.getElementById('file-upload-input');
     const pinInput = document.getElementById('input-attendance-pin');
     const detailPinInput = document.getElementById('member-detail-pin-input');
 
     if (sessionSearch) sessionSearch.addEventListener('input', () => applySessionsFilter());
     if (docSearch) docSearch.addEventListener('input', (e) => handleSearchDocs(e.target.value));
+    if (labSearch) {
+      labSearch.addEventListener('input', (e) => {
+        getMemberVisualLab()
+          .then((m) => m.searchMemberLabCatalog(e.target.value))
+          .catch(() => {});
+      });
+    }
     if (fileInput) fileInput.addEventListener('change', (e) => handleFileSelected(e.target));
     if (pinInput) pinInput.addEventListener('input', (e) => {
       e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
@@ -235,7 +243,7 @@ export function initMemberView(silent = true, fetchApi = true) {
 
   // Tự động mở đúng tab theo URL Hash nếu có
   const currentHash = window.location.hash.replace('#', '');
-  const validTabs = ['dashboard', 'sessions', 'docs'];
+  const validTabs = ['dashboard', 'sessions', 'labs', 'docs'];
   const initialTab = validTabs.includes(currentHash) ? currentHash : 'dashboard';
   switchMemberTab(initialTab, false);
 
@@ -389,6 +397,14 @@ export async function loadMemberData(silent = true, skipCache = false) {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('bht_active_campaign', campId);
         }
+        if (String(campId).trim().toUpperCase() === 'BIRTHDAY_2512') {
+          callApi('getBirthdayLiveState', {}, { skipCache: true }).then((liveRes) => {
+            if (liveRes && liveRes.success && liveRes.data) {
+              appState.birthdayLiveState = liveRes.data;
+              renderMemberDashboard();
+            }
+          }).catch(() => {});
+        }
         needDashboardRefresh = true;
       }
       renderMemberNotificationsUI();
@@ -447,13 +463,20 @@ export async function refreshMemberData() {
   loadMemberData(false, true); // Bỏ qua cache để luôn lấy dữ liệu mới nhất (fallback)
 }
 
+let _lastMemberTabIndex = -1;
+
 /**
  * Chuyển tab trong giao diện Thành viên kèm đồng bộ URL Hash
- * @param {'dashboard'|'sessions'|'docs'} tab
+ * @param {'dashboard'|'sessions'|'labs'|'docs'} tab
  */
 export function switchMemberTab(tab, updateHash = true) {
-  const tabs = ['dashboard', 'sessions', 'docs'];
+  const tabs = ['dashboard', 'sessions', 'labs', 'docs'];
   const targetTab = tabs.includes(tab) ? tab : 'dashboard';
+  const nextIndex = tabs.indexOf(targetTab);
+  const slideDir = _lastMemberTabIndex === -1 || _lastMemberTabIndex === nextIndex
+    ? 'up'
+    : (nextIndex > _lastMemberTabIndex ? 'right' : 'left');
+  _lastMemberTabIndex = nextIndex;
 
   // 1. Luôn ẩn Sub-view Chi tiết Chuyên đề khi chuyển tab menu sidebar
   const detailSection = document.getElementById('member-tab-session-detail');
@@ -461,6 +484,7 @@ export function switchMemberTab(tab, updateHash = true) {
   setCurrentMemberDetailSessionId(null);
 
   // 2. Ẩn tất cả các tab chính và cập nhật active state cho desktop nav
+  let activeSec = null;
   tabs.forEach(t => {
     const section = document.getElementById('member-tab-' + t);
     const navItem = document.getElementById('tab-btn-' + t);
@@ -468,6 +492,7 @@ export function switchMemberTab(tab, updateHash = true) {
     if (section) {
       if (t === targetTab) {
         section.classList.remove('hidden');
+        activeSec = section;
       } else {
         section.classList.add('hidden');
       }
@@ -482,8 +507,11 @@ export function switchMemberTab(tab, updateHash = true) {
     }
   });
 
-  // Đồng bộ URL Hash lên trình duyệt
-  if (updateHash && window.location.hash !== '#' + targetTab) {
+  if (activeSec) animateTabEnter(activeSec, slideDir);
+
+  // Đồng bộ URL Hash lên trình duyệt (không ghi đè khi đang có deep-link #birthday-2512 chờ mở)
+  const hasPendingBirthday = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bht_pending_hash') === '#birthday-2512';
+  if (updateHash && !hasPendingBirthday && window.location.hash !== '#' + targetTab) {
     history.replaceState(null, '', '#' + targetTab);
   }
 
@@ -491,9 +519,29 @@ export function switchMemberTab(tab, updateHash = true) {
   document.querySelectorAll('[data-mobile-tab]').forEach(btn => {
     const isTarget = btn.getAttribute('data-mobile-tab') === targetTab;
     btn.className = isTarget
-      ? 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors'
-      : 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors';
+      ? 'bht-mobile-nav-btn is-active flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors'
+      : 'bht-mobile-nav-btn flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors';
+    if (isTarget) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
+
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      syncSidebarIndicator();
+      syncMobileNavIndicator();
+      syncAllTabGroupIndicators(document, { instant: true });
+    });
+  } else {
+    syncSidebarIndicator();
+    syncMobileNavIndicator();
+    syncAllTabGroupIndicators(document, { instant: true });
+  }
+
+  if (targetTab === 'labs') {
+    getMemberVisualLab()
+      .then((m) => m.renderMemberLabCatalogTab())
+      .catch(() => {});
+  }
 
   if (targetTab === 'docs') {
     ensureMemberDocsLoaded(false);
@@ -518,11 +566,13 @@ export function filterMemberAuditTable(filter = 'ALL') {
         ? 'bht-audit-filter-btn bht-tab-btn active'
         : 'bht-audit-filter-btn bht-tab-btn';
     });
+    syncTabGroupIndicator(filterTabsContainer, { scrollActive: true });
   }
 
   // Reset về trang 1 và re-render bảng dữ liệu
   resetPagination('member-audit');
   renderMemberAuditTable();
+  animateFilterSwap(document.getElementById('member-attendance-audit-tbody'));
 }
 
 /**
@@ -538,7 +588,7 @@ export function renderMemberAuditTable() {
 
   if (sessions.length === 0) {
     auditTbody.innerHTML = renderMemberAttendanceAuditTable([], user.mssv, 'ALL');
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -557,7 +607,7 @@ export function renderMemberAuditTable() {
         </td>
       </tr>
     `;
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

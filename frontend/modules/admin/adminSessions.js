@@ -18,7 +18,8 @@ import {
   showFormError, 
   clearFormError, 
   diffRenderList,
-  formatForDateTimeLocal 
+  formatForDateTimeLocal,
+  animateTabEnter
 } from '../ui.js';
 import { 
   adminSessionCardTemplate, 
@@ -315,7 +316,7 @@ export function renderAdminAttendanceGrid() {
       ? 'Không tìm thấy buổi sinh hoạt nào phù hợp với bộ lọc hoặc từ khóa!' 
       : 'Chưa có buổi sinh hoạt nào được tạo! Bấm "Tạo buổi sinh hoạt mới" để bắt đầu.';
     container.innerHTML = emptyStateTemplate(msg, 'fa-calendar-xmark');
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -540,7 +541,10 @@ export function openAdminSessionDetail(sessionId, updateHash = true) {
   const detailSection = document.getElementById('admin-tab-session-detail');
 
   if (gridSection) gridSection.classList.add('hidden');
-  if (detailSection) detailSection.classList.remove('hidden');
+  if (detailSection) {
+    detailSection.classList.remove('hidden');
+    animateTabEnter(detailSection);
+  }
 
   // Cập nhật URL Hash trên thanh địa chỉ
   if (updateHash && window.location.hash !== '#attendance/' + sessionId) {
@@ -642,10 +646,14 @@ export function switchAdminSessionSubTab(tab) {
   const tabs = ['info', 'pin', 'task', 'quiz'];
   currentAdminSessionSubTab = tab;
 
+  let activeSubPanel = null;
   tabs.forEach(t => {
     const content = document.getElementById('admin-subtab-' + t + '-content');
     const btn = document.getElementById('btn-admin-subtab-' + t);
-    if (content) content.classList.toggle('hidden', t !== tab);
+    if (content) {
+      content.classList.toggle('hidden', t !== tab);
+      if (t === tab) activeSubPanel = content;
+    }
     if (btn) {
       if (t === tab) {
         btn.className = 'px-3.5 py-2 rounded-lg font-semibold text-accent bg-accent-soft border border-hairline flex items-center gap-2 shrink-0 transition-colors';
@@ -654,6 +662,8 @@ export function switchAdminSessionSubTab(tab) {
       }
     }
   });
+
+  if (activeSubPanel) animateTabEnter(activeSubPanel);
 
   // Tự động tải dữ liệu trắc nghiệm cho Admin khi mở subtab quiz (nạp lười)
   if (tab === 'quiz' && currentAdminActiveSessionId) {
@@ -738,7 +748,7 @@ function renderDetailAttendanceList(session, filterQuery = '') {
       colspan: 5,
       title: 'Chưa có sinh viên nào điểm danh trong buổi học này.'
     });
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -760,7 +770,7 @@ function renderDetailAttendanceList(session, filterQuery = '') {
       colspan: 5,
       title: `Không tìm thấy sinh viên nào khớp với "${escapeHtml(filterQuery)}".`
     });
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -825,7 +835,7 @@ export function renderDetailAbsenceList(session) {
         </td>
       </tr>
     `;
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 
@@ -1308,7 +1318,7 @@ function renderDetailSubmissionsList(task) {
       colspan: 5,
       title: 'Chưa có sinh viên nào nộp bài cho chuyên đề này.'
     });
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

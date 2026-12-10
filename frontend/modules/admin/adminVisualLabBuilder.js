@@ -346,7 +346,7 @@ export async function openAdminVisualLabBuilder(options = {}) {
     ? await ensureVisualLabLessonLoaded(options.initialLessonId)
     : null;
   let draftLesson = initialLoaded
-    ? JSON.parse(JSON.stringify(initialLoaded))
+    ? structuredClone(initialLoaded)
     : createWebLessonTemplate(webLessons.length + 1);
   ensureDraftModes(draftLesson);
 
@@ -1164,7 +1164,7 @@ export async function openAdminVisualLabBuilder(options = {}) {
     } else {
       const found = await ensureVisualLabLessonLoaded(val);
       if (found) {
-        draftLesson = JSON.parse(JSON.stringify(found));
+        draftLesson = structuredClone(found);
         const meta = getLabProblemMeta(draftLesson.lesson_id);
         state.selectedSessionId = session && session.id ? String(session.id) : (meta && meta.session_id ? String(meta.session_id) : '');
         state.isOpen = meta ? meta.is_open !== false : true;

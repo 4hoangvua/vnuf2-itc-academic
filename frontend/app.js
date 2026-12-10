@@ -7,7 +7,7 @@
 // 3. Kết nối Reactive Store điều phối luồng dữ liệu một chiều.
 // ====================================================================
 
-import { APP_VERSION, isMockMode, isAllowedDevHost, migrateAppVersionIfNeeded, getSupabaseClient } from './services/api.js';
+import { APP_VERSION, isMockMode, isAllowedDevHost, migrateAppVersionIfNeeded, getSupabaseClient, callApi } from './services/api.js';
 import { ensureViewLoaded } from './services/viewLoader.js';
 import {
   store,
@@ -30,12 +30,32 @@ import {
   getAdmin,
   getGift
 } from './modules/actions/index.js';
+import { getBirthdayLive, getBirthdayProjector } from './modules/actions/loaders.js';
+
+function isBirthday2512Route() {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const rawHash = String(window.location.hash || '').trim().toLowerCase().replace(/^#\/?/, '').replace(/\/+$/, '');
+  if (rawHash === 'birthday-2512') return true;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const roomParam = String(params.get('room') || '').trim().toLowerCase();
+    if (roomParam === 'birthday-2512' || roomParam === 'birthday_2512') return true;
+  } catch (_) {}
+  return false;
+}
 
 // ====================================================================
 // KHỞI ĐỘNG ỨNG DỤNG BẤT ĐỒNG BỘ (APP INITIALIZATION)
 // ====================================================================
 async function bootstrapApp() {
   console.log('%c[Ban Học Thuật - CLB Tin Học VNUF2] Khởi động ứng dụng (Lazy Route Boot)...', 'color: #0F6256; font-weight: bold; font-size: 14px;');
+
+  // Lưu ngay ý định vào Phòng 25/12 trước mọi thao tác boot/auth để chống mất hash khi redirect hoặc re-render
+  if (isBirthday2512Route()) {
+    try {
+      sessionStorage.setItem('bht_pending_hash', '#birthday-2512');
+    } catch (_) {}
+  }
 
   // 0. Tự động dọn cache cũ khi lên phiên bản mới (giữ nguyên phiên Supabase JWT)
   migrateAppVersionIfNeeded();
@@ -73,8 +93,20 @@ async function bootstrapApp() {
     }
   });
 
-  // 3. Lắng nghe sự kiện token hết hạn từ api.js để tự động điều hướng về login
+  // 3. Lắng nghe sự kiện token hết hạn từ api.js để tự động điều hướng về login (bảo toàn #birthday-2512 & đóng modal)
   window.addEventListener('bht_auth_expired', async () => {
+    const bdayLiveModal = document.getElementById('modal-birthday-2512-live');
+    const bdayProjModal = document.getElementById('modal-birthday-projector');
+    const wasInBirthdayRoom = isBirthday2512Route()
+      || Boolean(bdayLiveModal && !bdayLiveModal.classList.contains('hidden'))
+      || Boolean(bdayProjModal && !bdayProjModal.classList.contains('hidden'));
+
+    if (wasInBirthdayRoom) {
+      try { sessionStorage.setItem('bht_pending_hash', '#birthday-2512'); } catch (_) {}
+      getBirthdayLive().then((m) => m.closeBirthdayLiveRoom && m.closeBirthdayLiveRoom({ preserveHash: true })).catch(() => {});
+      getBirthdayProjector().then((p) => p.closeBirthdayProjector && p.closeBirthdayProjector()).catch(() => {});
+    }
+
     await ensureViewLoaded('auth');
     showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!', 'warning');
     showView('view-bind-account');
@@ -101,6 +133,55 @@ async function bootstrapApp() {
   // 5. Nạp lười duy nhất View cần thiết theo vai trò hiện có (trang Login chỉ nạp auth.html)
   const cachedRole = String(localStorage.getItem('bht_role') || '').trim().toLowerCase();
   const isViewingAsMember = Boolean(sessionStorage.getItem('bht_viewing_as_member'));
+
+  // Xử lý mở Phòng Nghi Thức 25/12 từ URL (#birthday-2512 / ?room=birthday-2512) hoặc bht_pending_hash
+  let isOpeningBirthdayFromHash = false;
+  const tryOpenBirthday2512FromHash = async (userOverride = null) => {
+    if (isOpeningBirthdayFromHash) return;
+    const user = userOverride || store.getState('user');
+    const pendingHash = (() => {
+      try { return sessionStorage.getItem('bht_pending_hash') || ''; } catch (_) { return ''; }
+    })();
+    const isBirthdayHash = isBirthday2512Route() || pendingHash === '#birthday-2512';
+    if (!isBirthdayHash) return;
+
+    if (!user) {
+      try { sessionStorage.setItem('bht_pending_hash', '#birthday-2512'); } catch (_) {}
+      return;
+    }
+
+    isOpeningBirthdayFromHash = true;
+    try {
+      try { sessionStorage.removeItem('bht_pending_hash'); } catch (_) {}
+      const viewingAs = Boolean(sessionStorage.getItem('bht_viewing_as_member'));
+      if (user.role === 'admin' && !viewingAs) {
+        await ensureViewLoaded('admin');
+        const p = await getBirthdayProjector();
+        if (p && typeof p.openBirthdayProjector === 'function') {
+          await p.openBirthdayProjector();
+        }
+      } else {
+        await ensureViewLoaded('member');
+        const m = await getBirthdayLive();
+        if (m && typeof m.openBirthdayLiveRoom === 'function') {
+          await m.openBirthdayLiveRoom();
+        }
+      }
+    } catch (_) {
+    } finally {
+      setTimeout(() => { isOpeningBirthdayFromHash = false; }, 400);
+    }
+  };
+
+  // Đăng ký subscribe TRƯỚC authPromise để không bao giờ bỏ lỡ sự kiện user vừa đăng nhập / khôi phục phiên
+  store.subscribe('user', (newUser) => {
+    if (newUser) {
+      setTimeout(() => {
+        tryOpenBirthday2512FromHash(newUser);
+      }, 150);
+    }
+  });
+
   const initialView = (cachedRole === 'admin' && !isViewingAsMember)
     ? 'admin'
     : (cachedRole === 'member' || (cachedRole === 'admin' && isViewingAsMember))
@@ -120,11 +201,57 @@ async function bootstrapApp() {
 
   // 7. Chờ kiểm tra phiên đăng nhập & tự nối lại Đấu trường Realtime hoặc hiệu ứng lễ hội khi rảnh
   await authPromise;
-  if (cachedRole) {
-    setTimeout(() => {
-      getGift().then(g => g.syncCornerFlower()).catch(() => {});
-    }, 1200);
+
+  // 7a. Đồng bộ chiến dịch sự kiện toàn cục (áp dụng theme cho cả Login, Admin & Member ngay khi boot)
+  let birthdayLiveStateFetched = false;
+  const syncBirthdayLiveStateOnce = async (campaign) => {
+    if (birthdayLiveStateFetched) return;
+    const cid = String((campaign && (campaign.campaign_id || campaign.id)) || '').trim().toUpperCase();
+    if (cid !== 'BIRTHDAY_2512') return;
+    birthdayLiveStateFetched = true;
+    try {
+      const res = await callApi('getBirthdayLiveState', {}, { skipCache: false });
+      if (res && res.success && res.data) {
+        store.setState({ birthdayLiveState: res.data });
+        const curUser = store.getState('user');
+        if (curUser) {
+          getGift().then(g => {
+            const targetEl = document.getElementById('member-oct20-banner-container');
+            if (targetEl && typeof g.renderGift2010Banner === 'function') {
+              targetEl.innerHTML = g.renderGift2010Banner(curUser);
+            }
+          }).catch(() => {});
+        }
+      }
+    } catch (_) {}
+  };
+
+  store.subscribe('activeCampaign', (campaign) => {
+    getGift().then(g => g.syncCornerFlower()).catch(() => {});
+    syncBirthdayLiveStateOnce(campaign);
+  });
+
+  // Nếu chưa có activeCampaign (Login / Admin Fast Path), tự tải nhẹ 1 lần từ server để đổi theme ngay
+  if (store.getState('activeCampaign') === undefined) {
+    callApi('getActiveCampaign', {}, { skipCache: false })
+      .then((campRes) => {
+        if (campRes && campRes.success) {
+          const activeCamp = campRes.data || null;
+          store.setState({ activeCampaign: activeCamp });
+          const cid = activeCamp ? String(activeCamp.campaign_id || activeCamp.id || 'NONE').trim().toUpperCase() : 'NONE';
+          try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
+        }
+        return getGift().then(g => g.syncCornerFlower());
+      })
+      .catch(() => {});
+  } else {
+    getGift().then(g => g.syncCornerFlower()).catch(() => {});
+    syncBirthdayLiveStateOnce(store.getState('activeCampaign'));
   }
+
+  // Kiểm tra mở Phòng 25/12 ngay sau khi authPromise xong (dự phòng trường hợp user đã có sẵn trong store)
+  tryOpenBirthday2512FromHash();
+
   if (cachedRole || sessionStorage.getItem('bht_arena_reconnect')) {
     getMember().then(m => m.checkAutoReconnectArena()).catch(() => {});
   }
@@ -136,8 +263,12 @@ async function bootstrapApp() {
 
   // 8. Lắng nghe thay đổi URL Hash cho điều hướng SPA mượt mà
   window.addEventListener('hashchange', () => {
-    const hash = window.location.hash.replace('#', '');
+    const hash = window.location.hash.replace(/^#\/?/, '').replace(/\/+$/, '');
     const user = store.getState('user');
+    if (hash.toLowerCase() === 'birthday-2512') {
+      tryOpenBirthday2512FromHash(user);
+      return;
+    }
     if (!hash || !user) return;
 
     const viewingAsMember = sessionStorage.getItem('bht_viewing_as_member');
@@ -153,7 +284,7 @@ async function bootstrapApp() {
         getAdmin().then(a => a.switchAdminTab(hash, false));
       }
     } else {
-      const memberTabs = ['dashboard', 'sessions', 'docs'];
+      const memberTabs = ['dashboard', 'sessions', 'labs', 'docs'];
       if (hash.startsWith('sessions/') || hash.startsWith('session/')) {
         const parts = hash.split('/');
         const sid = parts[1];

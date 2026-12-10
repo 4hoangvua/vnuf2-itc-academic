@@ -46,31 +46,31 @@ const LUCIDE_ICONS = {
 // Giữ `shell` để `labTools.mjs` quét đủ 26 variants
 const VARIANT_META = {
   browser: { shell: 'laptop', tone: 'blue' },
-  monitor: { shell: 'laptop', tone: 'blue' },
-  screen: { shell: 'laptop', tone: 'blue' },
-  phone: { shell: 'laptop', tone: 'blue' },
+  monitor: { shell: 'monitor', tone: 'blue' },
+  screen: { shell: 'monitor', tone: 'blue' },
+  phone: { shell: 'phone', tone: 'blue' },
   database: { shell: 'cylinder', tone: 'teal' },
   db: { shell: 'cylinder', tone: 'teal' },
   table: { shell: 'table', tone: 'teal' },
   sql_table: { shell: 'table', tone: 'teal' },
-  excel_sheet: { shell: 'table', tone: 'teal' },
+  excel_sheet: { shell: 'excel', tone: 'emerald' },
   document: { shell: 'doc', tone: 'blue' },
   file: { shell: 'doc', tone: 'blue' },
-  server: { shell: 'box', tone: 'violet', leds: true },
-  dns: { shell: 'globe', tone: 'amber' },
-  parser: { shell: 'pill', tone: 'teal' },
-  dom_tree: { shell: 'pill', tone: 'violet' },
-  dom: { shell: 'pill', tone: 'violet' },
-  repo: { shell: 'box', tone: 'violet' },
-  github: { shell: 'box', tone: 'violet' },
+  server: { shell: 'server', tone: 'violet', leds: true },
+  dns: { shell: 'dns', tone: 'amber' },
+  parser: { shell: 'parser', tone: 'teal' },
+  dom_tree: { shell: 'dom_tree', tone: 'violet' },
+  dom: { shell: 'dom_tree', tone: 'violet' },
+  repo: { shell: 'repo', tone: 'violet' },
+  github: { shell: 'repo', tone: 'violet' },
   globe: { shell: 'globe', tone: 'blue' },
   pages: { shell: 'globe', tone: 'blue' },
-  css_box: { shell: 'box', tone: 'teal' },
-  flex_container: { shell: 'box', tone: 'amber' },
-  flex_items: { shell: 'box', tone: 'violet' },
-  primary_key: { shell: 'pill', tone: 'amber' },
-  sql_filter: { shell: 'pill', tone: 'teal' },
-  sql_join: { shell: 'pill', tone: 'teal' }
+  css_box: { shell: 'css_box', tone: 'teal' },
+  flex_container: { shell: 'flex_container', tone: 'amber' },
+  flex_items: { shell: 'flex_items', tone: 'violet' },
+  primary_key: { shell: 'primary_key', tone: 'amber' },
+  sql_filter: { shell: 'sql_filter', tone: 'teal' },
+  sql_join: { shell: 'sql_join', tone: 'teal' }
 };
 
 function getVariantSpec(variant) {
@@ -110,81 +110,242 @@ function renderNodeArtwork(node, showSub = true) {
 
   let shapeSvg = '';
   if (spec.shell === 'laptop') {
-    // Dáng 1: Laptop 3D mở góc Isometric (đế bàn phím + màn hình dựng 3D)
+    // 1. Laptop 3D mở góc Isometric + thanh URL + 3 nút macOS
     shapeSvg = `
       <polygon points="0,4 38,22 0,36 -38,18" fill="var(--iso-side)" ${strokeAttr} />
       <polygon points="-34,15 -4,1 -4,-34 -34,-20" fill="var(--iso-top)" ${strokeAttr} />
       <polygon points="-4,1 0,3 0,-32 -4,-34" fill="var(--iso-dark)" ${strokeAttr} />
-      <circle cx="-30" cy="-17" r="1.4" fill="#EF4444" />
-      <circle cx="-26" cy="-19" r="1.4" fill="#F59E0B" />
-      <circle cx="-22" cy="-21" r="1.4" fill="#10B981" />
-      <line x1="-29" y1="-9" x2="-10" y2="-18" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" />
-      <line x1="-29" y1="-3" x2="-14" y2="-10" stroke="var(--iso-stroke)" stroke-width="1.3" stroke-linecap="round" />
+      <circle cx="-30" cy="-17" r="1.5" fill="#EF4444" />
+      <circle cx="-26" cy="-19" r="1.5" fill="#F59E0B" />
+      <circle cx="-22" cy="-21" r="1.5" fill="#10B981" />
+      <line x1="-29" y1="-9" x2="-9" y2="-18" stroke="var(--iso-ink)" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="-29" y1="-2" x2="-13" y2="-9" stroke="var(--iso-stroke)" stroke-width="1.4" stroke-linecap="round" />
       <line x1="-18" y1="18" x2="10" y2="29" stroke="var(--iso-stroke)" stroke-width="1.2" stroke-linecap="round" opacity="0.6" />
     `;
+  } else if (spec.shell === 'monitor') {
+    // 2. Màn hình Desktop rộng + chân đế chữ T + layout Web
+    shapeSvg = `
+      <rect x="-34" y="-26" width="68" height="42" rx="5" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-30" y="-22" width="60" height="32" rx="2.5" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1" />
+      <rect x="-26" y="-18" width="52" height="6" rx="1.5" fill="var(--iso-side)" />
+      <rect x="-26" y="-9" width="22" height="15" rx="1.5" fill="var(--iso-side)" />
+      <line x1="0" y1="-6" x2="24" y2="-6" stroke="var(--iso-ink)" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="0" y1="0" x2="20" y2="0" stroke="var(--iso-stroke)" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="0" y1="5" x2="15" y2="5" stroke="var(--iso-stroke)" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
+      <rect x="-5" y="16" width="10" height="8" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="-18" y="23" width="36" height="4" rx="2" fill="var(--iso-dark)" ${strokeAttr} />
+    `;
+  } else if (spec.shell === 'phone') {
+    // 3. Điện thoại dọc bo tròn + tai thỏ + lưới thẻ Mobile
+    shapeSvg = `
+      <rect x="-15" y="-28" width="34" height="56" rx="7" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-18" y="-28" width="34" height="56" rx="7" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="-14" y="-22" width="26" height="42" rx="3" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1" />
+      <line x1="-5" y1="-25" x2="3" y2="-25" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" />
+      <rect x="-11" y="-18" width="20" height="8" rx="2" fill="var(--iso-stroke)" opacity="0.28" />
+      <rect x="-11" y="-7" width="20" height="10" rx="2" fill="var(--iso-side)" stroke="var(--iso-stroke)" stroke-width="0.9" />
+      <rect x="-11" y="6" width="20" height="10" rx="2" fill="var(--iso-side)" stroke="var(--iso-stroke)" stroke-width="0.9" />
+      <circle cx="-1" cy="24" r="1.8" fill="var(--iso-ink)" opacity="0.75" />
+    `;
+  } else if (spec.shell === 'server') {
+    // 4. Tủ Rack Máy chủ đứng 3 tầng + khe tản nhiệt + LED sống động
+    shapeSvg = `
+      <polygon points="22,-26 30,-21 30,27 22,23" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-26" y="-26" width="48" height="49" rx="4" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="-22" y="-22" width="40" height="12" rx="2" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1.1" />
+      <rect x="-22" y="-6" width="40" height="12" rx="2" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1.1" />
+      <rect x="-22" y="10" width="40" height="10" rx="2" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1.1" />
+      <circle class="bht-iso-led" cx="-16" cy="-16" r="2.1" fill="#22C55E" />
+      <circle class="bht-iso-led is-delay-1" cx="-16" cy="0" r="2.1" fill="#38BDF8" />
+      <circle class="bht-iso-led is-delay-2" cx="-16" cy="15" r="2.1" fill="#22C55E" />
+      <line x1="-8" y1="-16" x2="12" y2="-16" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
+      <line x1="-8" y1="0" x2="12" y2="0" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
+      <line x1="-8" y1="15" x2="8" y2="15" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
+    `;
+  } else if (spec.shell === 'dns') {
+    // 5. Thẻ Danh bạ DNS 3D (tên miền -> địa chỉ IP)
+    shapeSvg = `
+      <rect x="-32" y="-22" width="66" height="46" rx="7" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-35" y="-25" width="66" height="46" rx="7" fill="var(--iso-top)" ${strokeAttr} />
+      <rect x="-35" y="-25" width="66" height="13" rx="6" fill="var(--iso-side)" ${strokeAttr} />
+      <text x="-2" y="-15.5" text-anchor="middle" font-size="8.5" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-ink)">DNS LOOKUP</text>
+      <text x="-2" y="1" text-anchor="middle" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-stroke)">abc.vn → IP</text>
+      <line x1="-22" y1="11" x2="18" y2="11" stroke="var(--iso-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
+    `;
   } else if (spec.shell === 'cylinder') {
-    // Dáng 2: Trụ tròn 3D đứng 3 tầng khép kín
+    // 6. Trụ tròn CSDL 3 tầng khép kín
     shapeSvg = `
       <path d="M -28 -18 L -28 18 A 28 10 0 0 0 28 18 L 28 -18 Z" fill="var(--iso-side)" ${strokeAttr} />
       <path d="M 10 -10 A 28 10 0 0 0 28 -18 L 28 18 A 28 10 0 0 1 10 26 Z" fill="var(--iso-dark)" opacity="0.7" />
-      <path d="M -28 -6 A 28 10 0 0 0 28 -6" fill="none" stroke="var(--iso-stroke)" stroke-width="1.2" />
-      <path d="M -28 6 A 28 10 0 0 0 28 6" fill="none" stroke="var(--iso-stroke)" stroke-width="1.2" />
+      <path d="M -28 -6 A 28 10 0 0 0 28 -6" fill="none" stroke="var(--iso-stroke)" stroke-width="1.3" />
+      <path d="M -28 6 A 28 10 0 0 0 28 6" fill="none" stroke="var(--iso-stroke)" stroke-width="1.3" />
       <ellipse cx="0" cy="-18" rx="28" ry="10" fill="var(--iso-top)" ${strokeAttr} />
+      <circle class="bht-iso-led" cx="-16" cy="1" r="1.8" fill="#10B981" />
+      <circle class="bht-iso-led is-delay-1" cx="-16" cy="13" r="1.8" fill="#10B981" />
+    `;
+  } else if (spec.shell === 'excel') {
+    // 7. Bảng tính Excel / Google Sheets (xanh lá + cột A B C + tab sheet)
+    shapeSvg = `
+      <polygon points="-32,-24 28,-24 34,-20 34,24 -26,24 -32,20" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-34" y="-26" width="62" height="48" rx="5" fill="var(--iso-top)" ${strokeAttr} />
+      <path d="M -34 -21 A 5 5 0 0 1 -29 -26 L 23 -26 A 5 5 0 0 1 28 -21 L 28 -12 L -34 -12 Z" fill="var(--iso-stroke)" />
+      <text x="-23" y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">A</text>
+      <text x="-3" y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">B</text>
+      <text x="17" y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">C</text>
+      <line x1="-13" y1="-12" x2="-13" y2="22" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.65" />
+      <line x1="7" y1="-12" x2="7" y2="22" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.65" />
+      <line x1="-34" y1="-1" x2="28" y2="-1" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.6" />
+      <line x1="-34" y1="10" x2="28" y2="10" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.6" />
+      <rect x="-30" y="15" width="16" height="7" rx="1.5" fill="var(--iso-side)" stroke="var(--iso-stroke)" stroke-width="0.9" />
     `;
   } else if (spec.shell === 'table') {
-    // Dáng 3a: Bảng dữ liệu 3D đặc có header nhấn + lưới ô
+    // 8. Bảng SQL có header đậm + cột Khóa Chính PK
     shapeSvg = `
       <polygon points="-32,-24 28,-24 34,-20 34,24 -26,24 -32,20" fill="var(--iso-dark)" ${strokeAttr} />
       <rect x="-34" y="-26" width="62" height="48" rx="6" fill="var(--iso-top)" ${strokeAttr} />
-      <path d="M -34 -20 A 6 6 0 0 1 -28 -26 L 22 -26 A 6 6 0 0 1 28 -20 L 28 -13 L -34 -13 Z" fill="var(--iso-side)" ${strokeAttr} />
-      <line x1="-12" y1="-13" x2="-12" y2="22" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.7" />
-      <line x1="8" y1="-13" x2="8" y2="22" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.7" />
+      <path d="M -34 -20 A 6 6 0 0 1 -28 -26 L 22 -26 A 6 6 0 0 1 28 -20 L 28 -12 L -34 -12 Z" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="-34" y="-12" width="20" height="34" fill="var(--iso-side)" opacity="0.45" />
+      <text x="-24" y="-16.5" text-anchor="middle" font-size="7.8" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-ink)">PK</text>
+      <text x="7" y="-16.5" text-anchor="middle" font-size="7.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--iso-ink)">COLUMNS</text>
+      <line x1="-14" y1="-12" x2="-14" y2="22" stroke="var(--iso-stroke)" stroke-width="1.2" opacity="0.8" />
+      <line x1="7" y1="-12" x2="7" y2="22" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.6" />
       <line x1="-34" y1="-1" x2="28" y2="-1" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.6" />
       <line x1="-34" y1="10" x2="28" y2="10" stroke="var(--iso-stroke)" stroke-width="1.1" opacity="0.6" />
     `;
   } else if (spec.shell === 'doc') {
-    // Dáng 3b: Tờ tài liệu 3D dựng có góc gấp + ký hiệu </>
+    // 9. Tờ tài liệu 3D có góc gấp + ký hiệu </> + dòng code
     shapeSvg = `
       <path d="M -22 -28 L 10 -28 L 24 -14 L 24 26 L -22 26 Z" fill="var(--iso-top)" ${strokeAttr} />
       <polygon points="24,-14 29,-11 29,29 24,26" fill="var(--iso-dark)" ${strokeAttr} />
       <polygon points="-22,26 24,26 29,29 -17,29" fill="var(--iso-side)" ${strokeAttr} />
       <path d="M 10 -28 L 10 -14 L 24 -14 Z" fill="var(--iso-side)" ${strokeAttr} />
-      <text x="0" y="3" text-anchor="middle" font-size="13" font-weight="800" font-family="monospace" fill="var(--iso-ink)">&lt;/&gt;</text>
-      <line x1="-13" y1="14" x2="14" y2="14" stroke="var(--iso-stroke)" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
+      <text x="1" y="-1" text-anchor="middle" font-size="13" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-ink)">&lt;/&gt;</text>
+      <line x1="-13" y1="10" x2="15" y2="10" stroke="var(--iso-stroke)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="-13" y1="17" x2="8" y2="17" stroke="var(--iso-stroke)" stroke-width="1.4" stroke-linecap="round" opacity="0.65" />
+    `;
+  } else if (spec.shell === 'repo') {
+    // 10. Kho mã Git / GitHub với 2 nhánh commit nổi bật
+    shapeSvg = `
+      <rect x="-30" y="-24" width="64" height="48" rx="8" fill="var(--iso-dark)" ${strokeAttr} />
+      <rect x="-33" y="-26" width="64" height="48" rx="8" fill="var(--iso-top)" ${strokeAttr} />
+      <path d="M -14 -14 L -14 12 M -14 10 C -14 -2 12 2 12 -10" fill="none" stroke="var(--iso-stroke)" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="-14" cy="-14" r="4.5" fill="var(--iso-side)" stroke="var(--iso-ink)" stroke-width="1.8" />
+      <circle cx="-14" cy="12" r="4.5" fill="var(--iso-side)" stroke="var(--iso-ink)" stroke-width="1.8" />
+      <circle cx="12" cy="-10" r="4.5" fill="var(--iso-stroke)" stroke="var(--iso-top)" stroke-width="1.6" />
+      <line x1="-2" y1="12" x2="20" y2="12" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
     `;
   } else if (spec.shell === 'globe') {
-    // Dáng 5: Địa cầu / Mạng 3D (hình cầu kinh-vĩ tuyến + chân đế)
+    // 11. Địa cầu / Xuất bản trực tuyến (kinh-vĩ tuyến + quỹ đạo sóng)
     shapeSvg = `
-      <ellipse cx="0" cy="24" rx="18" ry="6" fill="var(--iso-dark)" ${strokeAttr} />
+      <ellipse cx="0" cy="24" rx="18" ry="5.5" fill="var(--iso-dark)" ${strokeAttr} />
       <line x1="0" y1="16" x2="0" y2="24" stroke="var(--iso-stroke)" stroke-width="2" />
-      <circle cx="0" cy="-4" r="22" fill="var(--iso-top)" ${strokeAttr} />
-      <ellipse cx="0" cy="-4" rx="10" ry="22" fill="none" stroke="var(--iso-ink)" stroke-width="1.2" opacity="0.85" />
-      <line x1="-22" y1="-4" x2="22" y2="-4" stroke="var(--iso-ink)" stroke-width="1.2" opacity="0.85" />
-      <path d="M -19 -14 Q 0 -10 19 -14" fill="none" stroke="var(--iso-ink)" stroke-width="1.1" opacity="0.65" />
-      <path d="M -19 6 Q 0 10 19 6" fill="none" stroke="var(--iso-ink)" stroke-width="1.1" opacity="0.65" />
+      <circle cx="0" cy="-4" r="21" fill="var(--iso-top)" ${strokeAttr} />
+      <ellipse cx="0" cy="-4" rx="10" ry="21" fill="none" stroke="var(--iso-ink)" stroke-width="1.2" opacity="0.8" />
+      <line x1="-21" y1="-4" x2="21" y2="-4" stroke="var(--iso-ink)" stroke-width="1.2" opacity="0.8" />
+      <path d="M -18 -13 Q 0 -9 18 -13" fill="none" stroke="var(--iso-ink)" stroke-width="1.1" opacity="0.6" />
+      <path d="M -18 5 Q 0 9 18 5" fill="none" stroke="var(--iso-ink)" stroke-width="1.1" opacity="0.6" />
+      <ellipse cx="0" cy="-4" rx="29" ry="9" transform="rotate(-18 0 -4)" fill="none" stroke="var(--iso-stroke)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75" />
     `;
-  } else if (spec.shell === 'pill') {
-    // Dáng 6: Khối xử lý / Cổng logic 3D (lăng trụ lục giác bo cạnh)
+  } else if (spec.shell === 'parser') {
+    // 12. Kính lúp Phân tích / Đóng gói mã 3D
     shapeSvg = `
-      <polygon points="-24,-24 24,-24 36,-8 24,8 -24,8 -36,-8" fill="var(--iso-top)" ${strokeAttr} />
-      <polygon points="-36,-8 -24,8 -24,22 -36,6" fill="var(--iso-side)" ${strokeAttr} />
-      <polygon points="-24,8 24,8 24,22 -24,22" fill="var(--iso-side)" ${strokeAttr} />
-      <polygon points="24,8 36,-8 36,6 24,22" fill="var(--iso-dark)" ${strokeAttr} />
-      <g transform="translate(-10, -18) scale(0.85)" fill="none" stroke="var(--iso-ink)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${iconPaths}</g>
+      <rect x="-32" y="-20" width="40" height="36" rx="5" fill="var(--iso-side)" ${strokeAttr} opacity="0.8" />
+      <line x1="-24" y1="-10" x2="-4" y2="-10" stroke="var(--iso-ink)" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="-24" y1="-2" x2="-8" y2="-2" stroke="var(--iso-stroke)" stroke-width="1.5" stroke-linecap="round" />
+      <line x1="-24" y1="6" x2="-10" y2="6" stroke="var(--iso-ink)" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+      <line x1="16" y1="10" x2="31" y2="25" stroke="var(--iso-ink)" stroke-width="5.5" stroke-linecap="round" />
+      <circle cx="5" cy="-1" r="16" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="2.6" />
+      <text x="5" y="3" text-anchor="middle" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-ink)">{}</text>
+    `;
+  } else if (spec.shell === 'dom_tree') {
+    // 13. Cây DOM 3 tầng phân cấp rõ nhánh
+    shapeSvg = `
+      <path d="M 0 -14 L 0 -2 M 0 -2 L -20 -2 L -20 10 M 0 -2 L 20 -2 L 20 10 M 0 -2 L 0 10" fill="none" stroke="var(--iso-stroke)" stroke-width="2.2" stroke-linejoin="round" />
+      <rect x="-18" y="-27" width="36" height="14" rx="4" fill="var(--iso-stroke)" />
+      <text x="0" y="-17.5" text-anchor="middle" font-size="8" font-weight="800" font-family="JetBrains Mono, monospace" fill="#ffffff">HTML</text>
+      <rect x="-33" y="10" width="22" height="14" rx="4" fill="var(--iso-top)" ${strokeAttr} />
+      <rect x="-11" y="10" width="22" height="14" rx="4" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="11" y="10" width="22" height="14" rx="4" fill="var(--iso-top)" ${strokeAttr} />
+      <circle cx="-22" cy="17" r="2.2" fill="var(--iso-ink)" />
+      <circle cx="0" cy="17" r="2.2" fill="var(--iso-ink)" />
+      <circle cx="22" cy="17" r="2.2" fill="var(--iso-ink)" />
+    `;
+  } else if (spec.shell === 'css_box') {
+    // 14. CSS Box Model 4 lớp lồng đồng tâm (Margin -> Border -> Padding -> Content)
+    shapeSvg = `
+      <rect x="-34" y="-26" width="68" height="50" rx="6" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1.4" stroke-dasharray="4 2.5" />
+      <rect x="-26" y="-19" width="52" height="36" rx="4" fill="var(--iso-side)" stroke="var(--iso-ink)" stroke-width="2" />
+      <rect x="-18" y="-12" width="36" height="22" rx="3" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="1.1" />
+      <rect x="-11" y="-6" width="22" height="10" rx="2" fill="var(--iso-stroke)" />
+    `;
+  } else if (spec.shell === 'flex_container') {
+    // 15. Flex Container nét đứt + mũi tên trục chính Main Axis
+    shapeSvg = `
+      <rect x="-35" y="-24" width="70" height="46" rx="7" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="2" stroke-dasharray="5 3" />
+      <rect x="-28" y="-15" width="16" height="20" rx="3" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="-8" y="-15" width="16" height="20" rx="3" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="12" y="-15" width="16" height="20" rx="3" fill="var(--iso-side)" ${strokeAttr} />
+      <line x1="-26" y1="13" x2="22" y2="13" stroke="var(--iso-ink)" stroke-width="1.8" stroke-linecap="round" />
+      <polygon points="22,9.5 29,13 22,16.5" fill="var(--iso-ink)" />
+    `;
+  } else if (spec.shell === 'flex_items') {
+    // 16. 3 thẻ Flex Item nổi xếp hàng có khoảng gap rõ rệt
+    shapeSvg = `
+      <rect x="-35" y="-18" width="19" height="38" rx="4" fill="var(--iso-top)" ${strokeAttr} />
+      <rect x="-9" y="-22" width="19" height="42" rx="4" fill="var(--iso-side)" ${strokeAttr} />
+      <rect x="17" y="-18" width="19" height="38" rx="4" fill="var(--iso-dark)" ${strokeAttr} />
+      <line x1="-30" y1="-6" x2="-21" y2="-6" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="-4" y1="-8" x2="5" y2="-8" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="22" y1="-6" x2="31" y2="-6" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="-14" y1="24" x2="-11" y2="24" stroke="var(--iso-stroke)" stroke-width="2" />
+      <line x1="12" y1="24" x2="15" y2="24" stroke="var(--iso-stroke)" stroke-width="2" />
+    `;
+  } else if (spec.shell === 'primary_key') {
+    // 17. Chìa khóa Vàng Primary Key (PK) nổi bật
+    shapeSvg = `
+      <circle cx="0" cy="-2" r="24" fill="var(--iso-top)" ${strokeAttr} />
+      <circle cx="-8" cy="2" r="8" fill="var(--iso-side)" stroke="var(--iso-ink)" stroke-width="2.4" />
+      <circle cx="-8" cy="2" r="2.5" fill="var(--iso-top)" />
+      <path d="M -2 -3 L 14 -17 M 9 -12 L 15 -7 M 4 -8 L 9 -3" fill="none" stroke="var(--iso-ink)" stroke-width="2.6" stroke-linecap="round" />
+      <text x="10" y="13" text-anchor="middle" font-size="8.5" font-weight="800" font-family="JetBrains Mono, monospace" fill="var(--iso-stroke)">PK</text>
+    `;
+  } else if (spec.shell === 'sql_filter') {
+    // 18. Phễu lọc SQL WHERE / Kiểm tra dữ liệu 3D
+    shapeSvg = `
+      <ellipse cx="0" cy="-20" rx="28" ry="7" fill="var(--iso-top)" ${strokeAttr} />
+      <polygon points="-28,-20 28,-20 8,4 8,22 -8,26 -8,4" fill="var(--iso-side)" ${strokeAttr} />
+      <polygon points="0,-13 28,-20 8,4 8,22 0,24" fill="var(--iso-dark)" opacity="0.45" />
+      <circle cx="-10" cy="-20" r="2.3" fill="var(--iso-ink)" />
+      <circle cx="0" cy="-19" r="2.3" fill="var(--iso-stroke)" />
+      <circle cx="10" cy="-20" r="2.3" fill="var(--iso-ink)" />
+      <circle cx="0" cy="14" r="2.5" fill="#10B981" />
+    `;
+  } else if (spec.shell === 'sql_join') {
+    // 19. Biểu đồ Venn 2 vòng tròn giao nhau (INNER JOIN)
+    shapeSvg = `
+      <circle cx="-13" cy="-2" r="20" fill="var(--iso-top)" stroke="var(--iso-stroke)" stroke-width="2" opacity="0.88" />
+      <circle cx="13" cy="-2" r="20" fill="var(--iso-side)" stroke="var(--iso-stroke)" stroke-width="2" opacity="0.88" />
+      <path d="M 0 -17 A 20 20 0 0 1 0 13 A 20 20 0 0 1 0 -17 Z" fill="var(--iso-stroke)" opacity="0.55" />
+      <text x="0" y="2" text-anchor="middle" font-size="8" font-weight="800" font-family="JetBrains Mono, monospace" fill="#ffffff">JOIN</text>
     `;
   } else {
-    // Dáng 4: Khối hộp 3D đặc liền sườn (3 mặt khép kín không hở khe)
-    const ledsHtml = spec.leds
-      ? `<circle cx="-22" cy="11" r="2" fill="#22C55E" /><circle cx="-15" cy="14.5" r="2" fill="#22C55E" /><circle cx="-8" cy="18" r="2" fill="#38BDF8" />`
-      : '';
+    // Fallback hộp 3D
     shapeSvg = `
       <polygon points="0,-28 38,-9 0,10 -38,-9" fill="var(--iso-top)" ${strokeAttr} />
       <polygon points="-38,-9 0,10 0,28 -38,9" fill="var(--iso-side)" ${strokeAttr} />
       <polygon points="38,-9 0,10 0,28 38,9" fill="var(--iso-dark)" ${strokeAttr} />
       <g transform="matrix(0.866, 0.5, -0.866, 0.5, 0, -9) translate(-9, -9) scale(0.75)" fill="none" stroke="var(--iso-ink)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${iconPaths}</g>
-      ${ledsHtml}
     `;
   }
+
+  const rawBadge = String(node.badge || '').trim().slice(0, 6).toUpperCase();
+  const badgeW = Math.max(28, rawBadge.length * 5.2 + 10);
+  const badgeSvg = rawBadge
+    ? `<g class="bht-iso-node-badge" transform="translate(24, -29)">
+        <rect x="${(-badgeW / 2).toFixed(1)}" y="-7.5" width="${badgeW.toFixed(1)}" height="15" rx="7.5" fill="var(--iso-stroke)" />
+        <text x="0" y="2.8" text-anchor="middle" font-size="7.2" font-weight="800" font-family="JetBrains Mono, monospace" fill="#ffffff">${escapeHTML(rawBadge)}</text>
+      </g>`
+    : '';
 
   const lines = wrapLabelLines(node.label || '', 17);
   const labelTspans = lines
@@ -198,8 +359,10 @@ function renderNodeArtwork(node, showSub = true) {
     <g class="bht-dts-iso-node bht-scene-node bht-iso-tone-${tone} js-scene-node" data-node-id="${escapeHTML(node.id)}" transform="translate(${Number(node.x) || 0}, ${Number(node.y) || 0})">
       <g class="js-scene-node-inner">
         <ellipse cx="0" cy="31" rx="38" ry="10" fill="var(--bht-iso-shadow-fill)" />
+        <circle class="bht-node-pulse-ring" cx="0" cy="-2" r="34" fill="none" stroke="var(--iso-stroke)" stroke-width="1.5" opacity="0" />
         <circle class="bht-node-ripple js-node-ripple" cx="0" cy="0" r="32" fill="none" stroke="var(--iso-stroke)" stroke-width="1.4" opacity="0" />
         ${shapeSvg}
+        ${badgeSvg}
         <text x="0" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">${labelTspans}</text>
         ${subText ? `<text x="0" y="${subY}" text-anchor="middle" font-size="9.2" fill="var(--text-secondary)" opacity="0.78">${subText}</text>` : ''}
       </g>
@@ -359,7 +522,9 @@ function renderEdgeArtwork(edge, geom, uid) {
   const markerAttr = dir === 'none' ? '' : `marker-end="url(#bht-arrow-${uid})"`;
   return `
     <g class="bht-scene-edge ${styleCls} js-scene-edge" data-edge-id="${escapeHTML(edge.id)}" data-direction="${escapeHTML(dir)}">
+      <path class="bht-iso-wire-glow" d="${geom.pathD}" fill="none" />
       <path class="bht-iso-wire-base js-scene-edge-path" d="${geom.pathD}" fill="none" ${markerAttr} />
+      ${dir !== 'none' ? `<path class="bht-iso-wire-flow" d="${geom.pathD}" fill="none" />` : ''}
     </g>
   `;
 }
@@ -613,7 +778,7 @@ export function mount(container, config = {}, context = {}) {
       try { t.kill(); } catch (_) {}
     });
     packetTweens = [];
-    if (packetsLayer) packetsLayer.innerHTML = '';
+    if (packetsLayer) packetsLayer.replaceChildren();
     isPaused = false;
     if (pauseIcon) pauseIcon.className = 'fa-solid fa-pause text-[11px] js-scene-pause-icon';
   };
@@ -1040,7 +1205,7 @@ export function mount(container, config = {}, context = {}) {
         `;
       } else {
         summaryCardEl.className = 'bht-scene-summary-card hidden js-scene-summary-card';
-        summaryCardEl.innerHTML = '';
+        summaryCardEl.replaceChildren();
       }
     }
 
@@ -1104,6 +1269,7 @@ export function mount(container, config = {}, context = {}) {
   const togglePause = () => {
     if (isDestroyed) return;
     isPaused = !isPaused;
+    if (stageEl) stageEl.classList.toggle('is-paused', isPaused);
     packetTweens.forEach((t) => {
       try { if (isPaused) t.pause(); else t.resume(); } catch (_) {}
     });
@@ -1234,7 +1400,7 @@ export function mount(container, config = {}, context = {}) {
       if (camFsBtn) camFsBtn.removeEventListener('click', toggleFullscreen);
       if (fsCloseBtn) fsCloseBtn.removeEventListener('click', toggleFullscreen);
       speedBtns.forEach((b) => b.removeEventListener('click', onSpeedClick));
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

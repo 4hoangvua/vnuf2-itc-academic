@@ -10,6 +10,7 @@
 // ====================================================================
 
 import { callApi, saveMemberGift } from '../services/api.js';
+import { ensureStylesheetLoaded } from '../services/viewLoader.js';
 import { appState, showToast, escapeHtml } from './ui.js';
 import { escapeHTML } from '../utils/dom.js';
 
@@ -489,6 +490,55 @@ export const CAMPAIGNS_CATALOG = {
         description: 'Tự động bảo vệ chuỗi ngày làm bài trắc nghiệm liên tục (Streak) nếu bạn lỡ quên 1-3 ngày.'
       }
     ]
+  },
+  BIRTHDAY_2512: {
+    id: 'BIRTHDAY_2512',
+    campaign_id: 'BIRTHDAY_2512',
+    title: 'Mừng Sinh Nhật CLB Tin Học VNUF2 · 25/12',
+    subtitle: 'Kỷ niệm thành lập · Thắp nến ước mơ công nghệ',
+    targetAudience: 'all',
+    icon: '',
+    iconHtml: '<i class="fa-solid fa-cake-candles"></i>',
+    badgeText: '25/12 · Sinh Nhật CLB Tin Học VNUF2',
+    themeClass: 'bday-banner from-amber-500/10 via-rose-900/5 to-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300',
+    btnGradient: 'from-amber-600 to-rose-800 hover:from-amber-500 hover:to-rose-700',
+    greeting: 'Chúc mừng sinh nhật CLB Tin Học VNUF2 ngày 25/12 — Vững bước tri thức, rực sáng đam mê công nghệ!',
+    bannerDesc: 'Nhân dịp kỷ niệm ngày thành lập CLB 25/12, Ban Học Thuật gửi tặng toàn thể thành viên Hộp Quà Sinh Nhật đặc biệt cùng không gian Nghi thức Thắp và Thổi Nến trực tuyến.',
+    maleReminder: '',
+    cornerIcon: '',
+    cornerIconHtml: '<i class="fa-solid fa-cake-candles"></i>',
+    gifts: [
+      {
+        id: 'BDAY_COINS_250',
+        gift_id: 'BDAY_COINS_250',
+        title: 'Thưởng Sinh Nhật +250 Xu CLB',
+        shortTitle: '+250 Xu CLB',
+        icon: 'fa-solid fa-gift',
+        iconColor: 'text-amber-600 dark:text-amber-400',
+        badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25',
+        description: 'Cộng trực tiếp 250 Xu CLB vào ví thành viên để đổi thẻ đặc quyền học thuật.'
+      },
+      {
+        id: 'BDAY_QUIZ_PLUS10',
+        gift_id: 'BDAY_QUIZ_PLUS10',
+        title: 'Voucher Sinh Nhật +10 Điểm Trắc Nghiệm',
+        shortTitle: '+10 Điểm Trắc Nghiệm',
+        icon: 'fa-solid fa-award',
+        iconColor: 'text-rose-700 dark:text-rose-400',
+        badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
+        description: 'Cộng trực tiếp 10 điểm thưởng vào kết quả bài trắc nghiệm hoặc bài tập thực hành.'
+      },
+      {
+        id: 'BDAY_BADGE_2512',
+        gift_id: 'BDAY_BADGE_2512',
+        title: 'Huy Hiệu Kỷ Niệm Sinh Nhật CLB 25/12',
+        shortTitle: 'Huy Hiệu 25/12',
+        icon: 'fa-solid fa-wand-magic-sparkles',
+        iconColor: 'text-amber-600 dark:text-amber-300',
+        badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
+        description: 'Huy hiệu phiên bản giới hạn đánh dấu cột mốc sinh nhật CLB Tin Học VNUF2 ngày 25/12.'
+      }
+    ]
   }
 };
 
@@ -611,17 +661,30 @@ export function isFemaleMember(user) {
  */
 export function getDeterministicGiftForUser(user) {
   if (!user) return null;
+  const activeCampId = getActiveCampaignId() || 'OCT20';
+  const isBirthday2512 = activeCampId === 'BIRTHDAY_2512';
+  const giftPool = (isBirthday2512 && CAMPAIGNS_CATALOG.BIRTHDAY_2512 && CAMPAIGNS_CATALOG.BIRTHDAY_2512.gifts)
+    ? CAMPAIGNS_CATALOG.BIRTHDAY_2512.gifts
+    : ACADEMIC_GIFTS_2010;
+
   const identifier = String(user.id || user.username || user.mssv || 'VNUF2').trim().toUpperCase();
-  const seed = `${identifier}_VNUF2_ITC_20_10_2026`;
+  const seed = isBirthday2512
+    ? `${identifier}_VNUF2_ITC_25_12_2026`
+    : `${identifier}_VNUF2_ITC_20_10_2026`;
   const hash = Math.abs(hashString(seed));
 
-  const giftIndex = hash % ACADEMIC_GIFTS_2010.length;
-  const gift = ACADEMIC_GIFTS_2010[giftIndex];
+  const giftIndex = hash % giftPool.length;
+  const gift = giftPool[giftIndex];
 
-  // Sinh mã nhận quà định dạng: ITC2010-XXXXX-YYY
+  // Sinh mã nhận quà định dạng: ITC2010-XXXXX-YYY hoặc ITC2512-XXXXX-YYY
   const part1 = (hash % 90000 + 10000).toString();
   const part2 = ((hash >> 3) % 900 + 100).toString();
-  const claimCode = `ITC2010-${part1}-${part2}`;
+  const claimPrefix = isBirthday2512 ? 'ITC2512' : 'ITC2010';
+  const claimCode = `${claimPrefix}-${part1}-${part2}`;
+
+  const bonusValue = gift.gift_id === 'BONUS_10PT' || gift.gift_id === 'BDAY_QUIZ_PLUS10'
+    ? 10
+    : (gift.gift_id === 'BDAY_COINS_250' ? 250 : null);
 
   return {
     id: gift.gift_id,
@@ -630,8 +693,8 @@ export function getDeterministicGiftForUser(user) {
     gift_name: gift.title,
     gift_type: gift.gift_id,
     short_title: gift.shortTitle,
-    bonus_value: gift.gift_id === 'BONUS_10PT' ? 10 : null,
-    campaign_id: getActiveCampaignId() || 'OCT20',
+    bonus_value: bonusValue,
+    campaign_id: activeCampId,
     claim_code: claimCode,
     status: 'active',
     claimed_at: null,
@@ -684,7 +747,11 @@ export function normalizeGiftObject(gift) {
     gift_name: giftName,
     gift_type: gift.gift_type || giftId,
     short_title: shortTitle,
-    bonus_value: gift.bonus_value ?? (giftId.includes('15PT') ? 15 : (giftId.includes('10PT') ? 10 : null)),
+    bonus_value: gift.bonus_value ?? (
+      giftId === 'BDAY_COINS_250'
+        ? 250
+        : (giftId.includes('15PT') ? 15 : ((giftId.includes('10PT') || giftId === 'BDAY_QUIZ_PLUS10') ? 10 : null))
+    ),
     campaign_id: gift.campaign_id || getActiveCampaignId() || 'OCT20',
     claim_code: claimCode,
     status,
@@ -702,6 +769,23 @@ export function normalizeGiftObject(gift) {
 export function getClaimedGift(user) {
   if (!user) return null;
   const mssv = String(user.mssv || user.id || '').trim().toUpperCase();
+  const activeCampId = getActiveCampaignId();
+  const hasSpecificCampaign = Boolean(activeCampId && activeCampId !== 'NONE');
+
+  const matchesActiveCampaign = (g) => {
+    if (!g || typeof g !== 'object') return false;
+    const gCamp = String(g.campaign_id || g.campaignId || '').trim().toUpperCase();
+    const gId = String(g.gift_id || g.giftId || '').trim().toUpperCase();
+    if (!hasSpecificCampaign) return true;
+    if (activeCampId === 'BIRTHDAY_2512' && gId === 'BDAY_LIVE_X2_PACK') return false;
+    return gCamp === activeCampId;
+  };
+
+  const pickPreferredGift = (list) => {
+    const filtered = (list || []).filter(matchesActiveCampaign);
+    if (filtered.length === 0) return null;
+    return filtered.find(g => String(g.status || '').toLowerCase() === 'active') || filtered[0];
+  };
 
   const commitAndReturn = (g) => {
     const normalized = normalizeGiftObject(g);
@@ -720,7 +804,7 @@ export function getClaimedGift(user) {
 
   // 1. Kiểm tra trực tiếp trong user.member_gifts (Supabase v2.2 Relational Schema)
   if (Array.isArray(user.member_gifts) && user.member_gifts.length > 0) {
-    const preferred = user.member_gifts.find(g => g && String(g.status || '').toLowerCase() === 'active') || user.member_gifts[0];
+    const preferred = pickPreferredGift(user.member_gifts);
     const found = commitAndReturn(preferred);
     if (found) return found;
   }
@@ -729,8 +813,8 @@ export function getClaimedGift(user) {
   if (typeof appState !== 'undefined' && mssv) {
     const stateGifts = appState.member_gifts;
     if (Array.isArray(stateGifts)) {
-      const mg = stateGifts.find(g => String(g.mssv || '').trim().toUpperCase() === mssv && String(g.status || '').toLowerCase() === 'active')
-        || stateGifts.find(g => String(g.mssv || '').trim().toUpperCase() === mssv);
+      const userGifts = stateGifts.filter(g => String(g.mssv || '').trim().toUpperCase() === mssv);
+      const mg = pickPreferredGift(userGifts);
       if (mg) {
         const found = commitAndReturn(mg);
         if (found) return found;
@@ -742,29 +826,32 @@ export function getClaimedGift(user) {
   if (typeof appState !== 'undefined' && Array.isArray(appState.members) && mssv) {
     const mem = appState.members.find(m => String(m.mssv || '').trim().toUpperCase() === mssv);
     if (mem && Array.isArray(mem.member_gifts) && mem.member_gifts.length > 0) {
-      const preferred = mem.member_gifts.find(g => g && String(g.status || '').toLowerCase() === 'active') || mem.member_gifts[0];
+      const preferred = pickPreferredGift(mem.member_gifts);
       const found = commitAndReturn(preferred);
       if (found) return found;
     }
   }
 
-  // 4. Kiểm tra trong LocalStorage cache (tự động chuẩn hóa về snake_case nếu cache cũ)
+  // 4. Kiểm tra trong LocalStorage cache (tách theo campaign_id để không lẫn quà giữa các sự kiện)
   try {
     if (typeof localStorage !== 'undefined' && mssv) {
-      const cached = localStorage.getItem(`bht_gift_2010_${mssv}`) || localStorage.getItem(`bht_claimed_gift_${mssv}`);
+      const campCacheKey = hasSpecificCampaign ? `bht_claimed_gift_${activeCampId}_${mssv}` : '';
+      const cached = (campCacheKey && localStorage.getItem(campCacheKey))
+        || ((!hasSpecificCampaign || activeCampId === 'OCT20')
+          ? (localStorage.getItem(`bht_gift_2010_${mssv}`) || localStorage.getItem(`bht_claimed_gift_${mssv}`))
+          : null);
       if (cached) {
         const parsed = JSON.parse(cached);
-        const found = commitAndReturn(parsed);
-        if (found) {
-          localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(found));
-          return found;
+        if (matchesActiveCampaign(parsed)) {
+          const found = commitAndReturn(parsed);
+          if (found) return found;
         }
       }
     }
   } catch (e) {}
 
-  // 5. Fallback tự động: Nếu là thành viên Nữ thì sinh quà theo thuật toán cố định
-  if (isFemaleMember(user)) {
+  // 5. Fallback tự động: Chỉ áp dụng riêng cho chiến dịch 20/10 đối với thành viên Nữ
+  if (activeCampId === 'OCT20' && isFemaleMember(user)) {
     const det = getDeterministicGiftForUser(user);
     if (det) {
       const found = commitAndReturn(det);
@@ -832,10 +919,14 @@ export async function claimGiftForUser(user) {
 
   user.member_gifts = [giftData];
 
-  // 1. Lưu tức thì vào LocalStorage
+  // 1. Lưu tức thì vào LocalStorage (tách key theo campaign_id để không lẫn giữa các sự kiện)
   try {
     if (typeof localStorage !== 'undefined' && mssv) {
-      localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(giftData));
+      const cId = String(giftData.campaign_id || 'OCT20').trim().toUpperCase();
+      localStorage.setItem(`bht_claimed_gift_${cId}_${mssv}`, JSON.stringify(giftData));
+      if (cId === 'OCT20') {
+        localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(giftData));
+      }
     }
   } catch (e) {}
 
@@ -868,7 +959,56 @@ export async function claimGiftForUser(user) {
 
   // 3. Đồng bộ lên Backend Supabase (hoặc Mock Data)
   try {
-    await saveMemberGift(mssv, giftData);
+    if (giftData.campaign_id === 'BIRTHDAY_2512') {
+      const claimRes = await callApi('claimBirthdayReward', {
+        campaign_id: 'BIRTHDAY_2512',
+        gift_id: giftData.gift_id,
+        is_live_reward: false
+      });
+      if (claimRes && claimRes.success && claimRes.data && typeof claimRes.data === 'object') {
+        const srv = claimRes.data;
+        const srvClaimCode = srv.claim_code || (srv.gift && srv.gift.claim_code);
+        if (srvClaimCode) {
+          giftData.claim_code = String(srvClaimCode);
+        }
+        if (srv.status || (srv.gift && srv.gift.status)) {
+          giftData.status = String(srv.status || srv.gift.status).toLowerCase();
+        }
+        const srvBalance = srv.new_balance ?? srv.coins_balance;
+        if (srvBalance !== undefined && srvBalance !== null && Number.isFinite(Number(srvBalance))) {
+          const nextCoins = Math.max(0, Number(srvBalance));
+          user.coins_balance = nextCoins;
+          if (appState.user) appState.user.coins_balance = nextCoins;
+          if (appState.quizProfile) appState.quizProfile.coins_balance = nextCoins;
+          try {
+            if (typeof localStorage !== 'undefined' && mssv) {
+              localStorage.setItem(`bht_coins_${mssv}`, String(nextCoins));
+            }
+          } catch (e) {}
+          const coinsBadge = typeof document !== 'undefined' ? document.getElementById('member-coins-badge') : null;
+          if (coinsBadge) coinsBadge.textContent = String(nextCoins);
+        }
+        user.member_gifts = [giftData];
+        if (appState.user) {
+          appState.user = {
+            ...appState.user,
+            member_gifts: [giftData]
+          };
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.setItem('bht_user', JSON.stringify(appState.user));
+            }
+          } catch (e) {}
+        }
+        try {
+          if (typeof localStorage !== 'undefined' && mssv) {
+            localStorage.setItem(`bht_gift_2010_${mssv}`, JSON.stringify(giftData));
+          }
+        } catch (e) {}
+      }
+    } else {
+      await saveMemberGift(mssv, giftData);
+    }
   } catch (err) {
     console.warn('[Gift2010] Không thể đồng bộ quà lên Backend (đã lưu cache local):', err);
   }
@@ -1108,13 +1248,32 @@ export function triggerClickBlossom(targetEl, event) {
  */
 export function syncCornerFlower() {
   if (typeof document === 'undefined') return;
+
+  const campaign = getActiveCampaign();
+  const isBirthday2512 = Boolean(campaign && campaign.id === 'BIRTHDAY_2512');
+
+  if (isBirthday2512) {
+    ensureStylesheetLoaded('css/birthday2512.css');
+    document.documentElement.setAttribute('data-campaign-theme', 'birthday-2512');
+    try { localStorage.setItem('bht_active_campaign', 'BIRTHDAY_2512'); } catch (_) {}
+  } else {
+    document.documentElement.removeAttribute('data-campaign-theme');
+    if (typeof appState !== 'undefined' && appState.activeCampaign !== undefined) {
+      const cid = (campaign && campaign.id) ? String(campaign.id).trim().toUpperCase() : 'NONE';
+      try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
+    }
+  }
+
   const flowers = document.querySelectorAll('.bht-oct20-corner-flower, .js-campaign-corner-flower');
   if (!flowers || flowers.length === 0) return;
 
-  const campaign = getActiveCampaign();
-  if (campaign && campaign.cornerIcon && campaign.id !== 'NONE') {
+  if (campaign && campaign.id !== 'NONE' && (campaign.cornerIconHtml || campaign.cornerIcon)) {
     flowers.forEach(el => {
-      el.textContent = campaign.cornerIcon;
+      if (campaign.cornerIconHtml) {
+        el.innerHTML = campaign.cornerIconHtml;
+      } else {
+        el.textContent = campaign.cornerIcon;
+      }
       el.title = campaign.badgeText || campaign.title || 'Sự kiện CLB';
       el.classList.remove('hidden');
     });
@@ -1329,7 +1488,111 @@ export function renderGift2010Banner(user) {
     `;
   }
 
-  // 2. Trường hợp các sự kiện khác (TET, MARCH8, ANNIVERSARY...)
+  // 2. Trường hợp sự kiện Sinh Nhật CLB 25/12 (Zero-Emoji, Font Awesome 6 + LIVE Room CTA)
+  if (campaign.id === 'BIRTHDAY_2512') {
+    const liveState = appState && appState.birthdayLiveState;
+    const isLiveOpen = Boolean(liveState && liveState.room_status && liveState.room_status !== 'closed');
+
+    let claimedBadgeHtml = '';
+    if (claimed) {
+      const bdayGiftPool = campaign.gifts || [];
+      const giftObj = bdayGiftPool.find(g => g.gift_id === claimed.gift_id)
+        || ACADEMIC_GIFTS_2010.find(g => g.gift_id === claimed.gift_id)
+        || bdayGiftPool[0]
+        || ACADEMIC_GIFTS_2010[0];
+      const shortTitle = escapeHTML(claimed.short_title || (giftObj && giftObj.shortTitle) || claimed.gift_name || '');
+      const code = escapeHTML(claimed.claim_code || '');
+      const isUsed = claimed.status === 'used' || Boolean(claimed.used_at);
+      const statusBadge = isUsed
+        ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 whitespace-nowrap"><i class="fa-solid fa-circle-check text-[9px]"></i><span>Đã dùng</span></span>'
+        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap"><i class="fa-solid fa-circle text-[7px]"></i><span>Sẵn sàng</span></span>';
+
+      claimedBadgeHtml = `
+        <div class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface/90 border border-amber-500/30 text-xs text-ink shadow-xs max-w-full">
+          <span class="font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-gift text-amber-600 dark:text-amber-400"></i>
+            <span>Đã nhận: <strong>${shortTitle}</strong></span>
+          </span>
+          <span class="font-mono text-[11px] text-ink-muted break-all">(Mã: <span class="font-bold text-ink">${code}</span>)</span>
+          ${statusBadge}
+        </div>
+      `;
+    }
+
+    return `
+      <div id="banner-campaign-BIRTHDAY_2512" class="bht-card bday-banner relative overflow-hidden p-5 sm:p-6 border shadow-sm animate-fade-in">
+        <div class="absolute -right-3 -bottom-4 text-7xl opacity-10 text-amber-600 dark:text-amber-400 select-none pointer-events-none" aria-hidden="true">
+          <i class="fa-solid fa-cake-candles"></i>
+        </div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0 flex-1 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="bday-badge-pill whitespace-nowrap">
+                <i class="fa-solid fa-cake-candles"></i>
+                <span>${escapeHTML(campaign.badgeText)}</span>
+              </span>
+              ${isLiveOpen ? `
+                <span class="bday-live-badge whitespace-nowrap">
+                  <span class="bday-live-dot" aria-hidden="true"></span>
+                  <span>LIVE</span>
+                </span>
+              ` : ''}
+              <span class="text-[11px] font-mono text-ink-muted">${escapeHTML(campaign.subtitle)}</span>
+            </div>
+
+            <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink leading-snug">
+              Thân chúc ${fullName} — ${escapeHTML(campaign.greeting)}
+            </h3>
+
+            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
+              ${escapeHTML(campaign.bannerDesc)}
+            </p>
+          </div>
+
+          <div class="w-full lg:w-auto flex flex-col items-stretch sm:items-start lg:items-end gap-2.5 shrink-0">
+            ${claimed ? claimedBadgeHtml : ''}
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              ${isLiveOpen ? `
+                <button
+                  type="button"
+                  data-action="open-birthday-live"
+                  class="bht-btn bday-btn-live w-full sm:w-auto justify-center font-bold text-xs sm:text-sm shadow-md py-2.5 px-4 whitespace-nowrap"
+                  title="Tham gia Phòng Nghi Thức Thắp và Thổi Nến trực tuyến 25/12"
+                >
+                  <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>
+                  <span>Vào Phòng Thắp Nến</span>
+                </button>
+              ` : ''}
+              ${claimed ? `
+                <button
+                  type="button"
+                  data-action="open-gift-modal"
+                  class="bht-btn bht-btn-secondary border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 w-full sm:w-auto justify-center font-semibold text-xs sm:text-sm shadow-xs py-2.5 px-4 whitespace-nowrap"
+                  title="Xem lại thẻ quà sinh nhật 25/12 của bạn"
+                >
+                  <i class="fa-solid fa-award mr-1.5"></i>
+                  <span>Xem Thẻ Quà 25/12</span>
+                </button>
+              ` : `
+                <button
+                  type="button"
+                  data-action="open-gift-modal"
+                  class="bht-btn bday-btn-primary w-full sm:w-auto justify-center font-bold text-xs sm:text-sm shadow-md py-2.5 px-5 whitespace-nowrap"
+                  title="Mở Hộp Quà Sinh Nhật CLB 25/12"
+                >
+                  <i class="fa-solid fa-gift mr-1.5"></i>
+                  <span>Mở Hộp Quà 25/12</span>
+                </button>
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 3. Trường hợp các sự kiện khác (TET, MARCH8, ANNIVERSARY...)
   const isEligible = (campaign.targetAudience === 'all') || (campaign.targetAudience === 'female' && isFemale);
 
   if (isEligible) {
@@ -1339,20 +1602,20 @@ export function renderGift2010Banner(user) {
         <div class="absolute right-12 top-2 text-2xl opacity-20 select-none pointer-events-none">✨</div>
 
         <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div class="space-y-1.5 max-w-2xl">
-            <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface border border-hairline shadow-xs">
+          <div class="space-y-1.5 min-w-0 flex-1 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface border border-hairline shadow-xs whitespace-nowrap">
                 <span>${campaign.icon}</span>
                 <span>${campaign.badgeText}</span>
               </span>
-              <span class="text-[11px] font-mono text-ink-muted">${campaign.subtitle}</span>
+              <span class="text-[11px] font-mono text-ink-muted break-words">${campaign.subtitle}</span>
             </div>
 
-            <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">
+            <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink leading-snug break-words">
               Thân chúc ${fullName} ${campaign.greeting}
             </h3>
 
-            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
+            <p class="text-xs sm:text-sm text-ink-muted leading-relaxed break-words">
               ${campaign.bannerDesc}
             </p>
           </div>
@@ -1417,7 +1680,79 @@ export function renderGift2010Banner(user) {
  */
 export function renderGift2010UnboxingStage(giftData, user) {
   const userName = escapeHTML(user ? (user.full_name || 'Bạn') : 'Bạn');
-  const targetGiftId = giftData ? giftData.gift_id : ACADEMIC_GIFTS_2010[0].gift_id;
+  const campaign = getActiveCampaign();
+  const isBirthday2512 = Boolean(campaign && campaign.id === 'BIRTHDAY_2512');
+  const giftPool = isBirthday2512 && Array.isArray(campaign.gifts) && campaign.gifts.length > 0
+    ? campaign.gifts
+    : ACADEMIC_GIFTS_2010;
+  const targetGiftId = giftData ? giftData.gift_id : giftPool[0].gift_id;
+
+  if (isBirthday2512) {
+    return `
+      <div class="relative z-10 text-center space-y-3 sm:space-y-4 py-1 sm:py-2">
+        <div class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+          <i class="fa-solid fa-cake-candles"></i>
+          <span>HỘP QUÀ SINH NHẬT 25/12 · ĐANG XÁO THẺ BỐC QUÀ...</span>
+        </div>
+
+        <div class="px-1">
+          <h3 class="bht-heading-serif text-lg sm:text-2xl lg:text-3xl font-bold text-ink leading-tight">
+            Thân tặng ${userName} đặc quyền sinh nhật CLB 25/12
+          </h3>
+          <p id="bht-shuffle-status-text" class="text-xs sm:text-sm text-ink-muted mt-1 sm:mt-1.5 transition-all duration-300 line-clamp-2">
+            Hệ thống đang xáo thẻ và tìm kiếm món quà sinh nhật dành riêng cho bạn...
+          </p>
+        </div>
+
+        <div class="bht-shuffle-arena relative mx-auto my-2 sm:my-4 max-w-2xl overflow-hidden rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/5 via-surface to-rose-900/10 p-2 sm:p-4 md:p-6 flex items-center justify-center shadow-inner">
+          ${giftPool.map((gift, idx) => {
+            const isTarget = gift.id === targetGiftId;
+            const initialPos = idx === 1 ? 'pos-center' : (idx === 0 ? 'pos-left' : 'pos-right');
+            return `
+              <div
+                id="shuffle-card-${idx}"
+                data-gift-id="${escapeHTML(gift.id)}"
+                data-is-winner="${isTarget ? 'true' : 'false'}"
+                class="bht-shuffle-card ${initialPos} bg-surface border-2 ${isTarget ? 'border-amber-500' : 'border-hairline'}"
+              >
+                <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-xl sm:rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl sm:text-2xl md:text-3xl shadow-xs border border-amber-500/25 shrink-0">
+                  <i class="${escapeHTML(gift.icon)}"></i>
+                </div>
+                <h4 class="font-bold text-xs sm:text-sm text-ink leading-snug line-clamp-1 sm:line-clamp-2">
+                  ${escapeHTML(gift.shortTitle)}
+                </h4>
+                <p class="text-[9.5px] sm:text-[11px] text-ink-muted line-clamp-2 leading-relaxed px-0.5">
+                  ${escapeHTML(gift.description)}
+                </p>
+                <span class="inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold font-mono tracking-wider bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                  VNUF2 · 25/12
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="max-w-md mx-auto space-y-1.5 sm:space-y-2 pt-1 px-2">
+          <div class="bht-shuffle-progress">
+            <div id="bht-shuffle-progress-bar" class="bht-shuffle-progress-bar"></div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-ink-muted">
+            <span>Khởi tạo seed...</span>
+            <span id="bht-shuffle-step-label">Đang xáo thẻ [1/5]</span>
+            <button
+              type="button"
+              data-action="skip-gift-shuffle"
+              class="text-amber-600 hover:text-amber-700 dark:text-amber-400 underline font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"
+              title="Bỏ qua hiệu ứng xáo thẻ và xem quà ngay"
+            >
+              <i class="fa-solid fa-forward text-[10px]"></i>
+              <span>Xem ngay</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   return `
     <div class="bht-petals-container pointer-events-none absolute inset-0 overflow-hidden z-0">
@@ -1644,12 +1979,151 @@ export function renderGift2010ModalContent(giftData, user) {
 
   const campaign = getActiveCampaign();
   const isOct20 = Boolean(campaign && campaign.id === 'OCT20');
-  const matched = ACADEMIC_GIFTS_2010.find(g => g.gift_id === giftData.gift_id) || ACADEMIC_GIFTS_2010[0];
+  const isBirthday2512 = Boolean(campaign && campaign.id === 'BIRTHDAY_2512');
+  const activePool = (campaign && Array.isArray(campaign.gifts) && campaign.gifts.length > 0)
+    ? campaign.gifts
+    : ACADEMIC_GIFTS_2010;
+  const matched = activePool.find(g => g.gift_id === giftData.gift_id)
+    || ACADEMIC_GIFTS_2010.find(g => g.gift_id === giftData.gift_id)
+    || activePool[0]
+    || ACADEMIC_GIFTS_2010[0];
   const claimCode = escapeHTML(giftData.claim_code || '');
   const userName = escapeHTML(user ? (user.full_name || 'Bạn') : 'Bạn');
   const mssv = escapeHTML(user ? (user.mssv || user.id || '') : '');
   const isUsed = giftData.status === 'used' || Boolean(giftData.used_at);
   const formattedClaimDate = formatClaimDate(giftData.claimed_at) || formatClaimDate(new Date().toISOString());
+
+  if (isBirthday2512) {
+    const initialWish = campaign.greeting || 'Chúc mừng sinh nhật CLB Tin Học VNUF2 ngày 25/12 — Vững bước tri thức, rực sáng đam mê công nghệ!';
+    const fullShareText = `[Sinh Nhật CLB Tin Học VNUF2 25/12] Mình là ${userName}${mssv ? ` (${mssv})` : ''}, vừa nhận được: ${matched.title} - Mã xác nhận: ${claimCode}`;
+
+    return `
+      <div class="relative z-10 text-center space-y-3 sm:space-y-4">
+        <div class="bday-badge-pill">
+          <i class="fa-solid fa-cake-candles"></i>
+          <span>HỘP QUÀ SINH NHẬT CLB · 25/12</span>
+        </div>
+
+        <div class="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-rose-900/5 to-amber-500/5 border border-amber-500/30 text-left space-y-2 shadow-xs">
+          <p class="text-xs sm:text-sm font-semibold flex flex-wrap items-center gap-1.5 leading-snug text-ink">
+            <i class="fa-solid fa-wand-magic-sparkles text-amber-600 dark:text-amber-400"></i>
+            <span>Thân tặng thành viên: <strong class="underline decoration-amber-500 font-bold">${userName} (${mssv || 'VNUF2'})</strong></span>
+          </p>
+
+          <div class="text-[10px] sm:text-[11px] font-mono text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-md flex items-center gap-1.5 overflow-hidden">
+            <span class="font-bold shrink-0">&gt;</span>
+            <span class="truncate">CLB Tin Học VNUF2 · Kỷ Niệm Ngày Thành Lập 25/12</span>
+            <span class="bht-typewriter-cursor shrink-0">_</span>
+          </div>
+
+          <div class="p-2.5 sm:p-3 rounded-xl bg-surface/90 border border-hairline space-y-1.5">
+            <span class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-700 dark:text-amber-300 tracking-wide uppercase font-mono">
+              <i class="fa-solid fa-award text-[10px]"></i> Thông Điệp Sinh Nhật 25/12
+            </span>
+            <p id="gift-2010-wish-text" class="text-xs sm:text-sm text-ink font-medium leading-relaxed italic">
+              "${escapeHTML(initialWish)}"
+            </p>
+          </div>
+        </div>
+
+        <div class="bht-ticket-container bht-voucher-holo relative border border-amber-500/35 bg-surface text-left shadow-sm">
+          <div class="p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex flex-col xs:flex-row xs:items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base sm:text-lg shrink-0 border border-amber-500/25">
+                  <i class="${escapeHTML(matched.icon)}"></i>
+                </div>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-xs sm:text-sm md:text-base text-ink leading-snug">
+                    ${escapeHTML(giftData.gift_name || matched.title)}
+                  </h4>
+                  <p class="text-[10px] sm:text-[11px] text-ink-muted">Đặc quyền Sinh Nhật CLB Tin Học VNUF2</p>
+                </div>
+              </div>
+
+              <div class="shrink-0 self-start xs:self-auto">
+                ${isUsed ? `
+                  <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/25">
+                    <i class="fa-solid fa-circle-check text-[9px]"></i>
+                    <span>ĐÃ SỬ DỤNG</span>
+                  </span>
+                ` : `
+                  <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                    <i class="fa-solid fa-circle text-[7px]"></i>
+                    <span>SẴN SÀNG SỬ DỤNG</span>
+                  </span>
+                `}
+              </div>
+            </div>
+
+            <p class="text-xs text-ink-muted leading-relaxed">
+              ${escapeHTML(matched.description)}
+            </p>
+          </div>
+
+          <div class="relative py-1">
+            <div class="bht-ticket-cutout-left"></div>
+            <div class="bht-ticket-cutout-right"></div>
+            <div class="border-t-2 border-dashed border-amber-400/50 dark:border-amber-500/30 mx-4"></div>
+          </div>
+
+          <div class="p-3.5 sm:p-4 bg-amber-500/[0.04] dark:bg-amber-500/[0.07] space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <span class="text-[9.5px] sm:text-[10px] font-mono text-ink-muted uppercase tracking-wider block">Mã xác thực sinh nhật 25/12</span>
+                <span id="gift-2010-code-text" class="font-mono text-base xs:text-lg sm:text-xl md:text-2xl font-black text-amber-700 dark:text-amber-400 tracking-wider sm:tracking-widest select-all block mt-0.5 break-all sm:break-normal">
+                  ${claimCode}
+                </span>
+              </div>
+
+              <div class="shrink-0 flex items-center self-start sm:self-auto">
+                <div class="bht-ticket-stamp text-amber-700/80 dark:text-amber-400/80 border-amber-500/40 bg-amber-500/5 text-[8.5px] sm:text-[9.5px]">
+                  <i class="fa-solid fa-award text-[9px]"></i>
+                  <span>VERIFIED · VNUF2 25/12</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col xs:flex-row xs:items-center justify-between text-[10px] sm:text-[11px] text-ink-muted pt-1 border-t border-hairline gap-1">
+              <span>Thời gian nhận: <strong class="font-mono text-ink">${formattedClaimDate}</strong></span>
+              <span class="font-mono text-[9.5px] sm:text-[10px] text-ink-faint">VNUF2-ITC-2512</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1 w-full">
+          <button
+            type="button"
+            data-action="copy-gift-code"
+            data-code="${claimCode}"
+            data-full-share="${escapeHTML(fullShareText)}"
+            class="bht-btn bday-btn-primary w-full sm:w-auto justify-center font-semibold text-xs sm:text-sm py-2.5 px-4 shadow-sm"
+          >
+            <i class="fa-regular fa-copy mr-1.5"></i>
+            <span>Sao chép Mã Nhận Quà</span>
+          </button>
+
+          <button
+            type="button"
+            data-action="replay-gift-unboxing"
+            class="bht-btn bht-btn-secondary border-amber-400/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 w-full sm:w-auto justify-center font-semibold text-xs sm:text-sm py-2.5 px-3.5 shadow-xs"
+            title="Xem lại hoạt cảnh xáo thẻ bốc quà 25/12"
+          >
+            <i class="fa-solid fa-arrows-rotate mr-1.5 text-amber-600 dark:text-amber-400"></i>
+            <span>Xáo thẻ lại</span>
+          </button>
+
+          <button
+            type="button"
+            data-action="close-gift-modal"
+            class="bht-btn bht-btn-secondary w-full sm:w-auto justify-center text-xs sm:text-sm py-2.5 px-4"
+          >
+            <span>Đóng lại</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
 
   // Lựa chọn câu chúc ban đầu
   const initialWish = isOct20 ? FEMALE_IT_WISHES_2010[0] : 'Chúc bạn luôn giữ vững ngọn lửa đam mê, học tập xuất sắc, code mượt mà không bug và gặt hái nhiều thành công cùng Ban Học Thuật!';
@@ -1983,6 +2457,7 @@ export function renderAdminCampaignSelector(currentActiveId) {
     { id: 'TET', name: '🧧 Tết Nguyên Đán · Khai Xuân', target: 'Tất cả thành viên', gifts: 'Lì xì +15đ, Gia hạn +48h, Debug Trưởng Ban' },
     { id: 'MARCH8', name: '🌷 8/3 · Quốc Tế Phụ Nữ', target: 'Chỉ dành cho Nữ', gifts: 'Thẻ +24h, Voucher +10đ, Debug 1-1' },
     { id: 'ANNIVERSARY', name: '🎂 Sinh Nhật CLB VNUF2', target: 'Tất cả thành viên', gifts: 'Voucher +10đ, Gia hạn +24h, Khiên Streak 3D' },
+    { id: 'BIRTHDAY_2512', iconHtml: '<i class="fa-solid fa-cake-candles text-amber-600 dark:text-amber-400 mr-1"></i>', name: '25/12 · Sinh Nhật CLB VNUF2', target: 'Tất cả thành viên', gifts: '+250 Xu CLB, Voucher +10đ Quiz, Huy Hiệu 25/12' },
     { id: 'NONE', name: '⏸️ Tắt sự kiện (Chế độ thường)', target: 'Toàn hệ thống', gifts: 'Ẩn banner và tạm dừng quà tặng đặc quyền' }
   ];
 
@@ -2006,7 +2481,7 @@ export function renderAdminCampaignSelector(currentActiveId) {
               class="p-2.5 rounded-xl border text-left transition-all relative cursor-pointer ${isAct ? 'bg-accent/10 border-accent ring-1 ring-accent text-ink shadow-xs' : 'bg-surface hover:bg-subtle/60 border-hairline text-ink-muted'}"
             >
               <div class="flex items-center justify-between gap-1.5">
-                <span class="font-bold text-xs text-ink truncate">${opt.name}</span>
+                <span class="font-bold text-xs text-ink truncate">${opt.iconHtml || ''}${escapeHTML(opt.name)}</span>
                 ${isAct ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-accent text-white shrink-0">ĐANG CHẠY</span>' : ''}
               </div>
               <div class="text-[10px] text-accent font-semibold mt-1">Đối tượng: ${opt.target}</div>

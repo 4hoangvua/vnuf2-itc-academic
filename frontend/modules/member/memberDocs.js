@@ -8,7 +8,7 @@
  * 3. Tìm kiếm học liệu kết hợp từ khóa và danh mục
  */
 
-import { appState } from '../ui.js';
+import { appState, animateFilterSwap, scrollSubTabIntoView } from '../ui.js';
 import { 
   memberDocCardTemplate, 
   emptyStateTemplate, 
@@ -31,6 +31,10 @@ export let lastMemberFilteredDocs = null;
 export function filterDocsByCategory(category) {
   currentDocCategory = category || 'ALL';
   applyDocsFilter();
+  const activePill = document.querySelector('#member-docs-categories .bht-category-pill.active');
+  if (activePill) scrollSubTabIntoView(activePill);
+  const grid = document.getElementById('member-doc-list') || document.getElementById('member-docs-grid');
+  animateFilterSwap(grid);
 }
 
 /**
@@ -106,7 +110,7 @@ export function renderMemberDocs(filteredDocs) {
 
   if (docs.length === 0) {
     container.innerHTML = emptyStateTemplate('Chưa có tài liệu nào phù hợp với bộ lọc!', 'fa-book-open');
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

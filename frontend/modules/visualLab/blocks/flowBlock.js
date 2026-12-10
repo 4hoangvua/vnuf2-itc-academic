@@ -368,7 +368,7 @@ export function mount(container, config = {}, context = {}) {
       stopAnimation();
       if (runBtn) runBtn.removeEventListener('click', handleRunClick);
       if (pauseBtn) pauseBtn.removeEventListener('click', handlePauseClick);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

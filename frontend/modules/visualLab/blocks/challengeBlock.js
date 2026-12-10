@@ -201,7 +201,7 @@ export function mount(container, config = {}, context = {}) {
         }
       } else {
         summaryEl.className = 'hidden js-challenge-summary';
-        summaryEl.innerHTML = '';
+        summaryEl.replaceChildren();
       }
     }
   };
@@ -350,7 +350,7 @@ export function mount(container, config = {}, context = {}) {
       if (checkBtn) checkBtn.removeEventListener('click', handleCheck);
       if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

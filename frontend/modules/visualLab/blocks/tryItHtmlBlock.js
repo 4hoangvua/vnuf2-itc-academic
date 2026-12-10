@@ -259,7 +259,7 @@ export function mount(container, config = {}, context = {}) {
       if (runBtn) runBtn.removeEventListener('click', handleRun);
       if (expandCodeBtn) expandCodeBtn.removeEventListener('click', handleExpandCode);
       if (expandPreviewBtn) expandPreviewBtn.removeEventListener('click', handleExpandPreview);
-      container.innerHTML = '';
+      container.replaceChildren();
     }
   };
 }

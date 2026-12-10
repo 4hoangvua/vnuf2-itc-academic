@@ -99,7 +99,7 @@
             "label": "Lệnh INSERT",
             "sub": "Thêm 1 dòng mới",
             "badge": "GHI",
-            "variant": "dns",
+            "variant": "document",
             "x": 528,
             "y": 104,
             "detail": {

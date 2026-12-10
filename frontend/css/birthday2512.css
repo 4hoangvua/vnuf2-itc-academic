@@ -1,0 +1,1330 @@
+/* ====================================================================
+   CHIẾN DỊCH SINH NHẬT CLB TIN HỌC VNUF2 · 25/12 (BIRTHDAY 25/12 THEME)
+   Phong cách: Warm Amber / Antique Brass / Wine on Academic Studio
+   Hiệu ứng: 100% GPU-only (transform, opacity) + tôn trọng reduced-motion
+   ==================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Patrick+Hand&display=swap');
+
+.bday-font-hand {
+  font-family: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+}
+
+.bday-font-signature {
+  font-family: 'Dancing Script', 'Brush Script MT', cursive;
+}
+
+/* 1. DESIGN TOKENS CHUYÊN BIỆT KHI KÍCH HOẠT CHIẾN DỊCH 25/12 */
+html[data-campaign-theme="birthday-2512"] {
+  --accent-base: #B45309;
+  --accent-hover: #92400E;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #FEF3C7;
+  --accent-glow: rgba(180, 83, 9, 0.18);
+
+  --bday-amber: #B45309;
+  --bday-gold: #D97706;
+  --bday-gold-bright: #F59E0B;
+  --bday-wine: #881337;
+  --bday-wine-soft: rgba(136, 19, 55, 0.08);
+  --bday-amber-soft: rgba(217, 119, 6, 0.10);
+  --bday-border: rgba(180, 83, 9, 0.28);
+  --bday-surface-tint: linear-gradient(
+    135deg,
+    rgba(245, 158, 11, 0.10) 0%,
+    rgba(136, 19, 55, 0.05) 52%,
+    rgba(217, 119, 6, 0.10) 100%
+  );
+  --bday-live-red: #DC2626;
+}
+
+html.dark[data-campaign-theme="birthday-2512"] {
+  --accent-base: #F59E0B;
+  --accent-hover: #D97706;
+  --accent-fg: #1C1003;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --accent-glow: rgba(245, 158, 11, 0.24);
+
+  --bday-amber: #FBBF24;
+  --bday-gold: #F59E0B;
+  --bday-gold-bright: #FDE68A;
+  --bday-wine: #FB7185;
+  --bday-wine-soft: rgba(190, 18, 60, 0.18);
+  --bday-amber-soft: rgba(245, 158, 11, 0.14);
+  --bday-border: rgba(245, 158, 11, 0.30);
+  --bday-surface-tint: linear-gradient(
+    135deg,
+    rgba(245, 158, 11, 0.14) 0%,
+    rgba(136, 19, 55, 0.16) 52%,
+    rgba(217, 119, 6, 0.10) 100%
+  );
+  --bday-live-red: #EF4444;
+}
+
+/* Chấm lưới nền nhẹ ánh vàng đồng trên nền Academic Studio */
+html[data-campaign-theme="birthday-2512"] .bht-dot-grid {
+  background-image: radial-gradient(rgba(180, 83, 9, 0.11) 1px, transparent 1px);
+}
+
+html.dark[data-campaign-theme="birthday-2512"] .bht-dot-grid {
+  background-image: radial-gradient(rgba(245, 158, 11, 0.09) 1px, transparent 1px);
+}
+
+/* Màn hình Đăng nhập (Showcase Panel) ăn theo tông lễ hội 25/12 */
+html[data-campaign-theme="birthday-2512"] .bht-auth-showcase {
+  background:
+    radial-gradient(circle at 18% 15%, rgba(245, 158, 11, 0.28) 0%, transparent 48%),
+    radial-gradient(circle at 86% 84%, rgba(190, 18, 60, 0.24) 0%, transparent 46%),
+    linear-gradient(155deg, #2A160B 0%, #1C0D14 52%, #0F0D12 100%);
+}
+
+/* Biểu tượng góc logo (Font Awesome fa-cake-candles) */
+html[data-campaign-theme="birthday-2512"] .bht-oct20-corner-flower,
+html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
+  color: var(--bday-gold);
+  font-size: 12px;
+  filter: drop-shadow(0 1px 3px rgba(217, 119, 6, 0.45));
+}
+
+/* 2. BANNER SINH NHẬT 25/12 & BADGE LIVE */
+.bday-banner {
+  background-image: var(--bday-surface-tint);
+  border-color: var(--bday-border);
+}
+
+.bday-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--bday-amber-soft);
+  color: var(--bday-amber);
+  border: 1px solid var(--bday-border);
+}
+
+.bday-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: rgba(220, 38, 38, 0.12);
+  color: var(--bday-live-red);
+  border: 1px solid rgba(220, 38, 38, 0.32);
+}
+
+.bday-live-dot {
+  position: relative;
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--bday-live-red);
+}
+
+.bday-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: var(--bday-live-red);
+  opacity: 0.75;
+  will-change: transform, opacity;
+  animation: bday-live-pulse 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.bday-btn-primary {
+  background: linear-gradient(135deg, #B45309 0%, #881337 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.bday-btn-primary:hover {
+  opacity: 0.94;
+}
+
+.bday-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.bday-btn-live {
+  background: linear-gradient(135deg, #DC2626 0%, #9F1239 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.bday-btn-live:hover {
+  opacity: 0.94;
+}
+
+.bday-btn-live:active {
+  transform: scale(0.97);
+}
+
+/* Khối điều khiển Phòng Live Lớp 2 trong Admin Campaigns */
+.bday-admin-live-card {
+  background-image: var(--bday-surface-tint);
+  border: 1px solid var(--bday-border);
+}
+
+/* 3. KHUNG SÂN KHẤU BÁNH KEM, NẾN, PHONG BÌ & QR (DÙNG CHUNG LỚP 1 + LỚP 2) */
+.bday-cake-svg,
+.bday-candle-svg,
+.bday-envelope-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.bday-qr-frame {
+  display: inline-flex;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  background: #FFFFFF;
+  border: 1px solid var(--bday-border);
+}
+
+/* 4. ANIMATIONS 100% GPU-ONLY (CHỈ DÙNG transform & opacity) */
+
+/* Chấm LIVE đỏ nhấp nháy */
+@keyframes bday-live-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* Ngọn lửa nến rung nhẹ tự nhiên */
+.bday-flame-flicker {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  will-change: transform, opacity;
+  animation: bday-flame-sway 1.45s ease-in-out infinite alternate;
+}
+
+.bday-flame-inner {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  will-change: transform, opacity;
+  animation: bday-flame-core 0.95s ease-in-out infinite alternate;
+}
+
+.bday-flame-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: bday-halo-breathe 2.1s ease-in-out infinite alternate;
+}
+
+@keyframes bday-flame-sway {
+  0% {
+    transform: scale(0.96, 1.02) rotate(-3deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04, 0.98) rotate(2.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.98, 1.05) rotate(-2deg);
+    opacity: 0.95;
+  }
+}
+
+@keyframes bday-flame-core {
+  0% {
+    transform: scale(0.92, 0.96);
+    opacity: 0.88;
+  }
+  100% {
+    transform: scale(1.05, 1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes bday-halo-breathe {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+/* Làn khói bay lên khi thổi tắt nến */
+.bday-smoke-rise {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  animation: bday-smoke-drift 2.4s ease-out infinite;
+}
+
+.bday-smoke-rise-delay {
+  animation-delay: 0.75s;
+}
+
+@keyframes bday-smoke-drift {
+  0% {
+    transform: translate3d(0, 2px, 0) scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  70% {
+    transform: translate3d(3px, -16px, 0) scale(1.12);
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-2px, -28px, 0) scale(1.32);
+    opacity: 0;
+  }
+}
+
+/* Phong bì thư chúc mừng bay vào */
+.bday-envelope-fly-in {
+  will-change: transform, opacity;
+  animation: bday-envelope-enter 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes bday-envelope-enter {
+  0% {
+    transform: translate3d(0, 28px, 0) scale(0.9) rotate(-3deg);
+    opacity: 0;
+  }
+  65% {
+    transform: translate3d(0, -4px, 0) scale(1.02) rotate(0.8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* Pháo hoa lễ hội (GPU-only particles & burst ring) */
+.bday-firework-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.bday-firework-particle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation: bday-firework-fly 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bday-firework-fly {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.4) rotate(0deg);
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--fx, 0px), var(--fy, -80px), 0) scale(0.15) rotate(var(--frot, 180deg));
+    opacity: 0;
+  }
+}
+
+.bday-celebration-ring {
+  will-change: transform, opacity;
+  animation: bday-ring-expand 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bday-ring-expand {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+/* 5. NÂNG CẤP SÂN KHẤU 25/12 PREMIUM (TIẾN HÓA BÁNH, BAY THƯ, SPOTLIGHT 3D, REEL KHÔNG BỊ CHE) */
+.bday-cake-tier {
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bday-cake-svg.is-full-lit {
+  filter: drop-shadow(0 0 26px rgba(245, 158, 11, 0.28));
+}
+
+/* Nhịp thở phát sáng nhẹ cho 20 lá & nút mạch Cây Tri Thức VNUF2 (GPU-only) */
+.bday-tree-leaf-glow {
+  will-change: transform, opacity;
+  animation: bday-tree-pulse 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes bday-tree-pulse {
+  from { transform: scale(0.92); opacity: 0.78; }
+  to { transform: scale(1.1); opacity: 1; }
+}
+
+.bday-flame-pass-arc {
+  animation: bday-flame-pass-dash 1.2s ease-out infinite;
+}
+@keyframes bday-flame-pass-dash {
+  from { stroke-dashoffset: 24; opacity: 0.95; }
+  to { stroke-dashoffset: 0; opacity: 0.25; }
+}
+
+.bday-projector-lighting-stage {
+  background: radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.14) 0%, #090D0C 68%) !important;
+  transition: background 500ms ease;
+}
+
+/* 5.1. Phong bì bay vòng cung nổi bật trên Màn Chiếu khi có Member gửi thư (4.8s) */
+.bday-flying-letter {
+  position: absolute;
+  right: 20px;
+  max-width: min(360px, calc(100% - 40px));
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bday-letter-glide 4.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes bday-letter-glide {
+  0% {
+    transform: translate3d(115%, 36px, 0) scale(0.78) rotate(8deg);
+    opacity: 0;
+  }
+  14% {
+    transform: translate3d(-12px, -8px, 0) scale(1.03) rotate(-1.6deg);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(-10px, -10px, 0) scale(1) rotate(-0.8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-34px, -42px, 0) scale(0.92) rotate(-3deg);
+    opacity: 0;
+  }
+}
+
+.bday-flying-letter-card {
+  position: relative;
+  background: linear-gradient(135deg, rgba(28, 36, 32, 0.96) 0%, rgba(44, 29, 14, 0.96) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.72), 0 0 24px rgba(245, 158, 11, 0.25);
+}
+
+.bday-wax-seal {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%, #FB7185 0%, #BE123C 55%, #881337 100%);
+  border: 1.5px solid rgba(253, 230, 138, 0.75);
+  box-shadow: 0 2px 10px rgba(190, 18, 60, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FEF3C7;
+  font-size: 11px;
+  will-change: transform, opacity;
+  animation: bday-seal-glow 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes bday-seal-glow {
+  from { transform: scale(0.96); opacity: 0.9; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+/* 5.2. Hiệu ứng Member gửi thư bay vút lên (1.3s) */
+.bday-member-send-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bday-member-send-envelope {
+  will-change: transform, opacity;
+  animation: bday-member-takeoff 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes bday-member-takeoff {
+  0% {
+    transform: translate3d(0, 40px, 0) scale(0.75) rotate(-4deg);
+    opacity: 0;
+  }
+  26% {
+    transform: translate3d(0, 0, 0) scale(1.08) rotate(2deg);
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(0, -14px, 0) scale(1.02) rotate(-1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(160px, -240px, 0) scale(0.45) rotate(16deg);
+    opacity: 0;
+  }
+}
+
+/* 5.3. Spotlight Đọc Thư 3D & Mở Phong Bì (Wax-Seal Unfold) */
+.bday-spotlight-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 0%, rgba(251, 191, 36, 0.24) 0%, transparent 62%),
+    rgba(6, 10, 9, 0.88);
+  backdrop-filter: blur(6px);
+  animation: bday-backdrop-in 280ms ease-out forwards;
+}
+
+@keyframes bday-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bday-spotlight-beam {
+  position: absolute;
+  top: -15%;
+  left: 50%;
+  width: 68%;
+  height: 115%;
+  transform: translate3d(-50%, 0, 0);
+  background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(253, 224, 71, 0.16) 15deg, rgba(245, 158, 11, 0.06) 30deg, transparent 45deg);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bday-beam-sway 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes bday-beam-sway {
+  from { transform: translate3d(-52%, 0, 0) rotate(-2.5deg); opacity: 0.72; }
+  to { transform: translate3d(-48%, 0, 0) rotate(2.5deg); opacity: 1; }
+}
+
+.bday-spotlight-card {
+  position: relative;
+  perspective: 1200px;
+  will-change: transform, opacity;
+  animation:
+    bday-letter-unfold 680ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    bday-paper-sway 6.5s ease-in-out 700ms infinite alternate;
+  background-color: #FDF8EE;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 33px,
+      rgba(180, 83, 9, 0.11) 33px,
+      rgba(180, 83, 9, 0.11) 34px
+    ),
+    radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.14) 0%, transparent 48%),
+    radial-gradient(circle at 88% 92%, rgba(190, 18, 60, 0.08) 0%, transparent 45%);
+  color: #29211A;
+  border: 1.5px solid rgba(217, 119, 6, 0.42);
+  box-shadow:
+    0 30px 70px -16px rgba(0, 0, 0, 0.82),
+    0 0 42px rgba(245, 158, 11, 0.22),
+    inset 0 0 28px rgba(180, 83, 9, 0.08);
+}
+
+/* Giấy thư tay cho modal Member & Postcard Thước phim */
+.bday-handwritten-paper {
+  background-color: #FDF8EE;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 29px,
+      rgba(180, 83, 9, 0.10) 29px,
+      rgba(180, 83, 9, 0.10) 30px
+    ),
+    radial-gradient(circle at 15% 12%, rgba(245, 158, 11, 0.12) 0%, transparent 50%);
+  color: #2B2118;
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(180, 83, 9, 0.07);
+}
+
+.bday-washi-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 78px;
+  height: 20px;
+  transform: translate3d(-50%, 0, 0) rotate(-2.5deg);
+  background: rgba(245, 158, 11, 0.36);
+  border-left: 1px dashed rgba(255, 255, 255, 0.45);
+  border-right: 1px dashed rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+@keyframes bday-letter-unfold {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(0, 56px, 0) rotateX(26deg) rotateZ(-5deg) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, -6px, 0) rotateX(-3deg) rotateZ(1.4deg) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0deg) rotateZ(-1.2deg) scale(1);
+  }
+}
+
+@keyframes bday-paper-sway {
+  0% {
+    transform: translate3d(0, 0, 0) rotateZ(-1.2deg);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) rotateZ(1.1deg);
+  }
+  100% {
+    transform: translate3d(0, 2px, 0) rotateZ(-0.8deg);
+  }
+}
+
+.bday-letter-quote-reveal {
+  will-change: transform, opacity;
+  animation: bday-quote-fade 580ms cubic-bezier(0.16, 1, 0.3, 1) 180ms backwards;
+}
+
+@keyframes bday-quote-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.bday-envelope-modal-card {
+  will-change: transform, opacity;
+  animation:
+    bday-letter-unfold 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    bday-paper-sway 7s ease-in-out 600ms infinite alternate;
+}
+
+.bday-applause-spark {
+  position: absolute;
+  bottom: 18px;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: #B45309;
+  text-shadow: 0 2px 10px rgba(245, 158, 11, 0.45);
+  will-change: transform, opacity;
+  animation: bday-applause-rise 2.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes bday-applause-rise {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.75); }
+  18% { opacity: 1; transform: translate3d(0, -18px, 0) scale(1.12); }
+  100% { opacity: 0; transform: translate3d(var(--ax, 14px), -165px, 0) scale(0.92); }
+}
+
+/* 5.4. THƯỚC PHIM KỶ NIỆM FULLSCREEN CINEMA MODE (GIẢ LẬP VIDEO QUAY NGẮN 4 HỒI) */
+.bday-fireworks-canvas-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 46;
+}
+
+.bday-cinema-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 45%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
+    radial-gradient(circle at 18% 82%, rgba(16, 185, 129, 0.10) 0%, transparent 45%),
+    radial-gradient(circle at 84% 20%, rgba(190, 18, 60, 0.12) 0%, transparent 45%),
+    #060908;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: bday-backdrop-in 520ms ease-out forwards;
+}
+
+/* Dải đen điện ảnh 2.35:1 trên và dưới */
+.bday-cinema-bar-top,
+.bday-cinema-bar-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(22px, 5.2vh, 54px);
+  background: #020303;
+  z-index: 99;
+  pointer-events: none;
+  will-change: transform;
+}
+.bday-cinema-bar-top {
+  top: 0;
+  animation: bday-letterbox-top 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.bday-cinema-bar-bottom {
+  bottom: 0;
+  animation: bday-letterbox-bottom 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes bday-letterbox-top {
+  from { transform: translate3d(0, -100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes bday-letterbox-bottom {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+/* Vignette điện ảnh 4 góc */
+.bday-cinema-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 96;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+/* Thanh tiến trình video siêu mảnh 2px dọc dải đen dưới */
+.bday-cinema-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  z-index: 102;
+  pointer-events: none;
+}
+.bday-cinema-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #F59E0B 0%, #FDE68A 55%, #34D399 100%);
+  will-change: transform;
+  animation: bday-cinema-timeline 24s linear forwards;
+}
+@keyframes bday-cinema-timeline {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Cụm nút điều khiển ẩn hoàn toàn như video thật, chỉ hiện mờ khi rê chuột vào vùng góc */
+.bday-cinema-hover-controls {
+  position: absolute;
+  top: clamp(28px, 6.2vh, 62px);
+  right: 22px;
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.bday-cinema-fullscreen:hover .bday-cinema-hover-controls,
+.bday-cinema-hover-controls:focus-within {
+  opacity: 0.92;
+}
+
+/* Khung quỹ đạo ánh sáng lớn ôm ngoài chữ — TUYỆT ĐỐI KHÔNG BỊ CHỮ CẮT CHE */
+.bday-cinema-orbit-outer,
+.bday-cinema-orbit-inner {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+}
+.bday-cinema-orbit-outer {
+  width: min(82vh, 82vw);
+  height: min(82vh, 82vw);
+  border: 1px solid rgba(251, 191, 36, 0.16);
+  animation: bday-orbit-spin 34s linear infinite;
+}
+.bday-cinema-orbit-outer::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #FDE68A;
+  box-shadow: 0 0 18px 4px rgba(251, 191, 36, 0.85);
+}
+.bday-cinema-orbit-inner {
+  width: min(68vh, 68vw);
+  height: min(68vh, 68vw);
+  border: 1px dashed rgba(251, 191, 36, 0.12);
+  animation: bday-orbit-spin-rev 26s linear infinite;
+}
+@keyframes bday-orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes bday-orbit-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+/* Hạt bokeh vàng bay chậm tạo chiều sâu điện ảnh */
+.bday-bokeh-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.55) 0%, rgba(245, 158, 11, 0) 70%);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bday-bokeh-drift var(--bdur, 11s) ease-in-out var(--bdelay, 0s) infinite alternate;
+}
+@keyframes bday-bokeh-drift {
+  0% { transform: translate3d(0, 18px, 0) scale(0.85); opacity: 0.25; }
+  50% { opacity: 0.65; }
+  100% { transform: translate3d(var(--bx, 24px), -34px, 0) scale(1.18); opacity: 0.2; }
+}
+
+/* Chuyển cảnh Ken Burns slow push-in */
+.bday-reel-scene {
+  position: relative;
+  z-index: 98;
+  will-change: transform, opacity;
+  animation: bday-cinema-kenburns 6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bday-cinema-kenburns {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.95);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.03);
+  }
+}
+
+/* Tấm thiệp viết tay nghiêng ngả & bồng bềnh trong Hồi 2 */
+.bday-postcard-item {
+  position: relative;
+  will-change: transform, opacity;
+  transform: rotate(var(--tilt, -2deg));
+  animation:
+    bday-postcard-flyin 780ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--stagger-idx, 0) * 160ms) backwards,
+    bday-postcard-sway 5.2s ease-in-out calc(820ms + var(--stagger-idx, 0) * 240ms) infinite alternate;
+}
+
+@keyframes bday-postcard-flyin {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 64px, 0) rotate(calc(var(--tilt, -2deg) * 2.4)) scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) rotate(calc(var(--tilt, -2deg) * 0.7)) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--tilt, -2deg)) scale(1);
+  }
+}
+
+@keyframes bday-postcard-sway {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--tilt, -2deg));
+  }
+  100% {
+    transform: translate3d(0, -8px, 0) rotate(calc(var(--tilt, -2deg) + 2.2deg));
+  }
+}
+
+/* End-Credits trôi mượt cuối phim (Hồi 4) */
+.bday-credits-window {
+  width: 100%;
+  max-width: 1120px;
+  height: min(64vh, 540px);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
+.bday-credits-track {
+  will-change: transform;
+  animation: bday-credits-scroll 14s linear forwards;
+}
+
+@keyframes bday-credits-scroll {
+  0% { transform: translate3d(0, 48%, 0); }
+  100% { transform: translate3d(0, -42%, 0); }
+}
+
+/* 5.5. 10 ĐIỂM ĐỘT PHÁ MỚI: NGÒI BÚT VIẾT TAY, LIGHT LEAK, ANAMORPHIC FLARE, SÓNG NHẠC, HOLD SHAKE */
+.bday-ink-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 0.92em;
+  margin-left: 3px;
+  vertical-align: -0.1em;
+  background-color: #92400E;
+  animation: bday-cursor-blink 680ms steps(2, start) infinite;
+}
+
+@keyframes bday-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.bday-sender-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(136, 19, 55, 0.12) 0%, rgba(180, 83, 9, 0.16) 100%);
+  border: 1px solid rgba(136, 19, 55, 0.28);
+  box-shadow: 0 2px 10px rgba(136, 19, 55, 0.08);
+}
+
+/* Nút nhấn giữ tích hợp thanh tiến trình % ngay bên trong nút */
+.bday-hold-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.bday-hold-btn-fill {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.42) 0%, rgba(249, 115, 22, 0.62) 100%);
+  pointer-events: none;
+  z-index: 0;
+  transition: width 60ms linear;
+}
+
+.bday-hold-btn-fill.is-blow {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.45) 0%, rgba(245, 158, 11, 0.6) 100%);
+}
+
+.bday-hold-btn-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Sân khấu nến cá nhân phản hồi trực tiếp theo % giữ nút */
+.bday-candle-stage-glow {
+  transition: transform 90ms linear, opacity 90ms linear, filter 90ms linear;
+}
+
+.bday-hold-shake {
+  animation: bday-shake-x 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes bday-shake-x {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20%, 60% { transform: translate3d(-5px, 0, 0); }
+  40%, 80% { transform: translate3d(5px, 0, 0); }
+}
+
+/* Vệt sáng phim nhựa chuyển Hồi (Golden Light Leak) */
+.bday-cinema-light-leak {
+  position: absolute;
+  inset: 0;
+  z-index: 101;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 10%,
+    rgba(251, 191, 36, 0.32) 44%,
+    rgba(255, 251, 235, 0.42) 50%,
+    rgba(245, 158, 11, 0.26) 56%,
+    transparent 88%
+  );
+  will-change: transform, opacity;
+  animation: bday-light-leak-sweep 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bday-light-leak-sweep {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
+  30% { opacity: 0.95; }
+  100% { transform: translate3d(100%, 0, 0); opacity: 0; }
+}
+
+/* Vệt lóa ống kính Anamorphic ngang mảnh */
+.bday-anamorphic-flare {
+  width: min(460px, 78vw);
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(253, 224, 71, 0.9) 50%, transparent 100%);
+  box-shadow: 0 0 18px 2px rgba(245, 158, 11, 0.6);
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: bday-flare-expand 1.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes bday-flare-expand {
+  from { transform: scaleX(0.05); opacity: 0; }
+  to { transform: scaleX(1); opacity: 0.95; }
+}
+
+/* Sóng nhạc nhấp nhô siêu tinh tế trên dải đen dưới */
+.bday-cinema-eq {
+  position: absolute;
+  right: 22px;
+  bottom: clamp(8px, 1.8vh, 18px);
+  z-index: 103;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.bday-cinema-eq-bar {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(to top, #F59E0B, #FEF3C7);
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: bday-eq-bounce var(--eq-dur, 0.9s) ease-in-out var(--eq-delay, 0s) infinite alternate;
+}
+
+@keyframes bday-eq-bounce {
+  0% { transform: scaleY(0.22); }
+  100% { transform: scaleY(1); }
+}
+
+/* Thẻ đếm ngược nổi trên/dưới bánh sinh nhật — KHÔNG che bánh */
+.bday-countdown-number-pop {
+  text-shadow: 0 6px 28px rgba(245, 158, 11, 0.65), 0 2px 6px rgba(0, 0, 0, 0.85);
+  will-change: transform, opacity;
+  animation: bday-countdown-pulse 0.85s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate;
+}
+
+@keyframes bday-countdown-pulse {
+  from { transform: scale(0.96); }
+  to { transform: scale(1.06); }
+}
+
+/* 5.6. THÔNG BÁO CHÍNH PHÒNG LIVE (1 THÔNG BÁO DUY NHẤT, KIỂU CARD BAY ẤM ÁP) */
+.bday-live-notice-wrap {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 88;
+  width: min(92vw, 430px);
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+.bday-live-notice-card {
+  width: 100%;
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  background: linear-gradient(135deg, rgba(24, 32, 28, 0.96) 0%, rgba(36, 26, 15, 0.96) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 0 24px rgba(245, 158, 11, 0.2);
+  color: #FEF3C7;
+  will-change: transform, opacity;
+  animation: bday-notice-pop 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.bday-live-notice-card.is-success {
+  border-color: rgba(52, 211, 153, 0.7);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.bday-live-notice-card.is-warning,
+.bday-live-notice-card.is-error {
+  border-color: rgba(251, 113, 133, 0.75);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 0 24px rgba(244, 63, 94, 0.22);
+}
+
+.bday-live-notice-card.is-leaving {
+  animation: bday-notice-leave 260ms ease-in forwards;
+}
+
+@keyframes bday-notice-pop {
+  0% { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.92); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes bday-notice-leave {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.95); }
+}
+
+/* 5.7. POP-UP THƯ SPOTLIGHT TRÊN MÁY MEMBER (CHỈ BƯỚC 1, KHÔNG CHẶN VIỆC SOẠN THƯ) */
+.bday-member-spotlight-pop {
+  position: fixed;
+  z-index: 64;
+  top: 72px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  width: min(94vw, 390px);
+  pointer-events: auto;
+  will-change: transform, opacity;
+  animation: bday-spotlight-pop-mobile 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (min-width: 768px) {
+  .bday-member-spotlight-pop {
+    top: auto;
+    left: auto;
+    right: 20px;
+    bottom: 20px;
+    transform: none;
+    width: min(92vw, 390px);
+    animation: bday-spotlight-pop-desktop 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+}
+
+@keyframes bday-spotlight-pop-mobile {
+  0% { opacity: 0; transform: translate3d(-50%, -20px, 0) scale(0.94); }
+  100% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+@keyframes bday-spotlight-pop-desktop {
+  0% { opacity: 0; transform: translate3d(24px, 24px, 0) scale(0.94); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 5.8. ẢNH KỶ NIỆM CLB TRONG THƯỚC PHIM (KEN BURNS BG & POLAROID GALLERY) */
+.bday-cinema-bg-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.16;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bday-cinema-bg-kenburns 14s ease-out forwards;
+}
+
+@keyframes bday-cinema-bg-kenburns {
+  0% { transform: scale(1.02); opacity: 0; }
+  18% { opacity: 0.18; }
+  100% { transform: scale(1.14); opacity: 0.14; }
+}
+
+.bday-cinema-polaroid {
+  background: #FAF6ED;
+  padding: 8px 8px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  box-shadow: 0 22px 45px -12px rgba(0, 0, 0, 0.85), 0 0 24px rgba(245, 158, 11, 0.18);
+  will-change: transform, opacity;
+  transform: rotate(var(--ptilt, -3deg));
+  animation:
+    bday-polaroid-enter 760ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--pidx, 0) * 180ms) backwards,
+    bday-polaroid-float 5.5s ease-in-out calc(820ms + var(--pidx, 0) * 260ms) infinite alternate;
+}
+
+@keyframes bday-polaroid-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 56px, 0) rotate(calc(var(--ptilt, -3deg) * 2.2)) scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--ptilt, -3deg)) scale(1);
+  }
+}
+
+@keyframes bday-polaroid-float {
+  0% { transform: translate3d(0, 0, 0) rotate(var(--ptilt, -3deg)); }
+  100% { transform: translate3d(0, -7px, 0) rotate(calc(var(--ptilt, -3deg) + 2deg)); }
+}
+
+.bday-shimmer-gold {
+  background: linear-gradient(110deg, #FDE68A 0%, #F59E0B 35%, #FFFBEB 50%, #F59E0B 65%, #FDE68A 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bday-gold-shine 3.4s linear infinite;
+}
+
+@keyframes bday-gold-shine {
+  from { background-position: 200% 0; }
+  to { background-position: -20% 0; }
+}
+
+.bday-keepsake-card {
+  background:
+    radial-gradient(circle at 18% 15%, rgba(245, 158, 11, 0.18) 0%, transparent 50%),
+    radial-gradient(circle at 86% 85%, rgba(16, 185, 129, 0.14) 0%, transparent 48%),
+    linear-gradient(155deg, #161E1B 0%, #0E1513 55%, #1A130C 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* 5.9. Sân Khấu 3D Premium (Admin Projector) & Thẻ Thư Gọn 1 Bên */
+.bday-3d-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 35%, #111c2e 0%, #070c16 65%, #030509 100%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.bday-3d-canvas-wrap:active {
+  cursor: grabbing;
+}
+
+.bday-3d-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.bday-spotlight-side-panel {
+  animation: bday-backdrop-in 240ms ease-out forwards;
+}
+
+.bday-live-wish-card {
+  will-change: transform, opacity;
+}
+
+/* Chế độ Tập Trung Bước 2 (Thắp Nến): ẩn Top/Bottom bar & góc máy, rê chuột vào mép trên/dưới sẽ trượt hiện */
+.bday-projector-focus-mode .bday-projector-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  transform: translateY(calc(-100% + 14px));
+  opacity: 0.04;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+
+.bday-projector-focus-mode .bday-projector-topbar:hover,
+.bday-projector-focus-mode .bday-projector-topbar:focus-within {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.bday-projector-focus-mode .bday-projector-bottombar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  transform: translateY(calc(100% - 14px));
+  opacity: 0.04;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+
+.bday-projector-focus-mode .bday-projector-bottombar:hover,
+.bday-projector-focus-mode .bday-projector-bottombar:focus-within {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.bday-projector-focus-mode .bday-projector-cam-hud {
+  opacity: 0.14;
+  transition: opacity 220ms ease;
+}
+
+.bday-projector-focus-mode .bday-projector-cam-hud:hover,
+.bday-projector-focus-mode .bday-projector-cam-hud:focus-within {
+  opacity: 1;
+}
+
+/* 6. TÔN TRỌNG PREFERS-REDUCED-MOTION */
+@media (prefers-reduced-motion: reduce) {
+  .bday-live-dot::after,
+  .bday-flame-flicker,
+  .bday-flame-inner,
+  .bday-flame-halo,
+  .bday-smoke-rise,
+  .bday-smoke-rise-delay,
+  .bday-envelope-fly-in,
+  .bday-flying-letter,
+  .bday-wax-seal,
+  .bday-member-send-envelope,
+  .bday-spotlight-backdrop,
+  .bday-spotlight-side-panel,
+  .bday-live-wish-card,
+  .bday-spotlight-beam,
+  .bday-letter-quote-reveal,
+  .bday-envelope-modal-card,
+  .bday-firework-particle,
+  .bday-celebration-ring,
+  .bday-flame-pass-arc,
+  .bday-spotlight-card,
+  .bday-applause-spark,
+  .bday-cinema-fullscreen,
+  .bday-cinema-bar-top,
+  .bday-cinema-bar-bottom,
+  .bday-cinema-progress-fill,
+  .bday-cinema-orbit-outer,
+  .bday-cinema-orbit-inner,
+  .bday-bokeh-dot,
+  .bday-reel-scene,
+  .bday-postcard-item,
+  .bday-credits-track,
+  .bday-ink-cursor,
+  .bday-hold-shake,
+  .bday-cinema-light-leak,
+  .bday-anamorphic-flare,
+  .bday-cinema-eq-bar,
+  .bday-countdown-number-pop,
+  .bday-live-notice-card,
+  .bday-member-spotlight-pop,
+  .bday-cinema-bg-photo,
+  .bday-cinema-polaroid,
+  .bday-shimmer-gold,
+  .bday-cake-tier,
+  .bday-tree-leaf-glow {
+    animation: none !important;
+    transition: none !important;
+  }
+}

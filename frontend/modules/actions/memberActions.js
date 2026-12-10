@@ -3,7 +3,7 @@
 // ====================================================================
 
 import { showToast } from '../ui.js';
-import { getMember, getMemberQuiz, getGift } from './loaders.js';
+import { getMember, getMemberQuiz, getGift, getBirthdayLive } from './loaders.js';
 
 export const MEMBER_ACTIONS = {
   'refresh-member-data': () => getMember().then(m => m.refreshMemberData()),
@@ -104,7 +104,24 @@ export const MEMBER_ACTIONS = {
       m.handleReplayGiftUnboxing();
     });
   },
-  'skip-gift-shuffle': () => getMember().then(m => m.handleSkipGiftShuffle())
+  'skip-gift-shuffle': () => getMember().then(m => m.handleSkipGiftShuffle()),
+
+  // --- PHÒNG NGHI THỨC SINH NHẬT CLB 25/12 (BIRTHDAY LIVE ROOM) ---
+  'open-birthday-live': () => getBirthdayLive().then(m => m.openBirthdayLiveRoom()),
+  'close-birthday-live': () => getBirthdayLive().then(m => m.closeBirthdayLiveRoom()),
+  'birthday-refresh-room': (el) => getBirthdayLive().then(m => m.refreshBirthdayLiveRoom(el)),
+  'birthday-toggle-sound': () => getBirthdayLive().then(m => m.toggleBirthdaySound()),
+  'select-birthday-candle-color': (el, ev, ds) => getBirthdayLive().then(m => m.selectBirthdayCandleColor(ds.color)),
+  'open-birthday-envelope': (el, ev, ds) => getBirthdayLive().then(m => m.openBirthdayEnvelope(ds.mssv)),
+  'close-birthday-envelope': () => getBirthdayLive().then(m => m.closeBirthdayEnvelope()),
+  'light-birthday-candle': (el) => getBirthdayLive().then(m => m.handleLightBirthdayCandle(el)),
+  'birthday-quick-plant-wish': (el) => getBirthdayLive().then(m => m.handleQuickPlantWish(el)),
+  'birthday-blow-candle': (el) => getBirthdayLive().then(m => m.handleBlowBirthdayCandle(el)),
+  'select-secret-wish-preset': (el, ev, ds) => getBirthdayLive().then(m => m.selectSecretWishPreset(ds.wish)),
+  'claim-birthday-live-reward': (el) => getBirthdayLive().then(m => m.handleClaimBirthdayLiveReward(el)),
+  'birthday-send-applause': (el) => getBirthdayLive().then(m => m.handleSendBirthdayApplause(el)),
+  'dismiss-birthday-spotlight-pop': () => getBirthdayLive().then(m => m.dismissBirthdaySpotlightPop()),
+  'birthday-download-keepsake': (el) => getBirthdayLive().then(m => m.handleDownloadBirthdayKeepsake(el))
 };
 
 export const MEMBER_FORM_ACTIONS = {
@@ -112,5 +129,6 @@ export const MEMBER_FORM_ACTIONS = {
   'quick-attendance': (form, ev) => getMember().then(m => m.handleQuickAttendance(ev)),
   'checkin-from-detail': (form, ev) => getMember().then(m => m.handleCheckInFromDetail(ev)),
   'submit-quick-pin-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickPinModal(ev)),
-  'submit-quick-absence-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickAbsenceModal(ev))
+  'submit-quick-absence-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickAbsenceModal(ev)),
+  'submit-birthday-wish': (form, ev) => getBirthdayLive().then(m => m.handleSubmitBirthdayWish(form, ev))
 };

@@ -15,6 +15,8 @@ let _giftModP = null;
 let _arenaCamModP = null;
 let _memberVisualLabModP = null;
 let _adminVisualLabModP = null;
+let _birthdayLiveModP = null;
+let _birthdayProjectorModP = null;
 
 export const getMember = () => (_memberModP ??= import('../member.js'));
 export const getMemberQuiz = () => (_memberQuizModP ??= import('../member/memberQuiz.js'));
@@ -42,3 +44,5 @@ export const getGift = () => (_giftModP ??= import('../gift2010.js'));
 export const getArenaCam = () => (_arenaCamModP ??= import('../arenaCamera.js'));
 export const getMemberVisualLab = () => (_memberVisualLabModP ??= import('../member/memberVisualLab.js'));
 export const getAdminVisualLab = () => (_adminVisualLabModP ??= import('../admin/adminVisualLab.js'));
+export const getBirthdayLive = () => (_birthdayLiveModP ??= import('../birthday2512Live.js'));
+export const getBirthdayProjector = () => (_birthdayProjectorModP ??= import('../birthday2512Projector.js'));

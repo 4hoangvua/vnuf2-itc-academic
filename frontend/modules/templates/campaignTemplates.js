@@ -15,8 +15,10 @@ import { escapeHTML, sanitizeUrl, formatForDateTimeLocal } from '../../utils/dom
  */
 function normalizeCampaignView(c = {}) {
   const cfg = (c && typeof c.config === 'object' && c.config !== null) ? c.config : {};
+  const cid = c.campaign_id || '';
+  const isBirthday2512 = cid === 'BIRTHDAY_2512';
   return {
-    campaign_id: c.campaign_id || '',
+    campaign_id: cid,
     title: c.title || '',
     start_date: c.start_date || '',
     end_date: c.end_date || '',
@@ -24,13 +26,114 @@ function normalizeCampaignView(c = {}) {
     config: cfg,
     subtitle: cfg.subtitle || c.subtitle || '',
     target_audience: cfg.target_audience || c.target_audience || 'all',
-    icon: cfg.icon || c.icon || '🎁',
+    icon: isBirthday2512 ? '' : (cfg.icon || c.icon || '🎁'),
+    icon_html: isBirthday2512 ? '<i class="fa-solid fa-cake-candles text-amber-600 dark:text-amber-400"></i>' : (cfg.icon_html || c.icon_html || ''),
     email_subject: cfg.email_subject || c.email_subject || '',
     email_template: cfg.email_template || c.email_template || '',
     web_link: cfg.web_link || c.web_link || '',
     greeting: cfg.greeting || c.greeting || '',
     gifts: Array.isArray(cfg.gifts) ? cfg.gifts : (Array.isArray(c.gifts) ? c.gifts : [])
   };
+}
+
+function renderCampaignIconMarkup(camp) {
+  if (camp && camp.campaign_id === 'BIRTHDAY_2512') {
+    return '<i class="fa-solid fa-cake-candles text-amber-600 dark:text-amber-400"></i>';
+  }
+  return escapeHTML((camp && camp.icon) || '');
+}
+
+const BIRTHDAY_LIVE_STATUS_META = {
+  closed: {
+    label: 'Đang đóng',
+    badgeClass: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/25',
+    icon: 'fa-solid fa-lock'
+  },
+  open_wishes: {
+    label: 'Đang mở nhận lời chúc',
+    badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    icon: 'fa-solid fa-envelope-open-text'
+  },
+  lighting: {
+    label: 'Đang thắp nến',
+    badgeClass: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/35',
+    icon: 'fa-solid fa-fire-flame-curved'
+  },
+  blow_countdown: {
+    label: 'Đếm ngược thổi nến',
+    badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    icon: 'fa-solid fa-wind'
+  },
+  celebration: {
+    label: 'Pháo hoa chúc mừng',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    icon: 'fa-solid fa-wand-magic-sparkles'
+  }
+};
+
+function renderBirthdayLiveAdminControlBlock(birthdayLiveState = null) {
+  const rawStatus = String((birthdayLiveState && birthdayLiveState.room_status) || 'closed').trim().toLowerCase();
+  const statusKey = BIRTHDAY_LIVE_STATUS_META[rawStatus] ? rawStatus : 'closed';
+  const meta = BIRTHDAY_LIVE_STATUS_META[statusKey];
+  const isLiveOpen = statusKey !== 'closed';
+
+  return `
+    <div id="admin-birthday-live-control" class="bht-card bday-admin-live-card p-5 rounded-2xl border border-amber-500/35 bg-gradient-to-r from-amber-500/10 via-rose-900/5 to-amber-500/5 shadow-xs space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              <i class="fa-solid fa-fire-flame-curved text-[11px]"></i>
+              <span>Nghi Thức Trực Tuyến · Lớp 2</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${meta.badgeClass}">
+              ${isLiveOpen ? '<span class="bday-live-dot" aria-hidden="true"></span>' : `<i class="${meta.icon} text-[10px]"></i>`}
+              <span>${escapeHTML(meta.label)}</span>
+              <span class="font-mono text-[10px] opacity-80">(${escapeHTML(statusKey)})</span>
+            </span>
+          </div>
+          <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-ink">
+            Phòng Nghi Thức Thắp &amp; Thổi Nến Live (Lớp 2)
+          </h4>
+          <p class="text-xs text-ink-muted leading-relaxed max-w-2xl">
+            Điều khiển độc lập với trạng thái Bật Chiến Dịch Lớp 1. Mở phòng để thành viên gửi lời chúc, thắp nến trên bánh kem 3 tầng và đồng bộ màn chiếu giảng đường 25/12.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            data-action="toggle-birthday-live-room"
+            data-current-status="${escapeHTML(statusKey)}"
+            class="bht-btn ${isLiveOpen ? 'bht-btn-secondary border-rose-500/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10' : 'bht-btn-primary bg-gradient-to-r from-amber-600 to-rose-800 hover:from-amber-500 hover:to-rose-700 text-white border-0'} text-xs font-bold py-2.5 px-4 shadow-sm"
+          >
+            <i class="fa-solid ${isLiveOpen ? 'fa-power-off' : 'fa-fire-flame-curved'} mr-1.5"></i>
+            <span>${isLiveOpen ? 'Đóng Phòng Live' : 'Mở Phòng Thắp Nến Live'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-action="open-birthday-projector"
+            class="bht-btn bht-btn-secondary border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-bold py-2.5 px-4 shadow-xs"
+            title="Mở giao diện Màn Chiếu Giảng Đường 25/12 toàn màn hình"
+          >
+            <i class="fa-solid fa-display mr-1.5"></i>
+            <span>Mở Màn Chiếu 25/12</span>
+          </button>
+
+          <button
+            type="button"
+            data-action="reset-birthday-live-room"
+            class="bht-btn bht-btn-secondary border-hairline text-ink-muted hover:text-rose-600 hover:border-rose-500/40 hover:bg-rose-500/5 text-xs font-semibold py-2.5 px-3.5 shadow-xs"
+            title="Xóa toàn bộ lời chúc, nến và đưa Phòng Live về chặng mở đầu để test lại"
+          >
+            <i class="fa-solid fa-rotate-left mr-1.5"></i>
+            <span>Reset Phòng Live</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 /**
@@ -50,7 +153,8 @@ export function renderAdminCampaignTabContent(data = {}) {
     activeSubTab = 'campaigns',
     privilegeBoxConfig = null,
     giftFilterStatus = 'ALL',
-    giftSearchKeyword = ''
+    giftSearchKeyword = '',
+    birthdayLiveState = null
   } = data;
 
   const normalizedCampaigns = (campaigns || []).map(normalizeCampaignView);
@@ -247,7 +351,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
           <span class="text-xs text-ink-muted">Bấm vào thẻ để chọn và chỉnh sửa cấu hình</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
           ${normalizedCampaigns.map(camp => {
             const isSelected = (camp.campaign_id === currentCamp.campaign_id);
             const isActiveSystem = (resolvedActiveId !== 'NONE' && (camp.campaign_id === resolvedActiveId || (!activeCampaignId && camp.is_active)));
@@ -268,7 +372,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
                 ` : ''}
 
                 <div class="space-y-2">
-                  <div class="text-2xl">${camp.icon}</div>
+                  <div class="text-2xl">${renderCampaignIconMarkup(camp)}</div>
                   <div>
                     <h4 class="font-bold text-sm text-ink leading-snug">${escapeHTML(camp.title)}</h4>
                     <p class="text-xs text-ink-muted mt-0.5 line-clamp-2">${escapeHTML(camp.subtitle)}</p>
@@ -287,6 +391,8 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
           }).join('')}
         </div>
       </div>
+
+      ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? renderBirthdayLiveAdminControlBlock(birthdayLiveState) : ''}
 
       <!-- 3. KHUNG LẬP LỊCH & BỘ SOẠN THẢO THƯ (SCHEDULER & EMAIL STUDIO) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -473,7 +579,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
               <!-- Banner thư VNUF2 -->
               <div class="p-3 rounded-xl bg-gradient-to-r from-teal-500/10 via-accent/5 to-transparent border border-accent/20 flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-accent text-accent-fg flex items-center justify-center text-lg font-bold shrink-0">
-                  ${currentCamp.icon}
+                  ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? '<i class="fa-solid fa-cake-candles"></i>' : escapeHTML(currentCamp.icon)}
                 </div>
                 <div>
                   <h5 class="font-bold text-xs text-ink uppercase tracking-wider">CLB Tin Học VNUF2</h5>
@@ -488,7 +594,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
 
               <!-- Hộp Kêu Gọi Vào Cổng Tự Mở Quà (Không phơi trước mã) -->
               <div class="p-4 rounded-xl border border-dashed border-accent/40 bg-accent-soft/30 space-y-2.5 text-center">
-                <div class="text-3xl animate-bounce">🎁</div>
+                <div class="text-3xl ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? 'text-amber-600 dark:text-amber-400' : 'animate-bounce'}">${currentCamp.campaign_id === 'BIRTHDAY_2512' ? '<i class="fa-solid fa-gift"></i>' : '🎁'}</div>
                 <div class="font-bold text-sm text-ink">Hộp Quà May Mắn Đang Chờ Bạn Tự Mở!</div>
                 <p class="text-[11px] text-ink-muted max-w-xs mx-auto leading-relaxed">
                   Mỗi thành viên sẽ được hệ thống sinh ngẫu nhiên một đặc quyền cố định khi bạn bấm mở quà trực tiếp trên website.
@@ -501,7 +607,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
                     rel="noopener noreferrer"
                     style="background-color: #0F6256; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: bold; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px;"
                   >
-                    👉 Vào Cổng Để Tự Tay Bấm Mở Quà Ngay
+                    ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? '<i class="fa-solid fa-gift mr-1"></i>Vào Cổng Để Tự Tay Bấm Mở Quà Ngay' : '👉 Vào Cổng Để Tự Tay Bấm Mở Quà Ngay'}
                   </a>
                 </div>
               </div>

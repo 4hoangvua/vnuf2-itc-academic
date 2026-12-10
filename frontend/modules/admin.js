@@ -7,7 +7,7 @@
 
 import { callApi, hydrateAppFromBootstrap } from '../services/api.js';
 import { markDataSynced } from '../services/realtimeSync.js';
-import { appState, uiActionLocks, isIdEqual, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError, diffRenderList } from './ui.js';
+import { appState, uiActionLocks, isIdEqual, showToast, showView, showGlobalLoading, hideGlobalLoading, escapeHtml, setFormControlsDisabled, setButtonLoading, showFormError, clearFormError, diffRenderList, animateTabEnter, syncSidebarIndicator, syncMobileNavIndicator, syncAllTabGroupIndicators } from './ui.js';
 import { 
   renderTableSkeleton, 
   renderCardSkeleton, 
@@ -221,9 +221,18 @@ export async function loadAdminData(silent = true, skipCache = false) {
 
     renderAdminDashboard();
     markDataSynced();
-    setTimeout(() => {
-      import('./gift2010.js').then(g => g.syncCornerFlower()).catch(() => {});
-    }, 800);
+    callApi('getActiveCampaign', {}, { skipCache })
+      .then((campRes) => {
+        if (campRes && campRes.success) {
+          appState.activeCampaign = campRes.data || null;
+          const cid = appState.activeCampaign
+            ? String(appState.activeCampaign.campaign_id || appState.activeCampaign.id || 'NONE').trim().toUpperCase()
+            : 'NONE';
+          try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
+        }
+        return import('./gift2010.js').then(g => g.syncCornerFlower());
+      })
+      .catch(() => {});
 
     // Nếu Admin đang đứng ở tab Tài liệu (VD qua URL #docs), tải ngay tài liệu
     const docsTabEl = document.getElementById('admin-tab-docs');
@@ -315,6 +324,8 @@ export function updateAdminStats() {
   if (aEl) aEl.textContent = approvedSubs.length;
 }
 
+let _lastAdminTabIndex = -1;
+
 /**
  * Chuyển tab trong giao diện Quản trị kèm đồng bộ URL Hash
  * @param {'submissions'|'attendance'|'members'|'docs'|'campaigns'} tab
@@ -323,6 +334,11 @@ export function switchAdminTab(tab, updateHash = true) {
   const tabs = ['submissions', 'attendance', 'members', 'docs', 'campaigns'];
   // Nếu truyền 'tasks' từ URL hash cũ hoặc bookmark, tự động chuyển sang 'attendance'
   const targetTab = (tab === 'tasks') ? 'attendance' : (tabs.includes(tab) ? tab : 'submissions');
+  const nextIndex = tabs.indexOf(targetTab);
+  const slideDir = _lastAdminTabIndex === -1 || _lastAdminTabIndex === nextIndex
+    ? 'up'
+    : (nextIndex > _lastAdminTabIndex ? 'right' : 'left');
+  _lastAdminTabIndex = nextIndex;
 
   // 1. Luôn ẩn Sub-view Chi tiết Buổi học khi chuyển tab menu sidebar
   const detailSection = document.getElementById('admin-tab-session-detail');
@@ -339,7 +355,10 @@ export function switchAdminTab(tab, updateHash = true) {
   });
 
   const activeSec = document.getElementById('admin-tab-' + targetTab);
-  if (activeSec) activeSec.classList.remove('hidden');
+  if (activeSec) {
+    activeSec.classList.remove('hidden');
+    animateTabEnter(activeSec, slideDir);
+  }
   const activeBtn = document.getElementById('admin-tab-btn-' + targetTab);
   if (activeBtn) activeBtn.classList.add('active');
 
@@ -352,18 +371,33 @@ export function switchAdminTab(tab, updateHash = true) {
     }).catch(console.error);
   }
 
-  // Đồng bộ URL Hash lên trình duyệt
-  if (updateHash && window.location.hash !== '#' + targetTab) {
+  // Đồng bộ URL Hash lên trình duyệt (không ghi đè khi đang có deep-link #birthday-2512 chờ mở)
+  const hasPendingBirthday = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('bht_pending_hash') === '#birthday-2512';
+  if (updateHash && !hasPendingBirthday && window.location.hash !== '#' + targetTab) {
     history.replaceState(null, '', '#' + targetTab);
   }
 
   // Cập nhật tab mobile bottom bar
   document.querySelectorAll('[data-mobile-admin-tab]').forEach(btn => {
     const isTarget = btn.getAttribute('data-mobile-admin-tab') === targetTab;
-    btn.className = isTarget 
-      ? 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-accent font-semibold transition-colors'
-      : 'flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors';
+    btn.className = isTarget
+      ? 'bht-mobile-nav-btn is-active flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-accent font-semibold transition-colors relative min-w-0'
+      : 'bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0';
+    if (isTarget) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
+
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      syncSidebarIndicator();
+      syncMobileNavIndicator();
+      syncAllTabGroupIndicators(document, { instant: true });
+    });
+  } else {
+    syncSidebarIndicator();
+    syncMobileNavIndicator();
+    syncAllTabGroupIndicators(document, { instant: true });
+  }
 
   if (targetTab === 'docs') {
     ensureAdminDocsLoaded(false);

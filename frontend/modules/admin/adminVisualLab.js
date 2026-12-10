@@ -109,7 +109,7 @@ export function renderAdminSessionLabPanel(session) {
   const { topic, lessons } = getLessonsForSession(session);
   const topicLessons = getVisualLabLessons();
   if (topic === 'none' || (topicLessons.length === 0 && lessons.length === 0)) {
-    panelEl.innerHTML = '';
+    panelEl.replaceChildren();
     panelEl.classList.add('hidden');
     if (introColEl) {
       introColEl.classList.remove('lg:col-span-8');

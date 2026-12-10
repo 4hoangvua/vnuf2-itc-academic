@@ -18,7 +18,9 @@ import {
   escapeHtml,
   diffRenderList, 
   uiActionLocks, 
-  setButtonLoading 
+  setButtonLoading,
+  syncTabGroupIndicator,
+  animateFilterSwap
 } from '../ui.js';
 import { 
   uiEmptyState, 
@@ -35,16 +37,24 @@ import { refreshDetailSubmissionsIfOpen } from './adminSessions.js';
 
 export function setSubmissionStatusFilter(status) {
   appState.subFilterStatus = status;
+  let tabGroup = null;
   ['all', 'pending', 'approved', 'rejected'].forEach(s => {
     const btn = document.getElementById('btn-sub-filter-' + s);
     if (btn) {
       btn.className = s === String(status || '').toLowerCase()
         ? 'bht-tab-btn active'
         : 'bht-tab-btn';
+      if (!tabGroup && typeof btn.closest === 'function') {
+        tabGroup = btn.closest('.bht-tab-group');
+      }
     }
   });
+  if (tabGroup) {
+    syncTabGroupIndicator(tabGroup, { scrollActive: true });
+  }
   resetPagination('admin-submissions');
   renderAdminSubmissionsTable();
+  animateFilterSwap(document.getElementById('admin-submissions-table-body'));
 }
 
 export function handleFilterSubmissions() {
@@ -114,7 +124,7 @@ export function renderAdminSubmissionsTable() {
       colspan: 5,
       title: 'Không tìm thấy bài nộp nào phù hợp!'
     });
-    if (pagEl) pagEl.innerHTML = '';
+    if (pagEl) pagEl.replaceChildren();
     return;
   }
 

@@ -10,10 +10,12 @@ import {
   getBoundLessonsForSession,
   getLabProblemMeta,
   getLessonModeCounts,
-  hydrateCustomLessonsFromProblems
+  hydrateCustomLessonsFromProblems,
+  getVisibleCatalogLessons,
+  classifyCatalogTopic
 } from '../../services/visualLabLessons.js';
 import { isMockMode, callApi, getSupabaseClient } from '../../services/api.js';
-import { appState } from '../ui.js';
+import { appState, syncTabGroupIndicator, animateFilterSwap } from '../ui.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { getCurrentMemberUser } from '../member.js';
 
@@ -95,16 +97,23 @@ function isLessonUnlockedForCoins(lessonId, fallbackSession) {
   return isSessionUnlockedForCoins(fallbackSession);
 }
 
-function readSavedCoins(mssv, lessonId) {
+function readSavedProgress(mssv, lessonId) {
   try {
-    if (typeof localStorage === 'undefined') return 0;
+    if (typeof localStorage === 'undefined') return { earnedCoins: 0, completedCount: 0 };
     const raw = localStorage.getItem(`bht_vlab_progress_${String(mssv || 'GUEST').toUpperCase()}_${lessonId}`);
-    if (!raw) return 0;
+    if (!raw) return { earnedCoins: 0, completedCount: 0 };
     const parsed = JSON.parse(raw);
-    return Number(parsed && parsed.earned_coins) || 0;
+    return {
+      earnedCoins: Number(parsed && parsed.earned_coins) || 0,
+      completedCount: Array.isArray(parsed && parsed.completed_step_ids) ? parsed.completed_step_ids.length : 0
+    };
   } catch (_) {
-    return 0;
+    return { earnedCoins: 0, completedCount: 0 };
   }
+}
+
+function readSavedCoins(mssv, lessonId) {
+  return readSavedProgress(mssv, lessonId).earnedCoins;
 }
 
 /**
@@ -134,7 +143,7 @@ export function renderMemberSessionLabPanel(session) {
 
   const { topic } = getLessonsForSession(session);
   if (topic === 'none') {
-    panelEl.innerHTML = '';
+    panelEl.replaceChildren();
     panelEl.classList.add('hidden');
     if (introColEl) {
       introColEl.classList.remove('lg:col-span-8');
@@ -352,7 +361,7 @@ export function renderMemberOverviewLabShowcase(targetSession) {
 
   const activeLesson = boundLessons[0] || null;
   if (!chosenSession || !activeLesson) {
-    hostEl.innerHTML = '';
+    hostEl.replaceChildren();
     return;
   }
 
@@ -402,7 +411,7 @@ export function renderMemberOverviewLabShowcase(targetSession) {
             ${chipsHtml}
           </div>
 
-          <div class="pt-1 flex flex-wrap items-center gap-3">
+          <div class="pt-1 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               data-action="open-member-session-lab"
@@ -412,7 +421,15 @@ export function renderMemberOverviewLabShowcase(targetSession) {
               <i class="fa-solid fa-play text-xs"></i>
               <span>Vào Phòng Lab ngay</span>
             </button>
-            <span class="text-[11px] text-ink-muted">Mở toàn màn hình · Không ảnh hưởng tiến độ học</span>
+            <button
+              type="button"
+              data-action="switch-member-tab"
+              data-tab="labs"
+              class="bht-btn bht-btn-secondary bht-btn-md"
+            >
+              <i class="fa-solid fa-table-cells-large text-xs"></i>
+              <span>Xem tất cả chủ đề</span>
+            </button>
           </div>
         </div>
 
@@ -557,8 +574,265 @@ export function destroyMemberVisualLab() {
     memberOverlayEl.parentNode.removeChild(memberOverlayEl);
     memberOverlayEl = null;
   }
+  const labsTab = typeof document !== 'undefined' ? document.getElementById('member-tab-labs') : null;
+  if (labsTab && !labsTab.classList.contains('hidden')) {
+    renderMemberLabCatalogTab(false);
+  }
 }
 
 export function getMemberVisualLabPlayer() {
   return memberPlayerInstance;
+}
+
+// ====================================================================
+// TAB PHÒNG LAB TRỰC QUAN — XEM NHANH TOÀN BỘ CHỦ ĐỀ & BÀI HỌC
+// ====================================================================
+
+let currentLabCatalogTopic = 'all';
+let currentLabCatalogQuery = '';
+
+const LAB_TOPIC_META = {
+  web: {
+    label: 'Web & JS',
+    icon: 'fa-globe',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+  },
+  gas: {
+    label: 'Google Apps Script',
+    icon: 'fa-table-cells',
+    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
+  },
+  sql: {
+    label: 'CSDL & SQL',
+    icon: 'fa-database',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
+  }
+};
+
+function resolveSessionForLesson(lesson) {
+  const allSessions = Array.isArray(appState.attendance) ? appState.attendance : [];
+  const meta = getLabProblemMeta(lesson && lesson.lesson_id);
+  if (meta && meta.session_id !== undefined && meta.session_id !== null) {
+    const byId = allSessions.find((s) => String(s.id) === String(meta.session_id));
+    if (byId) return byId;
+  }
+  const order = Number(lesson && lesson.session_order);
+  if (Number.isFinite(order) && order > 0) {
+    const orderRegex = new RegExp(`bu[oổ]i\\s*0?${order}\\b`, 'i');
+    const byTitle = allSessions.find((s) => orderRegex.test(String(s && s.title || '')));
+    if (byTitle) return byTitle;
+  }
+  return null;
+}
+
+export function filterMemberLabCatalogTopic(topic = 'all') {
+  const clean = ['all', 'web', 'gas', 'sql'].includes(String(topic || '').toLowerCase())
+    ? String(topic).toLowerCase()
+    : 'all';
+  currentLabCatalogTopic = clean;
+  renderMemberLabCatalogTab(true);
+}
+
+export function searchMemberLabCatalog(query = '') {
+  currentLabCatalogQuery = String(query || '').trim().toLowerCase();
+  renderMemberLabCatalogTab(false);
+}
+
+/**
+ * Render Tab "Phòng Lab" hiển thị toàn bộ chủ đề & bài học xem nhanh (không fetch JSON trước khi mở bài)
+ * @param {boolean} [animateSwap=false]
+ */
+export function renderMemberLabCatalogTab(animateSwap = false) {
+  if (typeof document === 'undefined') return;
+  const gridEl = document.getElementById('member-labs-catalog-grid');
+  const summaryEl = document.getElementById('member-labs-summary-pill');
+  const topicTabsEl = document.getElementById('member-labs-topic-tabs');
+  if (!gridEl) return;
+
+  if (!memberCustomLessonsHydrated) {
+    memberCustomLessonsHydrated = true;
+    callApi('getLabProblems', {})
+      .then((res) => {
+        if (res && res.success && Array.isArray(res.data)) {
+          hydrateCustomLessonsFromProblems(res.data);
+          renderMemberLabCatalogTab(false);
+        }
+      })
+      .catch(() => {});
+  }
+
+  const allLessons = getVisibleCatalogLessons();
+  const user = getCurrentMemberUser() || {};
+  const mssv = String(user.mssv || 'GUEST').trim().toUpperCase();
+
+  // Cập nhật active state & sliding pill cho bộ lọc chủ đề
+  if (topicTabsEl) {
+    topicTabsEl.querySelectorAll('button[data-topic]').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-topic') === currentLabCatalogTopic;
+      btn.className = isMatch ? 'bht-tab-btn active' : 'bht-tab-btn';
+    });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => syncTabGroupIndicator(topicTabsEl, { scrollActive: animateSwap }));
+    } else {
+      syncTabGroupIndicator(topicTabsEl, { scrollActive: animateSwap });
+    }
+  }
+
+  // Tổng hợp tiến độ toàn khóa
+  let totalCoinsEarned = 0;
+  let totalCoinsMax = 0;
+  allLessons.forEach((l) => {
+    const p = readSavedProgress(mssv, l.lesson_id);
+    totalCoinsEarned += p.earnedCoins;
+    totalCoinsMax += Number(l.total_coins) || 0;
+  });
+
+  // Lọc theo chủ đề & từ khóa
+  const filtered = allLessons.filter((l) => {
+    const t = classifyCatalogTopic(l);
+    if (currentLabCatalogTopic !== 'all' && t !== currentLabCatalogTopic) return false;
+    if (currentLabCatalogQuery) {
+      const hay = `${l.title || ''} ${l.subtitle || ''} ${l.chapter_title || ''} ${l.level_label || ''} ${t}`.toLowerCase();
+      if (!hay.includes(currentLabCatalogQuery)) return false;
+    }
+    return true;
+  });
+
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <span class="px-2.5 py-1 rounded-full bg-subtle border border-hairline text-ink">
+        <i class="fa-solid fa-book-open text-accent mr-1"></i>${filtered.length} / ${allLessons.length} bài
+      </span>
+      <span class="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
+        <i class="fa-solid fa-coins mr-1"></i>${totalCoinsEarned} / ${totalCoinsMax} Xu
+      </span>
+    `;
+  }
+
+  if (filtered.length === 0) {
+    gridEl.innerHTML = `
+      <div class="bht-card p-8 text-center bg-surface border border-hairline">
+        <div class="w-11 h-11 rounded-2xl bg-subtle border border-hairline text-ink-faint flex items-center justify-center mx-auto mb-3 text-lg">
+          <i class="fa-solid fa-flask-vial"></i>
+        </div>
+        <p class="text-sm font-semibold text-ink">Không tìm thấy bài học Lab phù hợp</p>
+        <p class="text-xs text-ink-muted mt-1">Thử đổi từ khóa tìm kiếm hoặc chọn lại chủ đề "Tất cả".</p>
+      </div>
+    `;
+    if (animateSwap) animateFilterSwap(gridEl);
+    return;
+  }
+
+  // Gom nhóm theo chapter_title giữ nguyên thứ tự buổi học
+  const chapterGroups = [];
+  const chapterMap = new Map();
+  filtered.forEach((lesson) => {
+    const chTitle = String(lesson.chapter_title || 'Chuyên đề Thực hành').trim();
+    if (!chapterMap.has(chTitle)) {
+      const grp = {
+        title: chTitle,
+        topic: classifyCatalogTopic(lesson),
+        order: Number(lesson.session_order) || 99,
+        lessons: []
+      };
+      chapterMap.set(chTitle, grp);
+      chapterGroups.push(grp);
+    }
+    chapterMap.get(chTitle).lessons.push(lesson);
+  });
+
+  gridEl.innerHTML = chapterGroups.map((group) => {
+    const topicMeta = LAB_TOPIC_META[group.topic] || LAB_TOPIC_META.web;
+    const cardsHtml = group.lessons.map((lesson) => {
+      const { learn, practice, design_lab } = getLessonModeCounts(lesson);
+      const progress = readSavedProgress(mssv, lesson.lesson_id);
+      const maxCoins = Number(lesson.total_coins) || 0;
+      const pct = maxCoins > 0 ? Math.min(100, Math.round((progress.earnedCoins / maxCoins) * 100)) : 0;
+      const matchedSession = resolveSessionForLesson(lesson);
+      const coinsUnlocked = isLessonUnlockedForCoins(lesson.lesson_id, matchedSession);
+      const isCompleted = maxCoins > 0 && progress.earnedCoins >= maxCoins;
+      const hasStarted = progress.earnedCoins > 0 || progress.completedCount > 0;
+      const ctaLabel = isCompleted ? 'Ôn lại' : (hasStarted ? 'Học tiếp' : 'Vào Lab');
+      const ctaIcon = isCompleted ? 'fa-rotate-left' : 'fa-play';
+
+      return `
+        <article class="bht-card p-4 sm:p-5 bg-surface border border-hairline hover:border-accent/40 transition-all flex flex-col justify-between gap-3.5 group">
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${topicMeta.badgeClass}">
+                  <i class="fa-solid ${topicMeta.icon}"></i>
+                  <span>${escapeHTML(topicMeta.label)}</span>
+                </span>
+                ${lesson.level_label ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-subtle border border-hairline text-ink-muted">${escapeHTML(lesson.level_label)}</span>` : ''}
+              </div>
+              <span class="text-[11px] font-mono text-ink-faint inline-flex items-center gap-1 shrink-0">
+                <i class="fa-regular fa-clock"></i>
+                <span>${escapeHTML(lesson.duration_label || '15 phút')}</span>
+              </span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-bold text-ink leading-snug group-hover:text-accent transition-colors">
+                ${escapeHTML(lesson.title || lesson.lesson_id)}
+              </h4>
+              ${lesson.subtitle ? `<p class="text-xs text-ink-muted mt-1 leading-relaxed line-clamp-2">${escapeHTML(lesson.subtitle)}</p>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+              <span><i class="fa-solid fa-layer-group text-accent mr-1"></i>${learn} Học · ${practice} Thực hành · ${design_lab} Thử nghiệm</span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-hairline space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="inline-flex items-center gap-1 font-mono font-semibold ${isCompleted ? 'text-ok' : 'text-amber-600 dark:text-amber-400'}">
+                <i class="fa-solid ${isCompleted ? 'fa-circle-check' : 'fa-coins'}"></i>
+                <span>${progress.earnedCoins} / ${maxCoins} Xu</span>
+              </span>
+              ${coinsUnlocked
+                ? `<span class="text-[10px] font-mono text-ink-faint">${pct}%</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-subtle border border-hairline text-[10px] text-ink-muted">Chưa mở tính Xu</span>`
+              }
+            </div>
+
+            <div class="h-1.5 w-full rounded-full bg-subtle overflow-hidden">
+              <div class="h-full rounded-full ${isCompleted ? 'bg-ok' : 'bg-accent'} transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+
+            <button
+              type="button"
+              data-action="open-member-session-lab"
+              data-lesson-id="${escapeHTML(lesson.lesson_id)}"
+              class="bht-btn ${isCompleted ? 'bht-btn-secondary' : 'bht-btn-primary'} bht-btn-sm w-full justify-center"
+            >
+              <i class="fa-solid ${ctaIcon} text-[11px]"></i>
+              <span>${ctaLabel}</span>
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    return `
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-lg border flex items-center justify-center text-xs shrink-0 ${topicMeta.badgeClass}">
+              <i class="fa-solid ${topicMeta.icon}"></i>
+            </span>
+            <h4 class="text-sm font-bold text-ink truncate">${escapeHTML(group.title)}</h4>
+          </div>
+          <span class="text-[11px] font-mono text-ink-muted shrink-0">${group.lessons.length} bài</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${cardsHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (animateSwap) {
+    animateFilterSwap(gridEl);
+  }
 }

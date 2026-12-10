@@ -1795,7 +1795,7 @@ export function renderClassroom2D(config = {}) {
   // Sidebar Bảng xếp hạng nổi (tối ưu cho > 50 SV: luôn ghim vị trí của bạn + Top 20 + lân cận)
   const sortedBoard = (leaderboard && leaderboard.length > 0)
     ? leaderboard
-    : [...(participants || [])].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+    : (participants || []).toSorted((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
 
   const podiumRankByMssv = new Map();
   if (status === 'PODIUM') {

@@ -48,7 +48,8 @@ export const API_CONFIG = {
     'getMemberArenaRooms',
     'getVisualLabProgress',
     'getLabProblems',
-    'getLabSubmissions'
+    'getLabSubmissions',
+    'getBirthdayWishes'
   ]
 };
 
@@ -91,7 +92,9 @@ export const SUPABASE_CONFIG = {
     'lookupLoginMember',
     'getVisualLabProgress',
     'getLabProblems',
-    'getLabSubmissions'
+    'getLabSubmissions',
+    'getBirthdayWishes',
+    'getBirthdayLiveState'
   ],
 
   // Danh sách các Action tiện ích đặc thù Google (CHỈ 4 nhóm: OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
@@ -162,7 +165,13 @@ export const SUPABASE_CONFIG = {
     'resetMemberEmail',
     'syncVisualLabProgress',
     'submitLabSolution',
-    'saveLabProblem'
+    'saveLabProblem',
+    'upsertBirthdayWish',
+    'lightBirthdayCandle',
+    'toggleBirthdayWishVisibility',
+    'setBirthdayLiveState',
+    'claimBirthdayReward',
+    'resetBirthdayLiveRoom'
   ],
 
   // Alias tương thích ngược
@@ -230,5 +239,11 @@ export const MUTATION_INVALIDATION_MAP = {
   finalizeArenaRoom: ['getQuizBySession', 'getMemberQuizProfile', 'getQuizResultsBySession', 'getAttendanceSessions', 'getCoinTransactions', 'getArenaRoomState'],
   syncVisualLabProgress: ['getVisualLabProgress', 'getMemberQuizProfile', 'getCoinTransactions'],
   submitLabSolution: ['getLabSubmissions', 'getMemberQuizProfile', 'getCoinTransactions'],
-  saveLabProblem: ['getLabProblems']
+  saveLabProblem: ['getLabProblems'],
+  upsertBirthdayWish: ['getBirthdayWishes'],
+  lightBirthdayCandle: ['getBirthdayWishes'],
+  toggleBirthdayWishVisibility: ['getBirthdayWishes'],
+  setBirthdayLiveState: ['getBirthdayLiveState'],
+  claimBirthdayReward: ['getMemberGifts', 'getMemberQuizProfile', 'getCoinTransactions', 'getAllMembers'],
+  resetBirthdayLiveRoom: ['getBirthdayWishes', 'getBirthdayLiveState', 'getMemberGifts', 'getAllMembers']
 };

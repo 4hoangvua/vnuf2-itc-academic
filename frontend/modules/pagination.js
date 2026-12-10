@@ -292,39 +292,44 @@ export function renderPagination(id, renderOptions = {}) {
 
   return `
     <div class="bht-pagination" data-pagination-container="${escapeHTML(id)}">
-      <div class="flex items-center justify-end gap-2.5 sm:gap-3 w-full">
-        ${pageSizeSelectorHtml}
+      <div class="flex items-center justify-between flex-wrap gap-2 w-full">
+        <div class="bht-pagination-info">
+          Hiển thị <span class="font-mono font-semibold text-ink">${startNum}–${endIndex}</span> / <span class="font-mono font-semibold text-ink">${totalItems}</span> mục
+        </div>
+        <div class="flex items-center gap-2.5 sm:gap-3 ml-auto">
+          ${pageSizeSelectorHtml}
 
-        <nav class="bht-pagination-nav" aria-label="Điều hướng trang danh sách">
-          <!-- Nút Trang trước -->
-          <button
-            type="button"
-            data-action="prev-page"
-            data-pagination-id="${escapeHTML(id)}"
-            class="bht-pagination-btn ${prevDisabled ? 'disabled' : ''}"
-            ${prevDisabled ? 'disabled' : ''}
-            title="Trang trước"
-            aria-label="Trang trước"
-          >
-            <i class="fa-solid fa-chevron-left text-[10px]"></i>
-          </button>
+          <nav class="bht-pagination-nav" aria-label="Điều hướng trang danh sách">
+            <!-- Nút Trang trước -->
+            <button
+              type="button"
+              data-action="prev-page"
+              data-pagination-id="${escapeHTML(id)}"
+              class="bht-pagination-btn ${prevDisabled ? 'disabled' : ''}"
+              ${prevDisabled ? 'disabled' : ''}
+              title="Trang trước"
+              aria-label="Trang trước"
+            >
+              <i class="fa-solid fa-chevron-left text-[10px]"></i>
+            </button>
 
-          <!-- Các nút số trang -->
-          ${pageButtonsHtml}
+            <!-- Các nút số trang -->
+            ${pageButtonsHtml}
 
-          <!-- Nút Trang sau -->
-          <button
-            type="button"
-            data-action="next-page"
-            data-pagination-id="${escapeHTML(id)}"
-            class="bht-pagination-btn ${nextDisabled ? 'disabled' : ''}"
-            ${nextDisabled ? 'disabled' : ''}
-            title="Trang tiếp"
-            aria-label="Trang tiếp"
-          >
-            <i class="fa-solid fa-chevron-right text-[10px]"></i>
-          </button>
-        </nav>
+            <!-- Nút Trang sau -->
+            <button
+              type="button"
+              data-action="next-page"
+              data-pagination-id="${escapeHTML(id)}"
+              class="bht-pagination-btn ${nextDisabled ? 'disabled' : ''}"
+              ${nextDisabled ? 'disabled' : ''}
+              title="Trang tiếp"
+              aria-label="Trang tiếp"
+            >
+              <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </button>
+          </nav>
+        </div>
       </div>
     </div>
   `.trim();

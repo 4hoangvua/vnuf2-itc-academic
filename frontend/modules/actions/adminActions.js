@@ -2,7 +2,7 @@
 // ACTION REGISTRY: CỔNG QUẢN TRỊ VIÊN (ADMIN PORTAL & PROJECTOR)
 // ====================================================================
 
-import { getAdmin, getAdminCampaigns, getAdminQuiz, getProjector } from './loaders.js';
+import { getAdmin, getAdminCampaigns, getAdminQuiz, getProjector, getBirthdayProjector } from './loaders.js';
 
 export const ADMIN_ACTIONS = {
   'refresh-admin-data': () => getAdmin().then(a => a.refreshAdminData()),
@@ -96,7 +96,32 @@ export const ADMIN_ACTIONS = {
   // --- MÁY CHIẾU PIN (PROJECTOR MODE) ---
   'open-projector-mode': (el, ev, ds) => getProjector().then(p => p.openProjectorMode(ds.id)),
   'close-projector-mode': () => getProjector().then(p => p.closeProjectorMode()),
-  'refresh-projector-count': () => getProjector().then(p => p.refreshProjectorCount())
+  'refresh-projector-count': () => getProjector().then(p => p.refreshProjectorCount()),
+
+  // --- MÀN CHIẾU & ĐIỀU KHIỂN PHÒNG NGHI THỨC SINH NHẬT 25/12 ---
+  'toggle-birthday-live-room': (el) => getBirthdayProjector().then(p => p.toggleBirthdayLiveRoom(el)),
+  'reset-birthday-live-room': (el) => getBirthdayProjector().then(p => p.resetBirthdayLiveRoom(el)),
+  'open-birthday-projector': () => getBirthdayProjector().then(p => p.openBirthdayProjector()),
+  'close-birthday-projector': () => getBirthdayProjector().then(p => p.closeBirthdayProjector()),
+  'projector-set-phase': (el, ev, ds) => getBirthdayProjector().then(p => p.setBirthdayProjectorPhase(ds.phase, el)),
+  'projector-hide-wish': (el, ev, ds) => getBirthdayProjector().then(p => p.handleProjectorToggleHideWish(ds.id, el)),
+  'projector-wish-prev': () => getBirthdayProjector().then(p => p.stepProjectorWishWall(-1)),
+  'projector-wish-next': () => getBirthdayProjector().then(p => p.stepProjectorWishWall(1)),
+  'projector-copy-birthday-link': (el) => getBirthdayProjector().then(p => p.copyBirthdayJoinLink(el)),
+  'projector-birthday-toggle-sound': () => getBirthdayProjector().then(p => p.toggleProjectorSound()),
+  'projector-toggle-qr-zoom': () => getBirthdayProjector().then(p => p.toggleProjectorQrZoom()),
+  'projector-toggle-wall': () => getBirthdayProjector().then(p => p.toggleProjectorWall()),
+  'projector-toggle-3d': () => getBirthdayProjector().then(p => p.toggleProjector3DMode()),
+  'projector-set-cam': (el, ev, ds) => getBirthdayProjector().then(p => p.setProjectorCameraPreset(ds.preset)),
+  'projector-toggle-auto-read': () => getBirthdayProjector().then(p => p.toggleProjectorAutoRead()),
+  'projector-spotlight-wish': (el, ev, ds) => getBirthdayProjector().then(p => p.spotlightProjectorWish(ds.mssv)),
+  'projector-prev-spotlight': () => getBirthdayProjector().then(p => p.prevProjectorSpotlight()),
+  'projector-next-spotlight': () => getBirthdayProjector().then(p => p.nextProjectorSpotlight()),
+  'projector-close-spotlight': () => getBirthdayProjector().then(p => p.closeProjectorSpotlight()),
+  'projector-replay-reel': () => getBirthdayProjector().then(p => p.replayProjectorReel()),
+  'projector-close-reel': () => getBirthdayProjector().then(p => p.closeProjectorReel()),
+  'projector-toggle-dry-run': () => getBirthdayProjector().then(p => p.toggleProjectorDryRun()),
+  'projector-export-poster': (el) => getBirthdayProjector().then(p => p.exportProjectorPosterPng(el))
 };
 
 export const ADMIN_FORM_ACTIONS = {

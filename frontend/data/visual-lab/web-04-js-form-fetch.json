@@ -65,7 +65,7 @@
             "label": "Kiểm tra dữ liệu",
             "sub": "trim() & độ dài hợp lệ",
             "badge": "JS",
-            "variant": "screen",
+            "variant": "sql_filter",
             "x": 324,
             "y": 228,
             "detail": {
@@ -254,7 +254,7 @@
                   "label": "Kiểm tra dữ liệu",
                   "sub": "trim() & độ dài hợp lệ",
                   "badge": "JS",
-                  "variant": "screen",
+                  "variant": "sql_filter",
                   "x": 324,
                   "y": 228,
                   "detail": {
@@ -449,7 +449,7 @@
                   "label": "Kiểm tra dữ liệu",
                   "sub": "trim() & độ dài hợp lệ",
                   "badge": "JS",
-                  "variant": "screen",
+                  "variant": "sql_filter",
                   "x": 324,
                   "y": 228,
                   "detail": {
@@ -646,7 +646,7 @@
                   "label": "Kiểm tra dữ liệu",
                   "sub": "trim() & độ dài hợp lệ",
                   "badge": "JS",
-                  "variant": "screen",
+                  "variant": "sql_filter",
                   "x": 324,
                   "y": 228,
                   "detail": {
@@ -845,7 +845,7 @@
                   "label": "Kiểm tra dữ liệu",
                   "sub": "trim() & độ dài hợp lệ",
                   "badge": "JS",
-                  "variant": "screen",
+                  "variant": "sql_filter",
                   "x": 324,
                   "y": 228,
                   "detail": {
@@ -1046,7 +1046,7 @@
                   "label": "Kiểm tra dữ liệu",
                   "sub": "trim() & độ dài hợp lệ",
                   "badge": "JS",
-                  "variant": "screen",
+                  "variant": "sql_filter",
                   "x": 324,
                   "y": 228,
                   "detail": {
@@ -1422,7 +1422,7 @@
               "label": "Kiểm tra dữ liệu",
               "sub": "trim() & độ dài hợp lệ",
               "badge": "JS",
-              "variant": "screen",
+              "variant": "sql_filter",
               "x": 324,
               "y": 228,
               "detail": {
@@ -1617,7 +1617,7 @@
               "label": "Kiểm tra dữ liệu",
               "sub": "trim() & độ dài hợp lệ",
               "badge": "JS",
-              "variant": "screen",
+              "variant": "sql_filter",
               "x": 324,
               "y": 228,
               "detail": {
@@ -1814,7 +1814,7 @@
               "label": "Kiểm tra dữ liệu",
               "sub": "trim() & độ dài hợp lệ",
               "badge": "JS",
-              "variant": "screen",
+              "variant": "sql_filter",
               "x": 324,
               "y": 228,
               "detail": {
@@ -2013,7 +2013,7 @@
               "label": "Kiểm tra dữ liệu",
               "sub": "trim() & độ dài hợp lệ",
               "badge": "JS",
-              "variant": "screen",
+              "variant": "sql_filter",
               "x": 324,
               "y": 228,
               "detail": {
@@ -2214,7 +2214,7 @@
               "label": "Kiểm tra dữ liệu",
               "sub": "trim() & độ dài hợp lệ",
               "badge": "JS",
-              "variant": "screen",
+              "variant": "sql_filter",
               "x": 324,
               "y": 228,
               "detail": {

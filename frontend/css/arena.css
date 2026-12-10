@@ -2210,6 +2210,105 @@ html.dark .bht-arena-shell.is-smooth-mode,
   }
 }
 
+/* ====================================================================
+   PREMIUM ACADEMIC ARENA 2.5D LAYER (GPU-ONLY · PHẦN 2)
+   ==================================================================== */
+.bht-arena-hud-glass {
+  box-shadow:
+    0 10px 28px -12px rgba(10, 25, 49, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+}
+html.dark .bht-arena-hud-glass,
+.bht-arena-shell[data-arena-shell="admin"] .bht-arena-hud-glass {
+  box-shadow:
+    0 14px 36px -12px rgba(2, 6, 23, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Màn chiếu giảng đường mộc mạc sắc nét (tương phản cao, không truncate) */
+.bht-projector-screen {
+  box-shadow:
+    0 12px 30px -14px rgba(10, 25, 49, 0.32),
+    inset 0 0 0 1px rgba(15, 98, 86, 0.12);
+}
+
+/* Khung câu hỏi Focus & nút đáp án 2x2 tactile GPU-only (giữ cố định layout) */
+.bht-arena-question-focus {
+  border-color: color-mix(in srgb, var(--accent-base) 26%, var(--border-subtle));
+}
+.bht-arena-question-focus button[data-action="member-submit-arena-answer"] {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms ease,
+    background-color 150ms ease,
+    opacity 150ms ease;
+  will-change: transform;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bht-arena-question-focus button[data-action="member-submit-arena-answer"]:hover:not(:disabled) {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+.bht-arena-question-focus button[data-action="member-submit-arena-answer"]:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Ghế sinh viên, thẻ tên tabular-nums & dấu ấn ghế của bạn */
+.bht-seat-nameplate {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.bht-desk-seat.is-me {
+  box-shadow:
+    0 0 0 2px rgba(16, 185, 129, 0.55),
+    0 8px 20px -8px rgba(15, 98, 86, 0.45);
+}
+
+/* Sidebar BXH: phân tách hàng sạch sẽ & số liệu tabular-nums */
+.bht-arena-hud-leaderboard {
+  font-variant-numeric: tabular-nums;
+}
+.bht-arena-hud-leaderboard-list > div {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
+}
+
+/* Bục Trao Giải 3 Bậc (Podium Ceremony) — ánh kim tinh tế GPU-only */
+.bht-podium-step-1 .bht-podium-pillar {
+  box-shadow:
+    0 12px 28px -10px rgba(245, 158, 11, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.bht-podium-step-2 .bht-podium-pillar {
+  box-shadow:
+    0 10px 24px -10px rgba(148, 163, 184, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+.bht-podium-step-3 .bht-podium-pillar {
+  box-shadow:
+    0 10px 24px -10px rgba(217, 119, 6, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.bht-podium-award-card {
+  box-shadow:
+    0 6px 18px -10px rgba(10, 25, 49, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .bht-podium-award-card:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+/* Mobile & Chế độ Mượt: tắt hiệu ứng nặng giữ 60fps tuyệt đối */
+.bht-arena-shell.is-smooth-mode .bht-desk-seat.is-me {
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55);
+}
+.bht-arena-shell.is-smooth-mode .bht-mascot-streak-aura,
+.bht-arena-shell.is-smooth-mode .bht-mascot-streak-flame {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bht-arena-shell,
   .bht-arena-stage,
@@ -2252,8 +2351,12 @@ html.dark .bht-arena-shell.is-smooth-mode,
   .bht-arena-dim-scrim,
   .bht-team-bar-fill,
   .bht-arena-dist-bar,
-  .bht-mc-urgent-badge {
+  .bht-mc-urgent-badge,
+  .bht-arena-question-focus button[data-action="member-submit-arena-answer"],
+  .bht-arena-hud-leaderboard-list > div,
+  .bht-podium-award-card {
     transition: none !important;
+    transform: none !important;
   }
 }
 
