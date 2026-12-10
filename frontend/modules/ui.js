@@ -313,7 +313,7 @@ function ensureSidebarIndicators(scope = document) {
       nav.prepend(indicator);
     }
   });
-  return navs;
+  return Array.from(navs);
 }
 
 /**

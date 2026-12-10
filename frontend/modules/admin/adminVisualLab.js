@@ -8,6 +8,7 @@ import {
   ensureVisualLabLessonLoaded,
   getLessonsForSession,
   getLessonModeCounts,
+  getLessonModeSteps,
   getVisualLabLessons,
   getBoundLessonsForSession,
   getLabProblemMeta,
@@ -399,10 +400,12 @@ export async function initAdminVisualLab(lessonId) {
 
   const initState = adminPlayerInstance.getState();
   if (initState) {
+    const modeSteps = getLessonModeSteps(activeLesson, initState.activeMode);
     lastBroadcastEnvelope = {
       lessonId: activeLesson.lesson_id,
+      mode: initState.activeMode,
       stepIndex: initState.currentStepIndex,
-      stepId: activeLesson.steps[initState.currentStepIndex]?.id || '',
+      stepId: modeSteps[initState.currentStepIndex]?.id || '',
       syncMode: initState.syncMode,
       senderRole: 'admin',
       classroomActive: true,

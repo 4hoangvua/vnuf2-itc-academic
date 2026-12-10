@@ -1052,7 +1052,7 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
     persistProgress();
     renderCurrentStep();
-    animateFilterSwap(stageEl);
+    animateFilterSwap(mountEl);
 
     if (!modeOptions.fromRemote && !modeOptions.silent && computeEffectiveRole() === 'admin') {
       emitRemotePayload({ type: 'mode_change' });
@@ -1115,7 +1115,7 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
     persistProgress();
     renderCurrentStep();
-    animateFilterSwap(stageEl);
+    animateFilterSwap(mountEl);
 
     if (!navOptions.fromRemote && !navOptions.silent && computeEffectiveRole() === 'admin') {
       emitRemotePayload({ type: 'step_change' });

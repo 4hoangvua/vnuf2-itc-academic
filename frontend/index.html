@@ -10,9 +10,9 @@
   <link rel="manifest" href="./manifest.json">
 
   <!-- Favicon & Brand Icons -->
-  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261210_v280">
-  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261210_v280">
-  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261210_v280">
+  <link rel="icon" type="image/x-icon" href="./assets/images/favicon.ico?v=20261210_v282">
+  <link rel="icon" type="image/png" href="./assets/images/logo-clb.png?v=20261210_v282">
+  <link rel="apple-touch-icon" href="./assets/images/logo-clb.png?v=20261210_v282">
 
   <!-- Anti-FOUC Theme Script (Chống chớp trắng giao diện khi tải trang) -->
   <script>
@@ -69,7 +69,7 @@
 
   <!-- Modulepreload cho cụm JS cốt lõi (Phá vỡ thác nước HTTP Waterfall) -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm" crossorigin>
-  <link rel="modulepreload" href="app.js?v=20261210_v280">
+  <link rel="modulepreload" href="app.js?v=20261210_v282">
   <link rel="modulepreload" href="modules/auth.js">
   <link rel="modulepreload" href="modules/ui.js">
   <link rel="modulepreload" href="modules/store.js">
@@ -100,7 +100,7 @@
   <script>
     (function() {
       var RECOVERY_KEY = 'bht_auto_recover_ts';
-      var TARGET_VER = '20261210_v280';
+      var TARGET_VER = '20261210_v282';
       var CORE_MODULES = [
         'app.js?v=' + TARGET_VER,
         'services/api.js',
@@ -174,11 +174,11 @@
   </script>
 
   <!-- Custom Design Tokens & Base Components Stylesheets -->
-  <link rel="stylesheet" href="css/tokens.css?v=20261210_v280">
-  <link rel="stylesheet" href="css/styles.css?v=20261210_v280">
+  <link rel="stylesheet" href="css/tokens.css?v=20261210_v282">
+  <link rel="stylesheet" href="css/styles.css?v=20261210_v282">
 
   <!-- Tailwind CSS Static Build (Đặt sau styles.css để utility classes như pl-10, pr-10, h-11 luôn thắng default của .bht-input) -->
-  <link rel="stylesheet" href="css/tailwind.css?v=20261210_v280">
+  <link rel="stylesheet" href="css/tailwind.css?v=20261210_v282">
 </head>
 <body class="bg-canvas text-ink min-h-screen selection:bg-accent selection:text-white">
 
@@ -280,12 +280,12 @@
       var bootApp = function() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'app.js?v=20261210_v280';
+        s.src = 'app.js?v=20261210_v282';
         document.body.appendChild(s);
       };
       try {
         var prevVer = localStorage.getItem('bht_app_version');
-        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261210_v280') && typeof window.__bhtPurgeModuleCache === 'function') {
+        if (prevVer && prevVer !== (window.__bhtTargetVersion || '20261210_v282') && typeof window.__bhtPurgeModuleCache === 'function') {
           setTimeout(function() { window.__bhtPurgeModuleCache(); }, 2500);
         }
       } catch (e) {}
