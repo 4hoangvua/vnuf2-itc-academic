@@ -114,15 +114,64 @@
           }
         ],
         "edges": [
-          { "id": "e1", "from": "form_ui", "to": "fetch_post", "direction": "one_way", "label": "Gửi POST", "labelOffset": { "x": -40, "y": 0 } },
-          { "id": "e2", "from": "fetch_post", "to": "sheets_db", "direction": "one_way", "label": "appendRow", "labelOffset": { "x": 44, "y": -14 } },
-          { "id": "e3", "from": "sheets_db", "to": "fetch_get", "direction": "one_way", "label": "doGet đọc bảng", "labelOffset": { "x": -48, "y": -10 } },
-          { "id": "e4", "from": "fetch_get", "to": "web_list", "direction": "one_way", "label": "Trả JSON", "labelOffset": { "x": 40, "y": 0 } }
+          {
+            "id": "e1",
+            "from": "form_ui",
+            "to": "fetch_post",
+            "direction": "one_way",
+            "label": "Gửi POST",
+            "labelOffset": {
+              "x": -40,
+              "y": 0
+            }
+          },
+          {
+            "id": "e2",
+            "from": "fetch_post",
+            "to": "sheets_db",
+            "direction": "one_way",
+            "label": "appendRow",
+            "labelOffset": {
+              "x": 44,
+              "y": -14
+            }
+          },
+          {
+            "id": "e3",
+            "from": "sheets_db",
+            "to": "fetch_get",
+            "direction": "one_way",
+            "label": "doGet đọc bảng",
+            "labelOffset": {
+              "x": -48,
+              "y": -10
+            }
+          },
+          {
+            "id": "e4",
+            "from": "fetch_get",
+            "to": "web_list",
+            "direction": "one_way",
+            "label": "Trả JSON",
+            "labelOffset": {
+              "x": 40,
+              "y": 0
+            }
+          }
         ],
         "legend": [
-          { "cls": "is-request", "label": "Luồng ghi POST" },
-          { "cls": "is-parser", "label": "Luồng đọc GET" },
-          { "cls": "is-dom", "label": "Trang tính & Hiển thị" }
+          {
+            "cls": "is-request",
+            "label": "Luồng ghi POST"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Luồng đọc GET"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Trang tính & Hiển thị"
+          }
         ]
       },
       "steps": [
@@ -138,12 +187,25 @@
           "title": "1. Bắt sự kiện gửi Biểu mẫu bằng JavaScript",
           "key_idea": "Khi người dùng bấm nút Gửi, hàm xử lý submit chặn tải lại trang bằng e.preventDefault() rồi gửi yêu cầu POST qua fetch().",
           "config": {
-            "visible_nodes": ["form_ui", "fetch_post"],
-            "visible_edges": ["e1"],
-            "active_edges": ["e1"],
+            "visible_nodes": [
+              "form_ui",
+              "fetch_post"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
             "metrics": [
-              { "k": "Sự kiện", "v": "submit" },
-              { "k": "Phương thức", "v": "POST" }
+              {
+                "k": "Sự kiện",
+                "v": "submit"
+              },
+              {
+                "k": "Phương thức",
+                "v": "POST"
+              }
             ]
           }
         },
@@ -159,12 +221,27 @@
           "title": "2. Hàm doPost(e) ghi dòng mới vào bảng ThanhVien",
           "what_changed": "GAS giải mã chuỗi JSON nhận được và gọi sheet.appendRow() để chèn đúng thứ tự cột vào Google Sheets.",
           "config": {
-            "visible_nodes": ["form_ui", "fetch_post", "sheets_db"],
-            "visible_edges": ["e1", "e2"],
-            "active_edges": ["e2"],
+            "visible_nodes": [
+              "form_ui",
+              "fetch_post",
+              "sheets_db"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
             "metrics": [
-              { "k": "Lệnh GAS", "v": "appendRow([...])" },
-              { "k": "Khớp", "v": "Đúng thứ tự cột" }
+              {
+                "k": "Lệnh GAS",
+                "v": "appendRow([...])"
+              },
+              {
+                "k": "Khớp",
+                "v": "Đúng thứ tự cột"
+              }
             ]
           }
         },
@@ -180,12 +257,29 @@
           "title": "3. Hàm doGet(e) đọc danh sách từ Google Sheets",
           "what_changed": "Khi trang web gọi fetch(GAS_URL) bằng phương thức GET, hàm doGet(e) lấy toàn bộ dòng trong bảng và đóng gói thành JSON.",
           "config": {
-            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get"],
-            "visible_edges": ["e1", "e2", "e3"],
-            "active_edges": ["e3"],
+            "visible_nodes": [
+              "form_ui",
+              "fetch_post",
+              "sheets_db",
+              "fetch_get"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
             "metrics": [
-              { "k": "Phương thức", "v": "GET" },
-              { "k": "Lệnh GAS", "v": "getValues()" }
+              {
+                "k": "Phương thức",
+                "v": "GET"
+              },
+              {
+                "k": "Lệnh GAS",
+                "v": "getValues()"
+              }
             ]
           }
         },
@@ -201,12 +295,31 @@
           "title": "4. Hiển thị danh sách mới nhất lên màn hình Web",
           "what_changed": "JavaScript nhận mảng JSON từ GAS và vẽ lại bảng danh sách trên trang web để người dùng thấy kết quả ngay.",
           "config": {
-            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get", "web_list"],
-            "visible_edges": ["e1", "e2", "e3", "e4"],
-            "active_edges": ["e4"],
+            "visible_nodes": [
+              "form_ui",
+              "fetch_post",
+              "sheets_db",
+              "fetch_get",
+              "web_list"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
             "metrics": [
-              { "k": "Định dạng", "v": "JSON → HTML" },
-              { "k": "Trạng thái", "v": "Đồng bộ 2 chiều" }
+              {
+                "k": "Định dạng",
+                "v": "JSON → HTML"
+              },
+              {
+                "k": "Trạng thái",
+                "v": "Đồng bộ 2 chiều"
+              }
             ]
           }
         },
@@ -222,12 +335,34 @@
           "title": "5. Hoàn thiện sản phẩm Web + Sheets cho Buổi Báo Cáo",
           "what_changed": "Bạn đã ghép đủ 3 mảnh ghép Chặng 1: Giao diện Web (Buổi 4–5) + Bảng chuẩn CSDL (Buổi 6) + API Google Apps Script (Buổi 7).",
           "config": {
-            "visible_nodes": ["form_ui", "fetch_post", "sheets_db", "fetch_get", "web_list"],
-            "visible_edges": ["e1", "e2", "e3", "e4"],
-            "active_edges": ["e1", "e2", "e3", "e4"],
+            "visible_nodes": [
+              "form_ui",
+              "fetch_post",
+              "sheets_db",
+              "fetch_get",
+              "web_list"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
             "metrics": [
-              { "k": "Sản phẩm", "v": "Web + GAS + Sheets" },
-              { "k": "Chặng 1", "v": "Hoàn tất" }
+              {
+                "k": "Sản phẩm",
+                "v": "Web + GAS + Sheets"
+              },
+              {
+                "k": "Chặng 1",
+                "v": "Hoàn tất"
+              }
             ]
           }
         }
@@ -282,15 +417,37 @@
           "config": {
             "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Biểu mẫu nối Google Sheets</title>\n</head>\n<body>\n  <form id=\"reg-form\">\n    <!-- Thêm input name=\"ho_ten\" và button type=\"submit\" ở đây -->\n  </form>\n  <script>\n    const GAS_URL = 'https://script.google.com/macros/s/DEMO/exec';\n    // Gọi fetch(GAS_URL, { method: 'POST' }) khi submit\n  </script>\n</body>\n</html>",
             "quickSnippets": [
-              { "label": "Input ho_ten", "insert": "<input name=\"ho_ten\" placeholder=\"Họ tên\" required>\n    " },
-              { "label": "Nút Submit", "insert": "<button type=\"submit\">Gửi hồ sơ</button>" },
-              { "label": "Hàm fetch()", "insert": "\ndocument.getElementById('reg-form').addEventListener('submit', (e) => { e.preventDefault(); fetch(GAS_URL, { method: 'POST' }); });" }
+              {
+                "label": "Input ho_ten",
+                "insert": "<input name=\"ho_ten\" placeholder=\"Họ tên\" required>\n    "
+              },
+              {
+                "label": "Nút Submit",
+                "insert": "<button type=\"submit\">Gửi hồ sơ</button>"
+              },
+              {
+                "label": "Hàm fetch()",
+                "insert": "\ndocument.getElementById('reg-form').addEventListener('submit', (e) => { e.preventDefault(); fetch(GAS_URL, { method: 'POST' }); });"
+              }
             ],
             "testCases": [
-              { "selector": "form#reg-form", "description": "Có biểu mẫu form#reg-form" },
-              { "selector": "input[name='ho_ten']", "description": "Có ô nhập liệu name=\"ho_ten\"" },
-              { "selector": "button[type='submit']", "description": "Có nút gửi type=\"submit\"" },
-              { "selector": "script", "containsText": "fetch(", "description": "Có gọi hàm fetch() trong script" }
+              {
+                "selector": "form#reg-form",
+                "description": "Có biểu mẫu form#reg-form"
+              },
+              {
+                "selector": "input[name='ho_ten']",
+                "description": "Có ô nhập liệu name=\"ho_ten\""
+              },
+              {
+                "selector": "button[type='submit']",
+                "description": "Có nút gửi type=\"submit\""
+              },
+              {
+                "selector": "script",
+                "containsText": "fetch(",
+                "description": "Có gọi hàm fetch() trong script"
+              }
             ],
             "hint": "Dùng 3 nút Chèn nhanh để thêm lần lượt Input ho_ten, Nút Submit vào trong <form> và Hàm fetch() vào trong <script>."
           }
@@ -313,7 +470,10 @@
           "what_changed": "POST mang theo dữ liệu biểu mẫu để ghi dòng mới, còn GET lấy về danh sách hiện có trong Google Sheets.",
           "config": {
             "endpoint": "https://script.google.com/macros/s/AKfycb_VNUF2/exec",
-            "methods": ["GET", "POST"],
+            "methods": [
+              "GET",
+              "POST"
+            ],
             "default_method": "POST",
             "sample_body": "{\n  \"mssv\": \"257480104007\",\n  \"ho_ten\": \"Nguyễn Văn An\",\n  \"lop\": \"KT01\"\n}",
             "responses": {
@@ -330,5 +490,57 @@
         }
       ]
     }
+  },
+  "audio_tour": {
+    "url": "./assets/audio/gas-02-form-to-sheets-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Bắt sự kiện gửi Biểu mẫu bằng JavaScript",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 10.09,
+        "caption": "Hàm doPost ghi dòng mới vào bảng ThanhVien",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 17.06,
+        "caption": "Mở Sổ tay khối Bảng ThanhVien",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "sheets_db",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 24.51,
+        "caption": "Lưu ý khớp đúng thứ tự cột trong appendRow",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "sheets_db",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 31.61,
+        "caption": "Đóng Sổ tay & Hàm doGet đọc danh sách",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_open": false
+      },
+      {
+        "time_sec": 40.32,
+        "caption": "Hiển thị danh sách mới nhất lên màn hình Web",
+        "mode": "learn",
+        "step_index": 3
+      },
+      {
+        "time_sec": 48.88,
+        "caption": "Hoàn thiện sản phẩm Web + Sheets cho Báo Cáo",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
   }
 }
