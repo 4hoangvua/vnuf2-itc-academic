@@ -114,15 +114,65 @@
           }
         ],
         "edges": [
-          { "id": "e1", "from": "sheet", "to": "script_code", "direction": "one_way", "label": "Mở Extensions", "labelOffset": { "x": 0, "y": -52 } },
-          { "id": "e2", "from": "script_code", "to": "gas_server", "direction": "one_way", "label": "Chạy trên cloud", "labelOffset": { "x": -52, "y": 0 } },
-          { "id": "e3", "from": "gas_server", "to": "webapp_url", "direction": "one_way", "label": "Xuất bản /exec", "labelOffset": { "x": 0, "y": 48 } },
-          { "id": "e4", "from": "web_client", "to": "webapp_url", "direction": "two_way", "label_go": "Gửi dữ liệu", "label_back": "Báo JSON", "labelOffset": { "x": 42, "y": -14 } }
+          {
+            "id": "e1",
+            "from": "sheet",
+            "to": "script_code",
+            "direction": "one_way",
+            "label": "Mở Extensions",
+            "labelOffset": {
+              "x": 0,
+              "y": -52
+            }
+          },
+          {
+            "id": "e2",
+            "from": "script_code",
+            "to": "gas_server",
+            "direction": "one_way",
+            "label": "Chạy trên cloud",
+            "labelOffset": {
+              "x": -52,
+              "y": 0
+            }
+          },
+          {
+            "id": "e3",
+            "from": "gas_server",
+            "to": "webapp_url",
+            "direction": "one_way",
+            "label": "Xuất bản /exec",
+            "labelOffset": {
+              "x": 0,
+              "y": 48
+            }
+          },
+          {
+            "id": "e4",
+            "from": "web_client",
+            "to": "webapp_url",
+            "direction": "two_way",
+            "label_go": "Gửi dữ liệu",
+            "label_back": "Báo JSON",
+            "labelOffset": {
+              "x": 42,
+              "y": -14
+            }
+          }
         ],
         "legend": [
-          { "cls": "is-request", "label": "Gửi & nhận API" },
-          { "cls": "is-parser", "label": "Xử lý Google Cloud" },
-          { "cls": "is-dom", "label": "Kho Google Sheets" }
+          {
+            "cls": "is-request",
+            "label": "Gửi & nhận API"
+          },
+          {
+            "cls": "is-parser",
+            "label": "Xử lý Google Cloud"
+          },
+          {
+            "cls": "is-dom",
+            "label": "Kho Google Sheets"
+          }
         ]
       },
       "steps": [
@@ -138,12 +188,25 @@
           "title": "1. Mở trình soạn thảo GAS từ Google Sheets",
           "key_idea": "Từ file Google Sheets chuẩn cột ở Buổi 6, bạn chọn Extensions → Apps Script để mở trình viết mã gắn trực tiếp với bảng tính này.",
           "config": {
-            "visible_nodes": ["sheet", "script_code"],
-            "visible_edges": ["e1"],
-            "active_edges": ["e1"],
+            "visible_nodes": [
+              "sheet",
+              "script_code"
+            ],
+            "visible_edges": [
+              "e1"
+            ],
+            "active_edges": [
+              "e1"
+            ],
             "metrics": [
-              { "k": "Vị trí mở", "v": "Extensions → Apps Script" },
-              { "k": "Tệp mã", "v": "Code.gs" }
+              {
+                "k": "Vị trí mở",
+                "v": "Extensions → Apps Script"
+              },
+              {
+                "k": "Tệp mã",
+                "v": "Code.gs"
+              }
             ]
           }
         },
@@ -159,12 +222,27 @@
           "title": "2. Viết hàm doPost(e) & chạy trên máy chủ Google",
           "what_changed": "Hàm doPost(e) nhận gói dữ liệu gửi tới, mở đúng trang tính ThanhVien và chèn thêm một dòng mới bằng lệnh appendRow().",
           "config": {
-            "visible_nodes": ["sheet", "script_code", "gas_server"],
-            "visible_edges": ["e1", "e2"],
-            "active_edges": ["e2"],
+            "visible_nodes": [
+              "sheet",
+              "script_code",
+              "gas_server"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2"
+            ],
+            "active_edges": [
+              "e2"
+            ],
             "metrics": [
-              { "k": "Đọc dữ liệu", "v": "doGet(e)" },
-              { "k": "Ghi dữ liệu", "v": "doPost(e)" }
+              {
+                "k": "Đọc dữ liệu",
+                "v": "doGet(e)"
+              },
+              {
+                "k": "Ghi dữ liệu",
+                "v": "doPost(e)"
+              }
             ]
           }
         },
@@ -180,12 +258,29 @@
           "title": "3. Xuất bản thành Web App lấy đường dẫn /exec",
           "what_changed": "Chọn Xuất bản → Bản triển khai mới → Web app, đặt quyền truy cập Anyone để nhận một đường dẫn HTTPS kết thúc bằng /exec.",
           "config": {
-            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url"],
-            "visible_edges": ["e1", "e2", "e3"],
-            "active_edges": ["e3"],
+            "visible_nodes": [
+              "sheet",
+              "script_code",
+              "gas_server",
+              "webapp_url"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3"
+            ],
+            "active_edges": [
+              "e3"
+            ],
             "metrics": [
-              { "k": "Loại", "v": "Web app" },
-              { "k": "Quyền", "v": "Anyone" }
+              {
+                "k": "Loại",
+                "v": "Web app"
+              },
+              {
+                "k": "Quyền",
+                "v": "Anyone"
+              }
             ]
           }
         },
@@ -201,12 +296,31 @@
           "title": "4. Trang Web gọi fetch() gửi gói tin tới GAS",
           "what_changed": "Trình duyệt không chạm trực tiếp vào file Drive mà chỉ gửi gói JSON tới đường dẫn Web App, máy chủ Google xác thực rồi mới ghi vào Sheets.",
           "config": {
-            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url", "web_client"],
-            "visible_edges": ["e1", "e2", "e3", "e4"],
-            "active_edges": ["e4"],
+            "visible_nodes": [
+              "sheet",
+              "script_code",
+              "gas_server",
+              "webapp_url",
+              "web_client"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e4"
+            ],
             "metrics": [
-              { "k": "Giao tiếp", "v": "JSON qua HTTPS" },
-              { "k": "Bảo mật", "v": "Không lộ quyền Drive" }
+              {
+                "k": "Giao tiếp",
+                "v": "JSON qua HTTPS"
+              },
+              {
+                "k": "Bảo mật",
+                "v": "Không lộ quyền Drive"
+              }
             ]
           }
         },
@@ -222,12 +336,32 @@
           "title": "5. Khép kín luồng Web Form → GAS → Google Sheets",
           "what_changed": "Từ đây trang web tĩnh trên GitHub Pages đã có thể lưu và đọc dữ liệu thật mà không cần thuê máy chủ.",
           "config": {
-            "visible_nodes": ["sheet", "script_code", "gas_server", "webapp_url", "web_client"],
-            "visible_edges": ["e1", "e2", "e3", "e4"],
-            "active_edges": ["e1", "e4"],
+            "visible_nodes": [
+              "sheet",
+              "script_code",
+              "gas_server",
+              "webapp_url",
+              "web_client"
+            ],
+            "visible_edges": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "active_edges": [
+              "e1",
+              "e4"
+            ],
             "metrics": [
-              { "k": "Chi phí", "v": "0 đồng" },
-              { "k": "Bước tiếp", "v": "Thực hành & Thử nghiệm" }
+              {
+                "k": "Chi phí",
+                "v": "0 đồng"
+              },
+              {
+                "k": "Bước tiếp",
+                "v": "Thực hành & Thử nghiệm"
+              }
             ]
           }
         }
@@ -282,8 +416,14 @@
           "config": {
             "starterCode": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Kiểm tra gói tin GAS</title>\n</head>\n<body style=\"font-family:sans-serif;padding:16px;\">\n  <h3>Gói tin gửi Google Apps Script</h3>\n  <pre id=\"ket-qua\" style=\"background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;\"></pre>\n  <script>\n    const hoSo = {\n      mssv: '257480104007',\n      ho_ten: 'Nguyễn Văn An',\n      lop: 'KT01'\n    };\n    document.getElementById('ket-qua').textContent = JSON.stringify(hoSo, null, 2);\n  </script>\n</body>\n</html>",
             "quickSnippets": [
-              { "label": "Thêm email", "insert": ",\n      email: 'an@vnuf2.edu.vn'" },
-              { "label": "Tên mới", "insert": "'Trần Thị Bình'" }
+              {
+                "label": "Thêm email",
+                "insert": ",\n      email: 'an@vnuf2.edu.vn'"
+              },
+              {
+                "label": "Tên mới",
+                "insert": "'Trần Thị Bình'"
+              }
             ],
             "hint": "Thử sửa tên hoặc chèn thêm trường email vào đối tượng hoSo rồi bấm Chạy thử."
           }
@@ -330,5 +470,57 @@
         }
       ]
     }
+  },
+  "audio_tour": {
+    "url": "./assets/audio/gas-01-sheets-webapp-tour.mp3",
+    "cues": [
+      {
+        "time_sec": 0.0,
+        "caption": "Mở trình soạn thảo GAS từ Google Sheets",
+        "mode": "learn",
+        "step_index": 0
+      },
+      {
+        "time_sec": 10.73,
+        "caption": "Viết hàm doPost và chạy trên máy chủ Google",
+        "mode": "learn",
+        "step_index": 1
+      },
+      {
+        "time_sec": 18.04,
+        "caption": "Mở Sổ tay khối Mã Google Apps Script",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "script_code",
+        "detail_page_idx": 0
+      },
+      {
+        "time_sec": 26.75,
+        "caption": "Xem ví dụ hàm doPost và lệnh appendRow",
+        "mode": "learn",
+        "step_index": 1,
+        "detail_node_id": "script_code",
+        "detail_page_idx": 1
+      },
+      {
+        "time_sec": 35.25,
+        "caption": "Đóng Sổ tay & Xuất bản Web App lấy đường dẫn /exec",
+        "mode": "learn",
+        "step_index": 2,
+        "detail_open": false
+      },
+      {
+        "time_sec": 46.53,
+        "caption": "Trang Web gọi fetch gửi gói tin tới GAS",
+        "mode": "learn",
+        "step_index": 3
+      },
+      {
+        "time_sec": 55.72,
+        "caption": "Hoàn tất luồng Web Form → GAS → Google Sheets",
+        "mode": "learn",
+        "step_index": 4
+      }
+    ]
   }
 }
