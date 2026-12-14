@@ -96,6 +96,19 @@
           <span class="truncate sidebar-text">Sự kiện &amp; Email</span>
         </div>
       </button>
+
+      <button 
+        data-action="switch-admin-tab"
+        data-tab="comics"
+        id="admin-tab-btn-comics" 
+        class="bht-nav-item justify-between"
+        title="Quản lý Truyện tranh"
+      >
+        <div class="flex items-center gap-2.5 truncate sidebar-nav-content">
+          <i class="fa-solid fa-book-open-reader w-4 text-center text-ink-muted shrink-0"></i>
+          <span class="truncate sidebar-text">Truyện tranh</span>
+        </div>
+      </button>
     </nav>
 
     <!-- Nút Chuyển sang Giao diện Thành viên cho Admin -->
@@ -197,7 +210,7 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-5 px-1">
+  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-6 px-0.5">
     <button 
       data-action="switch-admin-tab"
       data-tab="submissions"
@@ -244,6 +257,15 @@
       <i class="fa-solid fa-wand-magic-sparkles text-sm sm:text-base"></i>
       <span class="text-[10px] sm:text-[11px] truncate max-w-full">Sự kiện</span>
     </button>
+    <button 
+      data-action="switch-admin-tab"
+      data-tab="comics"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors min-w-0"
+      data-mobile-admin-tab="comics"
+    >
+      <i class="fa-solid fa-book-open-reader text-sm sm:text-base"></i>
+      <span class="text-[10px] sm:text-[11px] truncate max-w-full">Truyện</span>
+    </button>
   </nav>
 
   <!-- ==================== VÙNG NỘI DUNG CHÍNH (ADMIN CANVAS) ==================== -->
@@ -274,6 +296,8 @@
         <p id="admin-stat-approved" class="font-mono text-2xl sm:text-3xl font-bold text-ok mt-1">0</p>
       </div>
     </div>
+
+    <div id="admin-birthday-live-strip" class="hidden mb-4"></div>
 
     <!-- ==================== TAB 1: DUYỆT BÀI NỘP ==================== -->
     <section id="admin-tab-submissions" class="space-y-4">
@@ -854,6 +878,11 @@
       <div id="admin-campaign-tab-content" class="space-y-6">
         <!-- Rendered dynamically via renderAdminCampaignTabContent() -->
       </div>
+    </section>
+
+    <!-- ==================== TAB 6: QUẢN LÝ TRUYỆN TRANH HỌC THUẬT ==================== -->
+    <section id="admin-tab-comics" class="hidden space-y-5">
+      <div id="admin-comics-root" class="space-y-5"></div>
     </section>
 
   </main>
@@ -1846,6 +1875,173 @@
 
 <!-- MODAL MÀN CHIẾU NGHI THỨC SINH NHẬT 25/12 (ADMIN PROJECTOR) -->
 <div id="modal-birthday-projector" role="dialog" aria-modal="true" aria-label="Màn Chiếu Sinh Nhật 25/12" class="fixed inset-0 z-[60] w-screen h-screen bg-[#0E1110] text-[#F3F1EC] hidden overflow-hidden p-0 font-sans"></div>
+
+<!-- MODAL THÊM / SỬA BỘ TRUYỆN TRANH (ADMIN COMICS) -->
+<div id="admin-comic-series-modal" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
+  <div class="bht-card bg-elevated max-w-lg w-full p-0 overflow-hidden border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
+      <h3 id="admin-comic-series-modal-title" class="bht-heading-serif text-lg font-semibold text-ink">Thêm Bộ truyện mới</h3>
+      <button type="button" data-action="admin-close-series-modal" class="bht-btn bht-btn-ghost bht-btn-icon" aria-label="Đóng">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <form id="form-admin-comic-series" data-action="admin-save-comic-series" class="p-6 space-y-4" novalidate>
+      <input type="hidden" id="comic-series-id" value="">
+      <div>
+        <label class="bht-label">Tên bộ truyện <span class="text-err">*</span></label>
+        <input type="text" id="comic-series-title" required placeholder="VD: IT COMIC HUB — Hệ Cơ Sở Dữ Liệu" class="bht-input text-xs">
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="bht-label">Chủ đề</label>
+          <input type="text" id="comic-series-topic" placeholder="VD: CSDL & SQL" class="bht-input text-xs">
+        </div>
+        <div>
+          <label class="bht-label">Thứ tự hiển thị</label>
+          <input type="number" id="comic-series-order" min="0" value="1" class="bht-input text-xs font-mono">
+        </div>
+      </div>
+      <div>
+        <label class="bht-label">Link Ảnh bìa (Google Drive hoặc URL trực tiếp — bỏ trống tự lấy trang đầu)</label>
+        <input type="url" id="comic-series-cover" placeholder="https://drive.google.com/file/d/.../view" class="bht-input text-xs font-mono">
+      </div>
+      <div>
+        <label class="bht-label">Mô tả / Tóm tắt bộ truyện</label>
+        <textarea id="comic-series-summary" rows="3" placeholder="Giới thiệu ngắn gọn nội dung bộ truyện..." class="bht-input text-xs"></textarea>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-ink cursor-pointer">
+        <input type="checkbox" id="comic-series-published" checked class="rounded border-hairline">
+        <span>Công khai cho thành viên đọc</span>
+      </label>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+        <button type="button" data-action="admin-close-series-modal" class="bht-btn bht-btn-secondary bht-btn-sm">Hủy</button>
+        <button type="submit" id="btn-save-comic-series" class="bht-btn bht-btn-primary bht-btn-sm">Lưu Bộ truyện</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL THÊM / SỬA TẬP TRUYỆN TRANH (ADMIN COMICS) -->
+<div id="admin-comic-chapter-modal" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
+  <div class="bht-card bg-elevated max-w-xl w-full p-0 overflow-hidden border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
+      <h3 id="admin-comic-chapter-modal-title" class="bht-heading-serif text-lg font-semibold text-ink">Thêm Tập truyện mới</h3>
+      <button type="button" data-action="admin-close-chapter-modal" class="bht-btn bht-btn-ghost bht-btn-icon" aria-label="Đóng">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <form id="form-admin-comic-chapter" data-action="admin-save-comic-chapter" class="p-6 space-y-4" novalidate>
+      <input type="hidden" id="comic-chapter-id" value="">
+      <input type="hidden" id="comic-chapter-series-id" value="">
+      <input type="hidden" id="comic-chapter-source-type" value="pdf">
+
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div>
+          <label class="bht-label">Tập số <span class="text-err">*</span></label>
+          <input type="number" id="comic-chapter-number" min="1" required value="1" class="bht-input text-xs font-mono">
+        </div>
+        <div class="sm:col-span-3">
+          <label class="bht-label">Tên tập truyện <span class="text-err">*</span></label>
+          <input type="text" id="comic-chapter-title" required placeholder="VD: Chương 1: Bí kíp thoát mê cung dữ liệu" class="bht-input text-xs">
+        </div>
+      </div>
+
+      <div>
+        <label class="bht-label">Định dạng nguồn truyện</label>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-comic-src-pdf" data-action="admin-switch-comic-source" data-source-type="pdf" class="bht-btn bht-btn-xs bht-btn-primary flex-1 justify-center">
+            <i class="fa-solid fa-file-pdf mr-1.5"></i><span>Link PDF Google Drive</span>
+          </button>
+          <button type="button" id="btn-comic-src-images" data-action="admin-switch-comic-source" data-source-type="images" class="bht-btn bht-btn-xs bht-btn-secondary flex-1 justify-center">
+            <i class="fa-solid fa-images mr-1.5"></i><span>Thư mục Ảnh Drive</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="comic-chapter-pdf-fields" class="space-y-2 p-3 rounded-xl bg-subtle/40 border border-hairline">
+        <label class="bht-label">Link PDF Google Drive <span class="text-err">*</span></label>
+        <input type="url" id="comic-chapter-pdf-url" placeholder="https://drive.google.com/file/d/.../view" class="bht-input text-xs font-mono">
+        <p class="text-[11px] text-ink-muted">Dán trực tiếp link chia sẻ file PDF trên Drive (tự động chuyển sang chế độ xem mượt giống Phòng Lab).</p>
+      </div>
+
+      <div id="comic-chapter-images-fields" class="hidden space-y-2.5 p-3 rounded-xl bg-subtle/40 border border-hairline">
+        <label class="bht-label">Link Thư mục ảnh Google Drive</label>
+        <div class="flex items-center gap-2">
+          <input type="text" id="comic-chapter-folder-url" placeholder="https://drive.google.com/drive/folders/..." class="bht-input text-xs font-mono flex-1">
+          <button type="button" id="btn-scan-comic-folder" data-action="admin-scan-comic-folder" class="bht-btn bht-btn-secondary bht-btn-xs shrink-0">
+            <i class="fa-solid fa-magnifying-glass mr-1"></i><span>Quét ảnh từ Drive</span>
+          </button>
+        </div>
+        <p id="comic-scan-status" class="text-[11px] text-ink-muted">Chưa có danh sách trang ảnh.</p>
+        <div>
+          <label class="bht-label">Danh sách File ID / Link ảnh từng trang (mỗi dòng 1 trang)</label>
+          <textarea id="comic-chapter-pages-manual" rows="4" placeholder="1ABC... (tự động điền sau khi Quét ảnh, hoặc dán thủ công từng link ảnh Drive)" class="bht-input text-[11px] font-mono"></textarea>
+        </div>
+      </div>
+
+      <div>
+        <label class="bht-label">Tóm tắt kiến thức tập này</label>
+        <textarea id="comic-chapter-summary" rows="2" placeholder="Sinh viên sẽ nắm được gì qua tập truyện này..." class="bht-input text-xs"></textarea>
+      </div>
+
+      <div>
+        <label class="bht-label">Gắn với Buổi sinh hoạt (tùy chọn)</label>
+        <select id="comic-chapter-session-id" class="bht-select text-xs">
+          <option value="">-- Không gắn buổi học --</option>
+        </select>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-ink cursor-pointer">
+        <input type="checkbox" id="comic-chapter-published" checked class="rounded border-hairline">
+        <span>Công khai tập truyện này</span>
+      </label>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+        <button type="button" data-action="admin-close-chapter-modal" class="bht-btn bht-btn-secondary bht-btn-sm">Hủy</button>
+        <button type="submit" id="btn-save-comic-chapter" class="bht-btn bht-btn-primary bht-btn-sm">Lưu Tập truyện</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL QUÉT THƯ MỤC GỐC DRIVE & SMART UPSERT (ADMIN COMICS) -->
+<div id="admin-comic-root-sync-modal" class="fixed inset-0 z-50 bg-black/60 hidden flex items-center justify-center p-4">
+  <div class="bht-card bg-elevated max-w-2xl w-full p-0 overflow-hidden border border-hairline shadow-[var(--shadow-float)] max-h-[90vh] overflow-y-auto">
+    <div class="bht-modal-header-grid px-6 py-4 flex items-center justify-between">
+      <div>
+        <h3 class="bht-heading-serif text-lg font-semibold text-ink">Quét Thư Mục Gốc Truyện Tranh</h3>
+        <p class="text-[11px] text-ink-muted mt-0.5">Tự động nhận diện Bộ truyện, Tập PDF, Tập Ảnh &amp; caption.txt từ Google Drive.</p>
+      </div>
+      <button type="button" data-action="admin-close-root-sync-modal" class="bht-btn bht-btn-ghost bht-btn-icon" aria-label="Đóng">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <form id="form-admin-comic-root-sync" data-action="admin-confirm-root-sync" class="p-6 space-y-4" novalidate>
+      <div>
+        <label class="bht-label">Link Thư mục gốc Drive (VD: thư mục Truyen_CLB) <span class="text-err">*</span></label>
+        <div class="flex items-center gap-2">
+          <input type="text" id="comic-root-folder-url" required placeholder="https://drive.google.com/drive/folders/..." class="bht-input text-xs font-mono flex-1">
+          <button type="button" id="btn-scan-comic-root" data-action="admin-scan-comic-root" class="bht-btn bht-btn-secondary bht-btn-sm shrink-0">
+            <i class="fa-solid fa-magnifying-glass mr-1"></i><span>Quét Drive</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="comic-root-scan-preview" class="space-y-3">
+        <div class="p-6 text-center text-xs text-ink-muted rounded-xl border border-dashed border-hairline">
+          Dán link thư mục gốc Drive rồi bấm <strong>Quét Drive</strong> để xem trước danh sách bộ &amp; tập trước khi đồng bộ.
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+        <button type="button" data-action="admin-close-root-sync-modal" class="bht-btn bht-btn-secondary bht-btn-sm">Đóng</button>
+        <button type="submit" id="btn-confirm-comic-root-sync" disabled class="bht-btn bht-btn-primary bht-btn-sm">
+          <i class="fa-solid fa-cloud-arrow-up mr-1"></i><span>Xác nhận Đồng bộ vào Supabase</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
 
 
 

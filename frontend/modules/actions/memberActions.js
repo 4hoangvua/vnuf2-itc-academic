@@ -3,7 +3,7 @@
 // ====================================================================
 
 import { showToast } from '../ui.js';
-import { getMember, getMemberQuiz, getGift, getBirthdayLive } from './loaders.js';
+import { getMember, getMemberQuiz, getGift, getBirthdayLive, getMemberComics } from './loaders.js';
 
 export const MEMBER_ACTIONS = {
   'refresh-member-data': () => getMember().then(m => m.refreshMemberData()),
@@ -121,7 +121,19 @@ export const MEMBER_ACTIONS = {
   'claim-birthday-live-reward': (el) => getBirthdayLive().then(m => m.handleClaimBirthdayLiveReward(el)),
   'birthday-send-applause': (el) => getBirthdayLive().then(m => m.handleSendBirthdayApplause(el)),
   'dismiss-birthday-spotlight-pop': () => getBirthdayLive().then(m => m.dismissBirthdaySpotlightPop()),
-  'birthday-download-keepsake': (el) => getBirthdayLive().then(m => m.handleDownloadBirthdayKeepsake(el))
+  'toggle-birthday-spotlight-minimize': () => getBirthdayLive().then(m => m.toggleBirthdaySpotlightMinimize()),
+  'birthday-open-candle-wave': () => getBirthdayLive().then(m => m.openBirthdayCandleWave()),
+  'birthday-close-candle-wave': () => getBirthdayLive().then(m => m.closeBirthdayCandleWave()),
+  'birthday-download-keepsake': (el) => getBirthdayLive().then(m => m.handleDownloadBirthdayKeepsake(el)),
+  'open-birthday-guest-modal': () => getBirthdayLive().then(m => m.openBirthdayGuestModal()),
+  'close-birthday-guest-modal': () => getBirthdayLive().then(m => m.closeBirthdayGuestModal()),
+  'back-guest-invite-step': () => getBirthdayLive().then(m => m.backGuestInviteStep()),
+
+  // --- TRUYỆN TRANH HỌC THUẬT (MEMBER COMICS) ---
+  'filter-comics-topic': (el, ev, ds) => getMemberComics().then(m => m.filterMemberComicsByTopic(ds.topic)),
+  'open-comic-series': (el, ev, ds) => getMemberComics().then(m => m.openMemberComicSeries(ds.id)),
+  'back-to-comics-list': () => getMemberComics().then(m => m.backToMemberComicsList()),
+  'open-comic-chapter': (el, ev, ds) => getMemberComics().then(m => m.openMemberComicChapter(ds.id))
 };
 
 export const MEMBER_FORM_ACTIONS = {
@@ -130,5 +142,7 @@ export const MEMBER_FORM_ACTIONS = {
   'checkin-from-detail': (form, ev) => getMember().then(m => m.handleCheckInFromDetail(ev)),
   'submit-quick-pin-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickPinModal(ev)),
   'submit-quick-absence-modal': (form, ev) => getMember().then(m => m.handleSubmitQuickAbsenceModal(ev)),
-  'submit-birthday-wish': (form, ev) => getBirthdayLive().then(m => m.handleSubmitBirthdayWish(form, ev))
+  'submit-birthday-wish': (form, ev) => getBirthdayLive().then(m => m.handleSubmitBirthdayWish(form, ev)),
+  'submit-guest-invite-code': (form) => getBirthdayLive().then(m => m.handleVerifyGuestInviteForm(form)),
+  'confirm-walkin-guest-profile': (form) => getBirthdayLive().then(m => m.handleConfirmWalkinGuestForm(form))
 };

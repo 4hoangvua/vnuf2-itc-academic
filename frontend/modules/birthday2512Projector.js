@@ -8,12 +8,13 @@
 // - MC điều khiển 4 chặng qua setBirthdayLiveState (DB) + Supabase Broadcast.
 // ====================================================================
 
-import { callApi, getSupabaseClient, getSupabaseJwt, ensureValidSupabaseSession, isMockMode } from '../services/api.js';
+import { callApi, getSupabaseClient, getSupabaseJwt, ensureValidSupabaseSession, isMockMode, isDevMode } from '../services/api.js';
+import { normalizeBirthdayWishRow } from '../services/api/domains/membersGamificationApi.js';
 import { ensureStylesheetLoaded, registerViewCleanup } from '../services/viewLoader.js';
-import { appState, showToast, setButtonLoading, escapeHTML } from './ui.js';
+import { appState, showToast, setButtonLoading, escapeHTML, copyTextToClipboard } from './ui.js';
 import {
   playTing,
-  playTick,
+  playBirthdayCountdownTick,
   playFanfare,
   playSoftClick,
   playCandleChime,
@@ -29,9 +30,17 @@ import {
 import { renderEnvelopeSvg } from './birthday2512Svg.js';
 import { createBirthdayStage3D } from './birthday2512Stage3d.js';
 import {
-  getCandleColorMeta,
+  DEFAULT_BIRTHDAY_GALLERY,
+  MAX_GALLERY_PHOTOS,
+  loadCustomBirthdayGallery,
+  saveCustomBirthdayGallery,
+  clearCustomBirthdayGallery,
+  compressGalleryImageFile
+} from './birthday2512Gallery.js';
+import {
   renderProjectorShellHtml,
   renderProjectorCakeAreaHtml,
+  renderProjectorSpotlightHtml,
   renderProjectorWishWallHtml,
   renderProjectorCinemaReelShellHtml,
   renderProjectorCinemaSceneHtml
@@ -39,7 +48,7 @@ import {
 
 const CAMPAIGN_ID = 'BIRTHDAY_2512';
 const CHANNEL_NAME = 'bht-birthday-2512';
-const CAKE_RENDER_THROTTLE_MS = 150;
+const CAKE_RENDER_THROTTLE_MS = 300;
 const WISH_WALL_ROTATE_MS = 6000;
 const BLOW_COUNTDOWN_SECONDS = 25;
 
@@ -67,23 +76,38 @@ const projectorState = {
   revealImageUrl: '',
   celebrationAudioUrl: '',
   use3dStage: true,
-  cameraPreset: 'full'
+  cameraPreset: 'full',
+  galleryPhotos: [...DEFAULT_BIRTHDAY_GALLERY],
+  isCustomGallery: false,
+  galleryModalOpen: false,
+  reelPhotoBatch: 0
 };
+
+const MAX_VISIBLE_FLYING_NOTICES = 2;
+const MAX_VISIBLE_APPLAUSE_SPARKS = 8;
 
 let activeChannel = null;
 let activeSupabaseClient = null;
 let stage3dController = null;
 let isMountingStage3d = false;
-let liveWishCardTimer = null;
 let projectorReconnectTimer = null;
 let projectorReconnectAttempts = 0;
 let projectorOnlineHandler = null;
+let projectorModalChangeHandler = null;
+let preloadedGalleryImages = [];
 let cakeThrottleTimer = null;
 let carouselTimer = null;
 let countdownTimer = null;
 let autoReadTimer = null;
+let lastRenderedSpotlightKey = '';
 let reelTimers = [];
 let dryRunTimers = [];
+let celebrationTimers = [];
+
+function clearCelebrationTimers() {
+  celebrationTimers.forEach((t) => clearTimeout(t));
+  celebrationTimers = [];
+}
 let fireworksTimers = [];
 let fireworksRafId = null;
 let projectorTypewriterTimer = null;
@@ -116,11 +140,14 @@ function buildVnIsoFromDate(dateObj) {
 }
 
 function buildJoinUrl() {
-  if (typeof window === 'undefined' || !window.location) return '#birthday-2512';
+  const params = new URLSearchParams();
+  params.set('room', 'birthday-2512');
+  if (isDevMode()) params.set('dev', '1');
+  if (isMockMode()) params.set('mock', '1');
+  if (typeof window === 'undefined' || !window.location) return `?${params.toString()}`;
   const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '';
   const pathname = window.location.pathname || '/';
-  // Đảm bảo mã QR luôn sạch, không bao giờ dính query rác như ?_recover=...
-  return `${origin}${pathname}#birthday-2512`;
+  return `${origin}${pathname}?${params.toString()}`;
 }
 
 function getVisibleWishesSorted() {
@@ -162,8 +189,15 @@ function buildSnapshot() {
   const spotlightWish = projectorState.spotlightMssv
     ? (projectorState.wishesMap.get(normalizeMssv(projectorState.spotlightMssv)) || null)
     : null;
-  const target = Math.max(5, Math.min(20, Math.ceil(Math.max(litCount, visibleWishes.length, 6) * 0.6)));
+  const participantCount = Math.max(litCount, visibleWishes.length);
+  const target = participantCount > 0
+    ? Math.max(1, Math.min(25, Math.ceil(participantCount * 0.6)))
+    : 5;
   projectorState.blowTarget = target;
+  const activeGallery = (Array.isArray(projectorState.galleryPhotos) && projectorState.galleryPhotos.length)
+    ? projectorState.galleryPhotos
+    : DEFAULT_BIRTHDAY_GALLERY;
+  const timing = getCinemaTiming(activeGallery.length);
   return {
     roomStatus: projectorState.roomStatus,
     visibleWishes,
@@ -181,12 +215,26 @@ function buildSnapshot() {
     blowTarget: target,
     windTilt: projectorState.windTilt,
     reelScene: projectorState.reelScene,
+    reelPhotoBatch: projectorState.reelPhotoBatch,
+    cinemaTotalSec: timing.totalSec,
+    galleryPhotos: activeGallery,
+    isCustomGallery: projectorState.isCustomGallery,
+    galleryModalOpen: projectorState.galleryModalOpen,
     dryRunActive: projectorState.dryRunActive,
     realtimeConnected: projectorState.realtimeConnected,
     revealImageUrl: projectorState.revealImageUrl,
     use3dStage: projectorState.use3dStage,
     cameraPreset: projectorState.cameraPreset
   };
+}
+
+function getCinemaTiming(photoCount = 4) {
+  const batches = Math.max(1, Math.ceil(Math.max(1, Number(photoCount) || 4) / 4));
+  const batchDurMs = batches > 1 ? 4500 : 5800;
+  const scene2StartMs = 12500;
+  const scene3StartMs = scene2StartMs + batches * batchDurMs;
+  const totalSec = Math.round((scene3StartMs + 7500) / 1000);
+  return { batches, batchDurMs, scene2StartMs, scene3StartMs, totalSec };
 }
 
 function disposeStage3D() {
@@ -246,35 +294,20 @@ async function ensureStage3DMounted(snap) {
   ctrl.setPaused(projectorState.reelScene >= 0);
 }
 
-function showProjectorLiveWishCard(wish) {
-  if (!projectorState.isOpen || !projectorState.use3dStage || !wish) return;
-  if (projectorState.spotlightMssv) return; // Không chồng chéo khi MC đang mở đọc thư Spotlight
-  const card = document.getElementById('projector-live-wish-card');
-  if (!card) return;
-
-  const authorEl = document.getElementById('projector-live-wish-author');
-  const textEl = document.getElementById('projector-live-wish-text');
-  const dotEl = document.getElementById('projector-live-wish-dot');
-  const colorMeta = getCandleColorMeta(wish.candle_color);
-
-  if (authorEl) authorEl.textContent = wish.full_name || wish.mssv || 'Thành viên CLB';
-  if (textEl) textEl.textContent = wish.wish_text || 'Vừa thắp sáng ngọn nến chúc mừng sinh nhật CLB!';
-  if (dotEl) {
-    dotEl.style.backgroundColor = colorMeta.wax;
-    dotEl.style.boxShadow = `0 0 10px ${colorMeta.wax}`;
+function updateProjectorBlowHud() {
+  const snap = buildSnapshot();
+  const target = Math.max(1, snap.blowTarget || 5);
+  const pct = Math.min(100, Math.round((projectorState.blownMssvs.size / target) * 100));
+  projectorState.windTilt = Math.min(1, 0.25 + (pct / 100) * 0.75);
+  const txtEl = document.getElementById('projector-blow-power-text');
+  const barEl = document.getElementById('projector-blow-power-bar');
+  if (txtEl) txtEl.textContent = `${projectorState.blownMssvs.size} / ${target} người (${pct}%)`;
+  if (barEl) barEl.style.width = `${pct}%`;
+  if (projectorState.use3dStage && stage3dController && stage3dController.isReady()) {
+    stage3dController.updateState({ ...snap, windTilt: projectorState.windTilt });
+  } else if (!projectorState.use3dStage) {
+    scheduleThrottledRender();
   }
-
-  card.classList.remove('opacity-0', 'translate-y-2');
-  card.classList.add('opacity-100', 'translate-y-0');
-
-  if (liveWishCardTimer) clearTimeout(liveWishCardTimer);
-  liveWishCardTimer = setTimeout(() => {
-    const cur = document.getElementById('projector-live-wish-card');
-    if (cur) {
-      cur.classList.remove('opacity-100', 'translate-y-0');
-      cur.classList.add('opacity-0', 'translate-y-2');
-    }
-  }, 3000);
 }
 
 function triggerStage3DCandleImpact(wish) {
@@ -283,6 +316,21 @@ function triggerStage3DCandleImpact(wish) {
   const key = normalizeMssv(wish.mssv);
   const idx = visible.findIndex((w) => normalizeMssv(w.mssv) === key);
   stage3dController.triggerCandleImpact(idx >= 0 ? idx : Math.max(0, getLitCount(visible) - 1), wish.candle_color);
+}
+
+function getActiveSpotlightKey(snap) {
+  return (snap && snap.spotlightWish && snap.roomStatus !== 'blow_countdown')
+    ? normalizeMssv(snap.spotlightWish.mssv)
+    : '';
+}
+
+function syncProjectorSpotlightSlot(snap, { force = false } = {}) {
+  const nextKey = getActiveSpotlightKey(snap);
+  if (!force && nextKey === lastRenderedSpotlightKey) return;
+  const slot = document.getElementById('projector-spotlight-slot');
+  if (!slot) return;
+  slot.innerHTML = renderProjectorSpotlightHtml(snap);
+  lastRenderedSpotlightKey = nextKey;
 }
 
 function renderFullProjector() {
@@ -295,6 +343,7 @@ function renderFullProjector() {
     stage3dController.detach();
   }
   modal.innerHTML = renderProjectorShellHtml(snap);
+  lastRenderedSpotlightKey = getActiveSpotlightKey(snap);
   if (projectorState.use3dStage) {
     ensureStage3DMounted(snap);
   }
@@ -307,6 +356,7 @@ function renderCakeAndWallSlots() {
   if (cakeSlot) {
     cakeSlot.innerHTML = renderProjectorCakeAreaHtml(snap);
   }
+  syncProjectorSpotlightSlot(snap);
   if (projectorState.use3dStage) {
     if (stage3dController && stage3dController.isReady()) {
       stage3dController.updateState(snap);
@@ -333,47 +383,73 @@ function scheduleThrottledRender() {
   }, CAKE_RENDER_THROTTLE_MS);
 }
 
-function spawnFlyingEnvelope(wish) {
+function clearFlyingNoticeQueue() {
+  const layer = document.getElementById('projector-flying-envelopes');
+  if (layer) layer.replaceChildren();
+}
+
+function spawnFlyingEnvelope(wish, options = {}) {
   if (!projectorState.isOpen || !wish) return;
+  const isLitMode = options.mode === 'lit';
+  if (isLitMode && projectorState.spotlightMssv) return;
   const layer = document.getElementById('projector-flying-envelopes');
   if (!layer) return;
 
-  const existing = layer.querySelectorAll('.bday-flying-letter');
-  const laneSlot = existing.length % 3;
-  const topPct = 14 + laneSlot * 24 + Math.floor(Math.random() * 6);
+  // Hiện ngay lập tức không qua hàng đợi; nếu đã đủ 2 thẻ thì đẩy thẻ cũ nhất ra để không bao giờ đè nhau
+  while (layer.children.length >= MAX_VISIBLE_FLYING_NOTICES && layer.firstElementChild) {
+    layer.removeChild(layer.firstElementChild);
+  }
 
   const badge = document.createElement('div');
-  badge.className = 'bday-flying-letter';
-  badge.style.top = `${topPct}%`;
+  badge.className = isLitMode ? 'bday-flying-letter is-compact' : 'bday-flying-letter';
 
   const sender = escapeHTML(wish.full_name || wish.mssv || 'Thành viên CLB');
   const snippetRaw = String(wish.wish_text || '').trim();
-  const snippet = escapeHTML(snippetRaw.length > 68 ? `${snippetRaw.slice(0, 65)}...` : snippetRaw);
+  const maxLen = isLitMode ? 48 : 68;
+  const snippet = escapeHTML(snippetRaw.length > maxLen ? `${snippetRaw.slice(0, maxLen - 3)}...` : snippetRaw);
 
-  badge.innerHTML = `
-    <div class="bday-flying-letter-card rounded-2xl px-4 py-3 flex items-start gap-3">
-      <div class="relative shrink-0 mt-0.5">
-        <span class="w-9 h-7 inline-flex items-center justify-center">${renderEnvelopeSvg(false)}</span>
-        <span class="bday-wax-seal absolute -bottom-1.5 -right-1.5" style="width:18px;height:18px;font-size:8px;">
-          <i class="fa-solid fa-stamp"></i>
+  if (isLitMode) {
+    badge.innerHTML = `
+      <div class="bday-flying-letter-card is-compact rounded-xl px-3 py-2 flex items-center gap-2.5">
+        <span class="w-6 h-6 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 inline-flex items-center justify-center shrink-0 text-[11px]">
+          <i class="fa-solid fa-fire-flame-curved"></i>
         </span>
-      </div>
-      <div class="min-w-0 flex-1 text-left space-y-0.5">
-        <div class="flex items-center gap-1.5">
-          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">Thư mới gửi</span>
-          <span class="text-white/40">·</span>
-          <span class="text-xs font-bold text-white truncate">${sender}</span>
+        <div class="min-w-0 flex-1 text-left">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-mono font-semibold text-amber-300/90 shrink-0">Thắp nến</span>
+            <span class="text-white/35">·</span>
+            <span class="text-[11px] font-bold text-white truncate">${sender}</span>
+          </div>
+          ${snippet ? `<p class="text-[11px] text-white/75 truncate mt-0.5">"${snippet}"</p>` : ''}
         </div>
-        ${snippet ? `<p class="text-[11px] text-amber-100/90 italic leading-snug line-clamp-2">"${snippet}"</p>` : ''}
       </div>
-    </div>
-  `;
+    `;
+  } else {
+    badge.innerHTML = `
+      <div class="bday-flying-letter-card rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5">
+        <div class="relative shrink-0 mt-0.5">
+          <span class="w-8 h-6 inline-flex items-center justify-center">${renderEnvelopeSvg(false)}</span>
+          <span class="bday-wax-seal absolute -bottom-1 -right-1" style="width:16px;height:16px;font-size:7px;">
+            <i class="fa-solid fa-stamp"></i>
+          </span>
+        </div>
+        <div class="min-w-0 flex-1 text-left space-y-0.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 shrink-0">Thư mới gửi</span>
+            <span class="text-white/40">·</span>
+            <span class="text-xs font-bold text-white truncate">${sender}</span>
+          </div>
+          ${snippet ? `<p class="text-[11px] text-amber-100/90 italic leading-snug line-clamp-2">"${snippet}"</p>` : ''}
+        </div>
+      </div>
+    `;
+    playEnvelopeSend();
+  }
 
   layer.appendChild(badge);
-  playEnvelopeSend();
   setTimeout(() => {
     if (badge.parentNode) badge.parentNode.removeChild(badge);
-  }, 4900);
+  }, isLitMode ? 3000 : 4800);
 }
 
 function clearCountdownTimer() {
@@ -420,8 +496,8 @@ function startProjectorCountdown(endsAtIso, autoPromoteCelebration = false) {
       if (numEl) {
         numEl.textContent = nextSec > 0 ? String(nextSec) : 'THỔI!';
       }
-      if (nextSec > 0 && nextSec <= 5) {
-        playTick(nextSec);
+      if (nextSec > 0) {
+        playBirthdayCountdownTick(nextSec);
       }
     }
 
@@ -466,7 +542,7 @@ function handleWishRealtimeChange(payload) {
   if (!payload) return;
   const eventType = payload.eventType;
   if (eventType === 'INSERT' || eventType === 'UPDATE') {
-    const row = payload.new;
+    const row = payload.new ? normalizeBirthdayWishRow(payload.new) : null;
     if (row && row.mssv) {
       const key = normalizeMssv(row.mssv);
       const prevRow = projectorState.wishesMap.get(key);
@@ -477,14 +553,15 @@ function handleWishRealtimeChange(payload) {
       } else if (row.is_lit && !(prevRow && prevRow.is_lit)) {
         playCandleChime(getLitCount(getVisibleWishesSorted()));
         triggerStage3DCandleImpact(row);
-        showProjectorLiveWishCard(row);
+        spawnFlyingEnvelope(row, { mode: 'lit' });
       }
       scheduleThrottledRender();
     }
   } else if (eventType === 'DELETE') {
     const oldRow = payload.old;
-    if (oldRow && oldRow.mssv) {
-      projectorState.wishesMap.delete(normalizeMssv(oldRow.mssv));
+    const oldKey = oldRow && (oldRow.mssv || oldRow.guest_session_key);
+    if (oldKey) {
+      projectorState.wishesMap.delete(normalizeMssv(oldKey));
       scheduleThrottledRender();
     } else if (oldRow && oldRow.id !== undefined) {
       projectorState.wishesMap.forEach((v, k) => {
@@ -586,14 +663,7 @@ async function subscribeProjectorChannel() {
       .on('broadcast', { event: 'blow_pulse' }, ({ payload }) => {
         const key = normalizeMssv(payload && payload.mssv) || `P_${Date.now()}_${Math.random()}`;
         projectorState.blownMssvs.add(key);
-        const target = Math.max(1, projectorState.blowTarget || 10);
-        const pct = Math.min(100, Math.round((projectorState.blownMssvs.size / target) * 100));
-        projectorState.windTilt = Math.min(1, 0.25 + (pct / 100) * 0.75);
-        const txtEl = document.getElementById('projector-blow-power-text');
-        const barEl = document.getElementById('projector-blow-power-bar');
-        if (txtEl) txtEl.textContent = `${projectorState.blownMssvs.size} / ${target} người (${pct}%)`;
-        if (barEl) barEl.style.width = `${pct}%`;
-        scheduleThrottledRender();
+        updateProjectorBlowHud();
       })
       .on('broadcast', { event: 'wish_applause' }, ({ payload }) => {
         const targetKey = normalizeMssv((payload && payload.target_mssv) || projectorState.spotlightMssv);
@@ -697,17 +767,102 @@ function refreshAdminCampaignsUiIfPresent() {
 // PUBLIC EXPORTS (CALLED BY ADMIN ACTION REGISTRY)
 // ====================================================================
 
-function preloadBirthdayGalleryImages() {
+function preloadBirthdayGalleryImages(photos = DEFAULT_BIRTHDAY_GALLERY) {
   if (typeof Image !== 'function') return;
-  ['mem-1.png', 'mem-2.png', 'mem-3.png', 'mem-4.png'].forEach((file) => {
+  const list = Array.isArray(photos) && photos.length ? photos : DEFAULT_BIRTHDAY_GALLERY;
+  preloadedGalleryImages = list.map((ph) => {
+    if (!ph || !ph.src) return null;
     const img = new Image();
-    img.src = `assets/images/birthday2512/${file}`;
-  });
+    img.decoding = 'sync';
+    img.src = ph.src;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+    return img;
+  }).filter(Boolean);
+}
+
+async function hydrateProjectorGallery() {
+  const custom = await loadCustomBirthdayGallery();
+  if (Array.isArray(custom) && custom.length > 0) {
+    projectorState.galleryPhotos = custom;
+    projectorState.isCustomGallery = true;
+  } else {
+    projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
+    projectorState.isCustomGallery = false;
+  }
+  preloadBirthdayGalleryImages(projectorState.galleryPhotos);
+}
+
+function attachProjectorModalChangeListener(modal) {
+  if (!modal || projectorModalChangeHandler) return;
+  projectorModalChangeHandler = async (ev) => {
+    const target = ev && ev.target;
+    if (!target) return;
+
+    if (target.id === 'projector-gallery-file-input' && target.files && target.files.length) {
+      const files = Array.from(target.files);
+      const baseList = projectorState.isCustomGallery ? [...projectorState.galleryPhotos] : [];
+      const slotsLeft = Math.max(0, MAX_GALLERY_PHOTOS - baseList.length);
+      if (slotsLeft <= 0) {
+        showToast(`Đã đạt tối đa ${MAX_GALLERY_PHOTOS} ảnh kỷ niệm. Hãy xóa bớt trước khi thêm mới.`, 'warning');
+        target.value = '';
+        return;
+      }
+      const picked = files.slice(0, slotsLeft);
+      const compressed = [];
+      for (let i = 0; i < picked.length; i++) {
+        try {
+          const item = await compressGalleryImageFile(picked[i]);
+          compressed.push(item);
+        } catch (_) {}
+      }
+      target.value = '';
+      if (!compressed.length) {
+        showToast('Không nén được ảnh nào. Vui lòng chọn tệp JPG/PNG/WebP hợp lệ.', 'warning');
+        return;
+      }
+      try {
+        const saved = await saveCustomBirthdayGallery([...baseList, ...compressed]);
+        projectorState.galleryPhotos = saved;
+        projectorState.isCustomGallery = saved.length > 0;
+        preloadBirthdayGalleryImages(saved);
+        const totalKb = compressed.reduce((s, p) => s + (p.sizeKb || 0), 0);
+        showToast(`Đã thêm & nén ${compressed.length} ảnh (~${totalKb} KB, lưu cục bộ máy MC).`, 'success');
+        renderFullProjector();
+      } catch (err) {
+        showToast('Không thể lưu ảnh vào IndexedDB trình duyệt này.', 'error');
+      }
+      return;
+    }
+
+    if (target.dataset && target.dataset.galleryCaptionId) {
+      const pid = String(target.dataset.galleryCaptionId);
+      const nextCaption = String(target.value || '').trim().slice(0, 80);
+      const nextList = projectorState.galleryPhotos.map((p) => (
+        String(p.id) === pid ? { ...p, caption: nextCaption } : p
+      ));
+      projectorState.galleryPhotos = nextList;
+      try {
+        const saved = await saveCustomBirthdayGallery(nextList);
+        projectorState.galleryPhotos = saved;
+        projectorState.isCustomGallery = saved.length > 0;
+      } catch (_) {}
+    }
+  };
+  modal.addEventListener('change', projectorModalChangeHandler);
+}
+
+function detachProjectorModalChangeListener() {
+  const modal = document.getElementById('modal-birthday-projector');
+  if (modal && projectorModalChangeHandler) {
+    modal.removeEventListener('change', projectorModalChangeHandler);
+  }
+  projectorModalChangeHandler = null;
 }
 
 export async function openBirthdayProjector() {
   ensureStylesheetLoaded('css/birthday2512.css');
-  preloadBirthdayGalleryImages();
   const modal = document.getElementById('modal-birthday-projector');
   if (!modal) {
     showToast('Không tìm thấy khung Màn Chiếu 25/12 trong giao diện Admin.', 'warning');
@@ -716,6 +871,7 @@ export async function openBirthdayProjector() {
 
   projectorState.isOpen = true;
   projectorState.pageIndex = 0;
+  projectorState.galleryModalOpen = false;
   projectorReconnectAttempts = 0;
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
@@ -735,7 +891,9 @@ export async function openBirthdayProjector() {
     });
   }
 
+  await hydrateProjectorGallery();
   renderFullProjector();
+  attachProjectorModalChangeListener(modal);
   attachProjectorKeyboardShortcuts();
   await fetchInitialProjectorData();
   await subscribeProjectorChannel();
@@ -744,21 +902,21 @@ export async function openBirthdayProjector() {
 
 export async function closeBirthdayProjector() {
   projectorState.isOpen = false;
+  lastRenderedSpotlightKey = '';
   clearCountdownTimer();
   stopCarouselTimer();
   stopAutoReadTimer();
   clearReelTimers();
+  clearCelebrationTimers();
   stopDryRunSimulation(false);
   stopFireworksCanvas();
   stopProjectorTypewriter();
   stopHappyBirthdayMelody();
+  clearFlyingNoticeQueue();
+  detachProjectorModalChangeListener();
   detachProjectorKeyboardShortcuts();
   disposeStage3D();
 
-  if (liveWishCardTimer) {
-    clearTimeout(liveWishCardTimer);
-    liveWishCardTimer = null;
-  }
   if (projectorReconnectTimer) {
     clearTimeout(projectorReconnectTimer);
     projectorReconnectTimer = null;
@@ -847,19 +1005,21 @@ export async function setBirthdayProjectorPhase(phase, btnEl) {
       showToast('Đã bắt đầu đếm ngược 25 giây thổi nến đồng bộ!', 'info');
     } else {
       clearCountdownTimer();
+      clearCelebrationTimers();
       if (phase === 'celebration') {
         projectorState.windTilt = 0;
         playWindWhoosh();
-        setTimeout(() => {
+        celebrationTimers.push(setTimeout(() => {
           if (!projectorState.isOpen || projectorState.roomStatus !== 'celebration') return;
+          const timing = getCinemaTiming(projectorState.galleryPhotos.length);
           playFanfare();
-          playHappyBirthdayMelody(projectorState.celebrationAudioUrl);
+          playHappyBirthdayMelody(projectorState.celebrationAudioUrl, { minDurationSec: timing.totalSec + 9 });
           launchProjectorFireworksCanvas();
-        }, 800);
-        setTimeout(() => {
+        }, 800));
+        celebrationTimers.push(setTimeout(() => {
           if (!projectorState.isOpen || projectorState.roomStatus !== 'celebration') return;
           startProjectorReel();
-        }, 4600);
+        }, 8500));
         showToast('Đã chuyển sang Chúc Mừng · Thước phim sẽ mở sau khoảnh khắc pháo hoa!', 'success');
       } else if (phase === 'lighting') {
         playCandleChime(getLitCount(getVisibleWishesSorted()));
@@ -941,14 +1101,16 @@ export function stepProjectorWishWall(delta) {
 
 export async function copyBirthdayJoinLink() {
   const url = buildJoinUrl();
-  try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(url);
-      showToast('Đã sao chép đường dẫn vào Phòng Nghi Thức 25/12!', 'success');
-      return;
-    }
-  } catch (_) {}
-  showToast(`Đường dẫn phòng: ${url}`, 'info');
+  const ok = await copyTextToClipboard(url);
+  if (ok) {
+    showToast('Đã sao chép đường dẫn vào Phòng Nghi Thức 25/12!', 'success');
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
+    window.prompt('Sao chép đường dẫn vào Phòng Nghi Thức 25/12:', url);
+  } else {
+    showToast(`Đường dẫn phòng: ${url}`, 'info');
+  }
 }
 
 export function toggleProjectorSound() {
@@ -966,6 +1128,8 @@ export async function resetBirthdayLiveRoom(btnEl) {
   if (btnEl) setButtonLoading(btnEl, true);
   try {
     clearCountdownTimer();
+    clearCelebrationTimers();
+    stopDryRunSimulation(false);
     projectorState.countdownSec = 0;
 
     const res = await callApi('resetBirthdayLiveRoom', {
@@ -1000,6 +1164,7 @@ export async function resetBirthdayLiveRoom(btnEl) {
     projectorState.wallCollapsed = false;
     stopAutoReadTimer();
     clearReelTimers();
+    clearFlyingNoticeQueue();
     stopFireworksCanvas();
     stopHappyBirthdayMelody();
     appState.birthdayLiveState = nextLiveState;
@@ -1027,6 +1192,9 @@ export async function resetBirthdayLiveRoom(btnEl) {
 function spawnApplauseSpark(senderName = '') {
   const layer = document.getElementById('projector-applause-layer');
   if (!layer) return;
+  while (layer.children.length >= MAX_VISIBLE_APPLAUSE_SPARKS && layer.firstElementChild) {
+    layer.removeChild(layer.firstElementChild);
+  }
   const spark = document.createElement('span');
   spark.className = 'bday-applause-spark';
   spark.style.left = `${14 + Math.floor(Math.random() * 72)}%`;
@@ -1044,6 +1212,15 @@ function stopFireworksCanvas() {
   if (fireworksRafId) {
     cancelAnimationFrame(fireworksRafId);
     fireworksRafId = null;
+  }
+  if (typeof document !== 'undefined') {
+    ['projector-fireworks-canvas', 'projector-cinema-fireworks'].forEach((id) => {
+      const c = document.getElementById(id);
+      if (c && c.getContext) {
+        const ctx = c.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, c.width, c.height);
+      }
+    });
   }
 }
 
@@ -1318,7 +1495,9 @@ function updateCinemaSceneOnly() {
   stage.innerHTML = renderProjectorCinemaSceneHtml({
     visibleWishes: topWishes,
     litCount: snap.litCount,
-    reelScene: snap.reelScene
+    reelScene: snap.reelScene,
+    galleryPhotos: snap.galleryPhotos,
+    reelPhotoBatch: snap.reelPhotoBatch
   });
   if (snap.reelScene === 1 && topWishes && topWishes[0]) {
     startProjectorTypewriter('cinema-hero-letter-text', topWishes[0].wish_text || '', 38);
@@ -1327,11 +1506,18 @@ function updateCinemaSceneOnly() {
 
 function startProjectorReel() {
   clearReelTimers();
+  preloadBirthdayGalleryImages(projectorState.galleryPhotos);
   projectorState.reelScene = 0;
+  projectorState.reelPhotoBatch = 0;
   if (stage3dController && stage3dController.isReady()) {
     stage3dController.setPaused(true);
   }
   mountCinemaReelFullscreen();
+
+  const photoCount = (Array.isArray(projectorState.galleryPhotos) && projectorState.galleryPhotos.length)
+    ? projectorState.galleryPhotos.length
+    : DEFAULT_BIRTHDAY_GALLERY.length;
+  const timing = getCinemaTiming(photoCount);
 
   // Hồi 1 (4.5s): Bầu trời Thư Tay giấy kem nghiêng ngả
   reelTimers.push(setTimeout(() => {
@@ -1340,19 +1526,22 @@ function startProjectorReel() {
     updateCinemaSceneOnly();
   }, 4500));
 
-  // Hồi 2 (12.5s): Đỉnh điểm Khải hoàn Happy Birthday VNUF2-ITC
-  reelTimers.push(setTimeout(() => {
-    if (!projectorState.isOpen || projectorState.roomStatus !== 'celebration') return;
-    projectorState.reelScene = 2;
-    updateCinemaSceneOnly();
-  }, 12500));
+  // Hồi 2 (12.5s): Khải hoàn & các đợt 4 ảnh kỷ niệm ngang 4:3 nối tiếp
+  for (let b = 0; b < timing.batches; b++) {
+    reelTimers.push(setTimeout(() => {
+      if (!projectorState.isOpen || projectorState.roomStatus !== 'celebration') return;
+      projectorState.reelScene = 2;
+      projectorState.reelPhotoBatch = b;
+      updateCinemaSceneOnly();
+    }, timing.scene2StartMs + b * timing.batchDurMs));
+  }
 
-  // Hồi 3 (18.5s): End-Credits điện ảnh danh sách thành viên thắp nến
+  // Hồi 3: End-Credits điện ảnh danh sách thành viên thắp nến
   reelTimers.push(setTimeout(() => {
     if (!projectorState.isOpen || projectorState.roomStatus !== 'celebration') return;
     projectorState.reelScene = 3;
     updateCinemaSceneOnly();
-  }, 18500));
+  }, timing.scene3StartMs));
 }
 
 function stopAutoReadTimer() {
@@ -1373,6 +1562,8 @@ function attachProjectorKeyboardShortcuts() {
     if (k === 'Escape') {
       if (projectorState.reelScene >= 0) {
         closeProjectorReel();
+      } else if (projectorState.galleryModalOpen) {
+        toggleProjectorGalleryModal();
       } else if (projectorState.qrZoomOpen) {
         toggleProjectorQrZoom();
       } else if (projectorState.spotlightMssv) {
@@ -1410,6 +1601,59 @@ function detachProjectorKeyboardShortcuts() {
 export function toggleProjectorQrZoom() {
   projectorState.qrZoomOpen = !projectorState.qrZoomOpen;
   playSoftClick();
+  renderFullProjector();
+}
+
+export function toggleProjectorGalleryModal() {
+  projectorState.galleryModalOpen = !projectorState.galleryModalOpen;
+  playSoftClick();
+  renderFullProjector();
+}
+
+export async function moveProjectorGalleryPhoto(photoId, dir) {
+  const list = [...projectorState.galleryPhotos];
+  const idx = list.findIndex((p) => String(p.id) === String(photoId));
+  const targetIdx = idx + (Number(dir) || 0);
+  if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+  const [moved] = list.splice(idx, 1);
+  list.splice(targetIdx, 0, moved);
+  try {
+    const saved = await saveCustomBirthdayGallery(list);
+    projectorState.galleryPhotos = saved;
+    projectorState.isCustomGallery = saved.length > 0;
+  } catch (_) {
+    projectorState.galleryPhotos = list;
+  }
+  playSoftClick();
+  renderFullProjector();
+}
+
+export async function deleteProjectorGalleryPhoto(photoId) {
+  const remaining = projectorState.galleryPhotos.filter((p) => String(p.id) !== String(photoId));
+  if (!remaining.length) {
+    await clearCustomBirthdayGallery();
+    projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
+    projectorState.isCustomGallery = false;
+    showToast('Đã xóa hết ảnh tùy chỉnh, tự động dùng lại 4 ảnh mặc định CLB.', 'info');
+  } else {
+    try {
+      const saved = await saveCustomBirthdayGallery(remaining);
+      projectorState.galleryPhotos = saved;
+      projectorState.isCustomGallery = true;
+    } catch (_) {
+      projectorState.galleryPhotos = remaining;
+    }
+  }
+  playSoftClick();
+  renderFullProjector();
+}
+
+export async function resetProjectorGalleryToDefault() {
+  await clearCustomBirthdayGallery();
+  projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
+  projectorState.isCustomGallery = false;
+  playSoftClick();
+  showToast('Đã khôi phục 4 ảnh kỷ niệm mặc định của CLB.', 'info');
   renderFullProjector();
 }
 
@@ -1457,8 +1701,8 @@ export function toggleProjectorAutoRead() {
     autoReadTimer = setInterval(() => {
       if (!projectorState.isOpen || !projectorState.autoRead || projectorState.roomStatus === 'blow_countdown') return;
       nextProjectorSpotlight();
-    }, 6000);
-    showToast('Đã bật Tự động mở đọc từng lời chúc (6s/thư).', 'info');
+    }, 10000);
+    showToast('Đã bật Tự động mở đọc từng lời chúc (10s/thư).', 'info');
   } else {
     showToast('Đã tắt Tự động đọc thư.', 'info');
   }
@@ -1476,6 +1720,7 @@ export function spotlightProjectorWish(mssv) {
     sendBroadcastEvent('spotlight_wish', { wish });
   }
   renderCakeAndWallSlots();
+  syncProjectorSpotlightSlot(buildSnapshot(), { force: true });
   if (wish) {
     startProjectorTypewriter('projector-spotlight-text', wish.wish_text || '', 40);
   }
@@ -1523,7 +1768,8 @@ export function closeProjectorSpotlight() {
 
 export function replayProjectorReel() {
   if (projectorState.roomStatus !== 'celebration') return;
-  playHappyBirthdayMelody(projectorState.celebrationAudioUrl);
+  const timing = getCinemaTiming(projectorState.galleryPhotos.length);
+  playHappyBirthdayMelody(projectorState.celebrationAudioUrl, { minDurationSec: timing.totalSec + 2 });
   startProjectorReel();
   launchProjectorFireworksCanvas();
 }
@@ -1628,7 +1874,7 @@ export function toggleProjectorDryRun() {
           projectorState.wishesMap.set(mssv, litRow);
           playCandleChime(i);
           triggerStage3DCandleImpact(litRow);
-          if (i % 3 === 0) showProjectorLiveWishCard(litRow);
+          if (i % 3 === 0) spawnFlyingEnvelope(litRow, { mode: 'lit' });
           scheduleThrottledRender();
         }
       }, i * 210));
@@ -1648,21 +1894,14 @@ export function toggleProjectorDryRun() {
         projectorState.countdownSec = s;
         const numEl = document.getElementById('projector-countdown-number');
         if (numEl) numEl.textContent = s > 0 ? String(s) : 'THỔI!';
-        if (s > 0) playTick(s);
+        if (s > 0) playBirthdayCountdownTick(s);
       }, (4 - s) * 900));
     }
     for (let b = 0; b < 18; b++) {
       dryRunTimers.push(setTimeout(() => {
         if (!projectorState.dryRunActive) return;
         projectorState.blownMssvs.add(`DRY_${b}`);
-        const target = Math.max(1, projectorState.blowTarget || 15);
-        const pct = Math.min(100, Math.round((projectorState.blownMssvs.size / target) * 100));
-        projectorState.windTilt = Math.min(1, 0.25 + (pct / 100) * 0.75);
-        const txtEl = document.getElementById('projector-blow-power-text');
-        const barEl = document.getElementById('projector-blow-power-bar');
-        if (txtEl) txtEl.textContent = `${projectorState.blownMssvs.size} / ${target} người (${pct}%)`;
-        if (barEl) barEl.style.width = `${pct}%`;
-        scheduleThrottledRender();
+        updateProjectorBlowHud();
       }, 400 + b * 170));
     }
   }, 11500));
@@ -1676,109 +1915,42 @@ export function toggleProjectorDryRun() {
     playWindWhoosh();
     dryRunTimers.push(setTimeout(() => {
       if (!projectorState.dryRunActive) return;
+      const timing = getCinemaTiming(projectorState.galleryPhotos.length);
       playFanfare();
-      playHappyBirthdayMelody(projectorState.celebrationAudioUrl);
+      playHappyBirthdayMelody(projectorState.celebrationAudioUrl, { minDurationSec: timing.totalSec + 9 });
       launchProjectorFireworksCanvas();
     }, 800));
     dryRunTimers.push(setTimeout(() => {
       if (!projectorState.dryRunActive) return;
       startProjectorReel();
-    }, 4600));
+    }, 8500));
   }, 15500));
 }
 
 /**
- * Xuất Poster Kỷ Yếu 25/12 Toàn CLB (.PNG 1200x1600) thuần HTML5 Canvas để đăng Fanpage
+ * Xuất Poster Kỷ Yếu 25/12 Toàn CLB (.PNG 1200x1600) — lưới thư tay + dải ảnh Polaroid
  */
-export function exportProjectorPosterPng() {
+export async function exportProjectorPosterPng(btnEl) {
   if (typeof document === 'undefined') return;
+  if (btnEl) setButtonLoading(btnEl, true);
   try {
     const visible = getVisibleWishesSorted();
-    const litCount = getLitCount(visible);
-    const canvas = document.createElement('canvas');
-    canvas.width = 1200;
-    canvas.height = 1600;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const bg = ctx.createLinearGradient(0, 0, 1200, 1600);
-    bg.addColorStop(0, '#092420');
-    bg.addColorStop(0.5, '#0E1513');
-    bg.addColorStop(1, '#1C130A');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1200, 1600);
-
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.48)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(44, 44, 1112, 1512);
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FCD34D';
-    ctx.font = 'bold 26px ui-monospace, Menlo, monospace';
-    ctx.fillText('CLB TIN HỌC VNUF2 · KỶ YẾU ĐÊM ÁNH SÁNG 25/12', 600, 128);
-
-    ctx.fillStyle = '#FEF3C7';
-    ctx.font = 'bold 64px Georgia, serif';
-    ctx.fillText('HAPPY BIRTHDAY VNUF2-ITC', 600, 212);
-
-    ctx.fillStyle = '#34D399';
-    ctx.font = 'bold 28px ui-monospace, Menlo, monospace';
-    ctx.fillText(`${visible.length} LỜI CHÚC · ${litCount} NGỌN NẾN THẮP SÁNG`, 600, 272);
-
-    // Lưới 2 cột các lời chúc nổi bật (tối đa 12 thẻ)
-    const items = visible.slice(0, 12);
-    ctx.textAlign = 'left';
-    const colW = 510;
-    const cardH = 175;
-    items.forEach((w, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const x = 72 + col * (colW + 36);
-      const y = 326 + row * (cardH + 20);
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.fillRect(x, y, colW, cardH);
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.28)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, colW, cardH);
-
-      ctx.fillStyle = '#FCD34D';
-      ctx.font = 'bold 21px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(String(w.full_name || w.mssv || 'Thành viên').slice(0, 32), x + 20, y + 38);
-
-      ctx.fillStyle = '#E2E8F0';
-      ctx.font = 'italic 19px Georgia, serif';
-      const words = `"${String(w.wish_text || '')}"`.split(/\s+/);
-      let line = '';
-      let ly = y + 76;
-      let lines = 0;
-      for (let i = 0; i < words.length; i++) {
-        const test = line ? `${line} ${words[i]}` : words[i];
-        if (ctx.measureText(test).width > colW - 40 && line) {
-          ctx.fillText(line, x + 20, ly);
-          line = words[i];
-          ly += 28;
-          lines++;
-          if (lines >= 3) break;
-        } else {
-          line = test;
-        }
-      }
-      if (line && lines < 3) ctx.fillText(line, x + 20, ly);
+    const activePhotos = (Array.isArray(projectorState.galleryPhotos) && projectorState.galleryPhotos.length)
+      ? projectorState.galleryPhotos
+      : DEFAULT_BIRTHDAY_GALLERY;
+    const { renderClubPosterCanvas, downloadCanvasPng } = await import('./birthday2512Keepsake.js');
+    const canvas = await renderClubPosterCanvas({
+      wishes: visible,
+      litCount: getLitCount(visible),
+      photos: activePhotos.slice(0, 4)
     });
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '500 22px ui-monospace, Menlo, monospace';
-    ctx.fillText('VNUF2-ITC · 25/12 · CÙNG THẮP SÁNG ĐAM MÊ CÔNG NGHỆ', 600, 1525);
-
-    const link = document.createElement('a');
-    link.download = `Ky-Yeu-Sinh-Nhat-CLB-2512.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    await downloadCanvasPng(canvas, 'Ky-Yeu-Sinh-Nhat-CLB-2512.png');
     playTing();
-    showToast('Đã xuất Poster Kỷ Yếu 25/12 (.PNG) thành công!', 'success');
+    showToast('Đã xuất Poster Kỷ Yếu 25/12 (.PNG).', 'success');
   } catch (err) {
+    console.error('[Birthday2512] Poster export error:', err);
     showToast('Không thể xuất Poster Kỷ Yếu lúc này.', 'warning');
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
   }
 }

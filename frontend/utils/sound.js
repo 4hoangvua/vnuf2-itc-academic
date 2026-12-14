@@ -169,6 +169,72 @@ export function playTick(sec = null) {
 }
 
 /**
+ * 3b. Nhịp đếm ngược Thổi Nến 25/12 trên Màn Chiếu (2 tầng rõ rệt)
+ * - 25s -> 6s: nhịp tích tắc đồng hồ/gỗ đều, gọn
+ * - 5s -> 1s: tiếng bíp to, vang và cao dần rõ rệt qua loa hội trường
+ * @param {number|null} [sec=null]
+ */
+export function playBirthdayCountdownTick(sec = null) {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const s = Math.round(Number(sec));
+    if (!Number.isFinite(s) || s <= 0) return;
+
+    if (s <= 5) {
+      const step = Math.max(0, Math.min(4, 5 - s)); // 0 (5s) -> 4 (1s)
+      const freqs = [783.99, 880.0, 987.77, 1174.66, 1318.51];
+      const baseFreq = freqs[step];
+      const peakGain = 0.28 + step * 0.045;
+      const dur = s === 1 ? 0.24 : 0.15;
+
+      const oscMain = ctx.createOscillator();
+      const gainMain = ctx.createGain();
+      oscMain.type = 'triangle';
+      oscMain.frequency.setValueAtTime(baseFreq, now);
+      gainMain.gain.setValueAtTime(0.001, now);
+      gainMain.gain.linearRampToValueAtTime(peakGain, now + 0.01);
+      gainMain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      oscMain.connect(gainMain);
+      gainMain.connect(ctx.destination);
+      oscMain.start(now);
+      oscMain.stop(now + dur + 0.01);
+
+      const oscHarm = ctx.createOscillator();
+      const gainHarm = ctx.createGain();
+      oscHarm.type = 'sine';
+      oscHarm.frequency.setValueAtTime(baseFreq * 2, now);
+      gainHarm.gain.setValueAtTime(0.001, now);
+      gainHarm.gain.linearRampToValueAtTime(peakGain * 0.42, now + 0.008);
+      gainHarm.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.85);
+      oscHarm.connect(gainHarm);
+      gainHarm.connect(ctx.destination);
+      oscHarm.start(now);
+      oscHarm.stop(now + dur);
+      return;
+    }
+
+    // 25s -> 6s: nhịp tích tắc đều đặn, gọn tiếng
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  } catch (err) {
+    // Graceful fallback
+  }
+}
+
+/**
  * 4. Tiếng FANFARE - Khúc nhạc khải hoàn chiến thắng vinh danh Podium Top 3
  */
 export function playFanfare() {
@@ -848,22 +914,29 @@ export function stopHappyBirthdayMelody() {
  * Ưu tiên customAudioUrl nếu cấu hình, fallback bản phối Web Audio đa lớp (Music Box + Electric Piano + Bass + Shimmer)
  * @param {string} [customAudioUrl='']
  */
-export function playHappyBirthdayMelody(customAudioUrl = '') {
+export function playHappyBirthdayMelody(customAudioUrl = '', options = {}) {
   stopHappyBirthdayMelody();
   if (!isSoundEnabled()) return;
+  const minDurationSec = Math.max(24, Number(options && options.minDurationSec) || 24);
 
   const cleanUrl = String(customAudioUrl || '').trim();
   if (cleanUrl && /^https?:\/\//i.test(cleanUrl) && typeof Audio === 'function') {
     try {
       const audio = new Audio(cleanUrl);
       audio.volume = 0.75;
+      audio.loop = true;
       activeBirthdayAudioEl = audio;
+      const stopTimer = setTimeout(() => {
+        if (activeBirthdayAudioEl === audio) stopHappyBirthdayMelody();
+      }, minDurationSec * 1000);
+      birthdayMelodyTimers.push(stopTimer);
       const playP = audio.play();
       if (playP && typeof playP.catch === 'function') {
         playP.catch(() => {
           if (activeBirthdayAudioEl === audio) {
             activeBirthdayAudioEl = null;
-            playHappyBirthdaySynth();
+            clearTimeout(stopTimer);
+            playHappyBirthdaySynth(minDurationSec);
           }
         });
       }
@@ -871,7 +944,7 @@ export function playHappyBirthdayMelody(customAudioUrl = '') {
     } catch (_) {}
   }
 
-  playHappyBirthdaySynth();
+  playHappyBirthdaySynth(minDurationSec);
 }
 
 function playSynthTone(ctx, { freq, dur, type = 'triangle', vol = 0.12, attack = 0.018, detune = 0 }) {
@@ -893,7 +966,7 @@ function playSynthTone(ctx, { freq, dur, type = 'triangle', vol = 0.12, attack =
   osc.stop(t + Math.max(0.18, dur) + 0.03);
 }
 
-function playHappyBirthdaySynth() {
+function playHappyBirthdaySynth(minDurationSec = 24) {
   if (!isSoundEnabled()) return;
   try {
     const ctx = getAudioContext();
@@ -916,12 +989,13 @@ function playHappyBirthdaySynth() {
     ];
 
     let offsetMs = 0;
+    const totalRounds = Math.max(2, Math.min(6, Math.ceil((Number(minDurationSec) || 24) / 11.8)));
 
-    // Chạy 2 vòng: Vòng 1 (ấm áp, hộp nhạc) -> Vòng 2 (bùng nổ, thêm quãng 8 lấp lánh + arpeggio)
-    [0, 1].forEach((round) => {
-      const octaveMult = round === 1 ? 1.0 : 1.0;
+    // Chạy nhiều vòng tự giãn theo thời lượng Thước phim: Vòng 0 (ấm áp) -> Vòng >= 1 (thêm quãng 8 lấp lánh + arpeggio)
+    for (let round = 0; round < totalRounds; round++) {
+      const isSparkleRound = round >= 1;
       verse.forEach(([baseFreq, durSec, chordKey]) => {
-        const freq = baseFreq * octaveMult;
+        const freq = baseFreq;
         const timer = setTimeout(() => {
           if (!isSoundEnabled()) return;
           try {
@@ -929,11 +1003,11 @@ function playHappyBirthdaySynth() {
             if (!c) return;
 
             // Giai điệu chính (Electric Piano ấm + detune nhẹ tạo độ dày stereo)
-            playSynthTone(c, { freq, dur: durSec * 1.35, type: 'triangle', vol: round === 1 ? 0.13 : 0.115 });
+            playSynthTone(c, { freq, dur: durSec * 1.35, type: 'triangle', vol: isSparkleRound ? 0.13 : 0.115 });
             playSynthTone(c, { freq, dur: durSec * 1.15, type: 'sine', vol: 0.06, detune: 5 });
 
-            // Vòng 2 thêm tiếng chuông pha lê quãng 8 cao (Music Box shimmer)
-            if (round === 1) {
+            // Từ vòng 2 trở đi thêm tiếng chuông pha lê quãng 8 cao (Music Box shimmer)
+            if (isSparkleRound) {
               playSynthTone(c, { freq: freq * 2, dur: durSec * 0.9, type: 'sine', vol: 0.035, attack: 0.008 });
             }
 
@@ -953,12 +1027,12 @@ function playHappyBirthdaySynth() {
                         freq: chFreq,
                         dur: durSec * 1.7,
                         type: 'sine',
-                        vol: round === 1 ? 0.036 : 0.028,
+                        vol: isSparkleRound ? 0.036 : 0.028,
                         attack: 0.02
                       });
                     }
                   } catch (_) {}
-                }, idx * (round === 1 ? 35 : 55));
+                }, idx * (isSparkleRound ? 35 : 55));
                 birthdayMelodyTimers.push(subTimer);
               });
             }
@@ -968,8 +1042,8 @@ function playHappyBirthdaySynth() {
         offsetMs += Math.round(durSec * 1000);
       });
 
-      // Khoảng nghỉ chuyển vòng 380ms + dạo chuông ngắn
-      if (round === 0) {
+      // Khoảng nghỉ chuyển vòng 420ms + dạo chuông ngắn giữa các vòng
+      if (round < totalRounds - 1) {
         const bridgeTimer = setTimeout(() => {
           if (!isSoundEnabled()) return;
           try {
@@ -986,7 +1060,7 @@ function playHappyBirthdaySynth() {
         birthdayMelodyTimers.push(bridgeTimer);
         offsetMs += 420;
       }
-    });
+    }
 
     // Kết thúc hoành tráng bằng hợp âm Cmaj9 ngân vang
     const finaleTimer = setTimeout(() => {

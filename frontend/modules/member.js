@@ -28,7 +28,7 @@ import {
 import { handleSearchDocs, renderMemberDocs, applyDocsFilter } from './member/memberDocs.js';
 import { handleFileSelected } from './member/memberSubmissions.js';
 import { paginate, renderPagination, resetPagination } from './pagination.js';
-import { getMemberVisualLab, getMemberQuiz, getGift } from './actions/loaders.js';
+import { getMemberVisualLab, getMemberQuiz, getGift, getMemberComics } from './actions/loaders.js';
 
 
 /**
@@ -243,7 +243,7 @@ export function initMemberView(silent = true, fetchApi = true) {
 
   // Tự động mở đúng tab theo URL Hash nếu có
   const currentHash = window.location.hash.replace('#', '');
-  const validTabs = ['dashboard', 'sessions', 'labs', 'docs'];
+  const validTabs = ['dashboard', 'sessions', 'labs', 'docs', 'comics'];
   const initialTab = validTabs.includes(currentHash) ? currentHash : 'dashboard';
   switchMemberTab(initialTab, false);
 
@@ -467,10 +467,10 @@ let _lastMemberTabIndex = -1;
 
 /**
  * Chuyển tab trong giao diện Thành viên kèm đồng bộ URL Hash
- * @param {'dashboard'|'sessions'|'labs'|'docs'} tab
+ * @param {'dashboard'|'sessions'|'labs'|'docs'|'comics'} tab
  */
 export function switchMemberTab(tab, updateHash = true) {
-  const tabs = ['dashboard', 'sessions', 'labs', 'docs'];
+  const tabs = ['dashboard', 'sessions', 'labs', 'docs', 'comics'];
   const targetTab = tabs.includes(tab) ? tab : 'dashboard';
   const nextIndex = tabs.indexOf(targetTab);
   const slideDir = _lastMemberTabIndex === -1 || _lastMemberTabIndex === nextIndex
@@ -545,6 +545,12 @@ export function switchMemberTab(tab, updateHash = true) {
 
   if (targetTab === 'docs') {
     ensureMemberDocsLoaded(false);
+  }
+
+  if (targetTab === 'comics') {
+    getMemberComics()
+      .then((m) => m.renderMemberComicsTab())
+      .catch(() => {});
   }
 }
 

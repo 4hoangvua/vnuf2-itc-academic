@@ -32,14 +32,67 @@ export function detectZaloEnvironment() {
   return { isZalo, isAndroid, isIOS };
 }
 
+const ZALO_TRACKING_PARAMS = [
+  'zarsrc',
+  'gidzl',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'fbclid'
+];
+
+/**
+ * Làm sạch URL trước khi đẩy từ Zalo sang Chrome/Safari hoặc Copy:
+ * - Gỡ tham số theo dõi Zalo tự chèn (zarsrc, gidzl, utm_*)
+ * - Chuyển #birthday-2512?invite=... thành ?room=birthday-2512&invite=... để tránh xung đột dấu # trong Android Intent
+ */
+export function sanitizeUrlForExternalBrowser(rawUrl) {
+  const fallback = (typeof window !== 'undefined' && window.location) ? window.location.href : '';
+  const target = String(rawUrl || fallback || '').trim();
+  if (!target) return '';
+
+  try {
+    const base = (typeof window !== 'undefined' && window.location) ? window.location.origin : 'https://localhost';
+    const urlObj = new URL(target, base);
+
+    ZALO_TRACKING_PARAMS.forEach((p) => urlObj.searchParams.delete(p));
+
+    const rawHash = String(urlObj.hash || '').replace(/^#\/?/, '');
+    if (rawHash) {
+      const [hashRoute, hashQuery = ''] = rawHash.split('?');
+      if (hashRoute.toLowerCase().replace(/\/+$/, '') === 'birthday-2512') {
+        urlObj.searchParams.set('room', 'birthday-2512');
+      }
+      if (hashQuery) {
+        const hParams = new URLSearchParams(hashQuery);
+        hParams.forEach((val, key) => {
+          if (!ZALO_TRACKING_PARAMS.includes(key) && !urlObj.searchParams.has(key)) {
+            urlObj.searchParams.set(key, val);
+          }
+        });
+      }
+      urlObj.hash = '';
+    }
+
+    return urlObj.toString();
+  } catch (_) {
+    return target.split('#')[0];
+  }
+}
+
 /**
  * Tạo URL Android Intent để ép mở bằng Chrome ngoài
  * @param {string} url 
  * @returns {string}
  */
 export function buildAndroidChromeIntent(url) {
-  const clean = (url || window.location.href).replace(/^https?:\/\//i, '');
-  return `intent://${clean}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end;`;
+  const safeUrl = sanitizeUrlForExternalBrowser(url);
+  const schemeMatch = safeUrl.match(/^(https?):\/\//i);
+  const scheme = schemeMatch ? schemeMatch[1].toLowerCase() : 'https';
+  const clean = safeUrl.replace(/^https?:\/\//i, '');
+  return `intent://${clean}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end;`;
 }
 
 /**
@@ -84,7 +137,7 @@ export function initZaloInAppNotice() {
 function renderZaloGuideBanner(isIOS) {
   if (document.getElementById('zalo-inapp-banner')) return;
 
-  const currentUrl = window.location.href;
+  const currentUrl = sanitizeUrlForExternalBrowser(window.location.href);
   const cleanUrl = currentUrl.replace(/^https?:\/\//i, '');
   const targetBrowserName = isIOS ? 'Safari' : 'Chrome';
 
@@ -173,7 +226,7 @@ function renderZaloGuideBanner(isIOS) {
  * Xử lý khi người dùng bấm sao chép link trang để dán vào Safari/Chrome
  */
 export async function handleCopyZaloLink() {
-  const url = window.location.href;
+  const url = sanitizeUrlForExternalBrowser(window.location.href);
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(url);

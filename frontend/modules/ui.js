@@ -28,6 +28,7 @@ export {
   formatForDateTimeLocal,
   normalizeDateTimeToVN,
   initHorizontalDragScroll,
+  copyTextToClipboard,
   $,
   $$
 } from '../utils/dom.js';

@@ -85,6 +85,17 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   filter: drop-shadow(0 1px 3px rgba(217, 119, 6, 0.45));
 }
 
+html[data-campaign-theme="birthday-2512"] #btn-auth-birthday-guest-entry {
+  background: var(--bday-amber-soft);
+  border-color: var(--bday-border);
+  color: var(--bday-amber);
+}
+
+html[data-campaign-theme="birthday-2512"] #modal-birthday-guest-login .bht-card {
+  border-color: var(--bday-border);
+  box-shadow: 0 24px 48px -12px rgba(28, 16, 3, 0.35), 0 0 0 1px var(--bday-amber-soft);
+}
+
 /* 2. BANNER SINH NHẬT 25/12 & BADGE LIVE */
 .bday-banner {
   background-image: var(--bday-surface-tint);
@@ -403,44 +414,88 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   transition: background 500ms ease;
 }
 
-/* 5.1. Phong bì bay vòng cung nổi bật trên Màn Chiếu khi có Member gửi thư (4.8s) */
-.bday-flying-letter {
+/* 5.1. Stack thông báo gửi thư & thắp nến ở giữa mép phải (Flex Column — TUYỆT ĐỐI KHÔNG ĐÈ NHAU) */
+.bday-flying-stack {
   position: absolute;
-  right: 20px;
-  max-width: min(360px, calc(100% - 40px));
+  top: 50%;
+  right: 14px;
+  transform: translate3d(0, -50%, 0);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(330px, calc(100% - 28px));
+  max-height: 220px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bday-flying-letter {
+  position: relative;
+  width: 100%;
+  max-width: 330px;
   pointer-events: none;
   will-change: transform, opacity;
-  animation: bday-letter-glide 4.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: bday-letter-glide 4.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes bday-letter-glide {
   0% {
-    transform: translate3d(115%, 36px, 0) scale(0.78) rotate(8deg);
+    transform: translate3d(110%, 8px, 0) scale(0.92);
     opacity: 0;
   }
-  14% {
-    transform: translate3d(-12px, -8px, 0) scale(1.03) rotate(-1.6deg);
+  12% {
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
   }
-  22% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-    opacity: 1;
-  }
-  82% {
-    transform: translate3d(-10px, -10px, 0) scale(1) rotate(-0.8deg);
+  84% {
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
   }
   100% {
-    transform: translate3d(-34px, -42px, 0) scale(0.92) rotate(-3deg);
+    transform: translate3d(18px, -10px, 0) scale(0.96);
     opacity: 0;
   }
 }
 
 .bday-flying-letter-card {
   position: relative;
-  background: linear-gradient(135deg, rgba(28, 36, 32, 0.96) 0%, rgba(44, 29, 14, 0.96) 100%);
-  border: 1px solid rgba(251, 191, 36, 0.65);
-  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.72), 0 0 24px rgba(245, 158, 11, 0.25);
+  background: linear-gradient(135deg, rgba(28, 36, 32, 0.94) 0%, rgba(44, 29, 14, 0.94) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.7), 0 0 16px rgba(245, 158, 11, 0.18);
+}
+
+/* Phiên bản nhỏ gọn cho thông báo thắp nến — dùng chung stack góc trên-phải, không che bánh */
+.bday-flying-letter.is-compact {
+  max-width: 250px;
+  animation: bday-letter-glide-compact 2.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bday-flying-letter-card.is-compact {
+  background: rgba(12, 18, 16, 0.86);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+}
+
+@keyframes bday-letter-glide-compact {
+  0% {
+    transform: translate3d(110%, 6px, 0) scale(0.94);
+    opacity: 0;
+  }
+  14% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(14px, -8px, 0) scale(0.96);
+    opacity: 0;
+  }
 }
 
 .bday-wax-seal {
@@ -672,6 +727,7 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   position: fixed;
   inset: 0;
   z-index: 95;
+  color: #FEF3C7;
   background:
     radial-gradient(ellipse 75% 65% at 50% 45%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
     radial-gradient(circle at 18% 82%, rgba(16, 185, 129, 0.10) 0%, transparent 45%),
@@ -941,7 +997,7 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
 }
 
 .bday-hold-btn-fill.is-blow {
-  background: linear-gradient(90deg, rgba(14, 165, 233, 0.45) 0%, rgba(245, 158, 11, 0.6) 100%);
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .bday-hold-btn-label {
@@ -1124,6 +1180,129 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   }
 }
 
+.bday-member-spotlight-pop.bday-member-spotlight-pop-mini {
+  top: 66px;
+  left: auto;
+  right: 12px;
+  bottom: auto;
+  width: auto;
+  max-width: min(86vw, 290px);
+  transform: none;
+  background: #FDF8EE;
+  color: #29211A;
+  border: 1.5px solid rgba(217, 119, 6, 0.78);
+  border-radius: 9999px;
+  padding: 6px 10px 6px 12px;
+  box-shadow:
+    0 12px 30px -6px rgba(0, 0, 0, 0.72),
+    0 0 0 2px rgba(245, 158, 11, 0.22);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: bday-spotlight-mini-in 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bday-spotlight-mini-in {
+  0% { opacity: 0; transform: translate3d(18px, -8px, 0) scale(0.92); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.bday-mini-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #E11D48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2);
+  flex-shrink: 0;
+}
+
+.bday-mini-pill-text {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #881337;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  max-width: 145px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bday-mini-pill-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400E;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.bday-mini-pill-btn:active {
+  transform: scale(0.92);
+}
+
+.bday-mini-pill-btn.is-expand {
+  background: #29211A;
+  color: #FDF8EE;
+  border-color: #29211A;
+}
+
+/* Tối ưu Mobile cho form gửi lời chúc & thổi nến ghi điều ước (chống iOS auto-zoom & tăng vùng chạm) */
+@media (max-width: 639px) {
+  .bday-mobile-input {
+    font-size: 16px !important;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 12px;
+  }
+
+  .bday-mobile-textarea {
+    font-size: 16px !important;
+    min-height: 108px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    line-height: 1.45;
+  }
+
+  .bday-mobile-preset-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .bday-mobile-preset-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bday-mobile-preset-chip {
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .bday-mobile-blow-btn {
+    min-height: 54px;
+    font-size: 15px;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px -8px rgba(180, 83, 9, 0.5);
+  }
+}
+
 @keyframes bday-spotlight-pop-mobile {
   0% { opacity: 0; transform: translate3d(-50%, -20px, 0) scale(0.94); }
   100% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
@@ -1182,12 +1361,15 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   100% { transform: translate3d(0, -7px, 0) rotate(calc(var(--ptilt, -3deg) + 2deg)); }
 }
 
-.bday-shimmer-gold {
-  background: linear-gradient(110deg, #FDE68A 0%, #F59E0B 35%, #FFFBEB 50%, #F59E0B 65%, #FDE68A 100%);
+.bday-shimmer-gold,
+.bday-cinema-fullscreen .bday-shimmer-gold {
+  background: linear-gradient(110deg, #FDE68A 0%, #FBBF24 35%, #FFFBEB 50%, #FBBF24 65%, #FDE68A 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 4px 18px rgba(251, 191, 36, 0.35));
   animation: bday-gold-shine 3.4s linear infinite;
 }
 
@@ -1227,10 +1409,6 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
 
 .bday-spotlight-side-panel {
   animation: bday-backdrop-in 240ms ease-out forwards;
-}
-
-.bday-live-wish-card {
-  will-change: transform, opacity;
 }
 
 /* Chế độ Tập Trung Bước 2 (Thắp Nến): ẩn Top/Bottom bar & góc máy, rê chuột vào mép trên/dưới sẽ trượt hiện */
@@ -1278,6 +1456,32 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   opacity: 1;
 }
 
+/* 5.10. CHẾ ĐỘ GIƠ NẾN HỘI TRƯỜNG TOÀN MÀN HÌNH (MEMBER MOBILE) */
+.bday-candle-wave-screen {
+  background:
+    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--wave-glow, #FDE68A) 38%, transparent) 0%, color-mix(in srgb, var(--wave-wax, #F59E0B) 18%, #0A0D0C) 48%, #050708 100%);
+  animation: bday-backdrop-in 260ms ease-out forwards;
+}
+
+.bday-candle-wave-halo {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: min(82vw, 440px);
+  height: min(82vw, 440px);
+  border-radius: 9999px;
+  transform: translate3d(-50%, -50%, 0);
+  background: radial-gradient(circle, color-mix(in srgb, var(--wave-glow, #FDE68A) 55%, transparent) 0%, color-mix(in srgb, var(--wave-wax, #F59E0B) 22%, transparent) 48%, transparent 72%);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bday-wave-breathe 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes bday-wave-breathe {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.92); opacity: 0.72; }
+  100% { transform: translate3d(-50%, -50%, 0) scale(1.12); opacity: 1; }
+}
+
 /* 6. TÔN TRỌNG PREFERS-REDUCED-MOTION */
 @media (prefers-reduced-motion: reduce) {
   .bday-live-dot::after,
@@ -1292,7 +1496,6 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   .bday-member-send-envelope,
   .bday-spotlight-backdrop,
   .bday-spotlight-side-panel,
-  .bday-live-wish-card,
   .bday-spotlight-beam,
   .bday-letter-quote-reveal,
   .bday-envelope-modal-card,
@@ -1323,7 +1526,9 @@ html[data-campaign-theme="birthday-2512"] .js-campaign-corner-flower {
   .bday-cinema-polaroid,
   .bday-shimmer-gold,
   .bday-cake-tier,
-  .bday-tree-leaf-glow {
+  .bday-tree-leaf-glow,
+  .bday-candle-wave-screen,
+  .bday-candle-wave-halo {
     animation: none !important;
     transition: none !important;
   }

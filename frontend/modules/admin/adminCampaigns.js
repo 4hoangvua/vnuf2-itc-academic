@@ -16,11 +16,13 @@ import {
   getPrivilegeBoxConfig,
   savePrivilegeBoxConfig,
   updateMemberGiftStatus,
-  grantMemberGift
+  grantMemberGift,
+  isDevMode,
+  isMockMode
 } from '../../services/api.js';
 import { appState } from '../store.js';
 import { showToast, setButtonLoading } from '../ui.js';
-import { escapeHTML, sanitizeUrl } from '../../utils/dom.js';
+import { escapeHTML, sanitizeUrl, copyTextToClipboard } from '../../utils/dom.js';
 import { renderAdminCampaignTabContent } from '../templates/campaignTemplates.js';
 import { renderAdminCampaignSelector, syncCornerFlower } from '../gift2010.js';
 import { renderCampaignTabSkeleton } from '../skeleton.js';
@@ -141,6 +143,7 @@ export let adminCampaignActiveSubTab = 'gifts';
 export let adminPrivilegeBoxConfig = null;
 export let adminGiftFilterStatus = 'ALL';
 export let adminGiftSearchKeyword = '';
+export let adminBirthdayGuestInvites = [];
 
 // Bản đồ lưu trữ tập hợp MSSV được chọn gửi email theo từng chiến dịch: { [campaignId]: Set<mssv> }
 export const adminRecipientSelectionMap = {};
@@ -234,12 +237,13 @@ export async function loadAdminCampaigns(force = false) {
     adminCampaignsList = DEFAULT_FALLBACK_CAMPAIGNS;
   }
 
-  // Tải danh sách quà tặng đã nhận của thành viên (Member Gift Claims), cấu hình Kho quà & trạng thái Phòng Live 25/12
+  // Tải danh sách quà tặng đã nhận của thành viên (Member Gift Claims), cấu hình Kho quà, Phòng Live 25/12 & Mã mời khách
   try {
-    const [giftsRes, boxCfgRes, bdayLiveRes] = await Promise.all([
+    const [giftsRes, boxCfgRes, bdayLiveRes, guestInvRes] = await Promise.all([
       callApi('getMemberGifts', { all: true }, { skipCache: force }),
       getPrivilegeBoxConfig({ skipCache: force }),
-      callApi('getBirthdayLiveState', {}, { skipCache: force }).catch(() => null)
+      callApi('getBirthdayLiveState', {}, { skipCache: force }).catch(() => null),
+      callApi('adminGetGuestInvites', { campaign_id: 'BIRTHDAY_2512' }, { skipCache: force }).catch(() => null)
     ]);
     if (giftsRes && giftsRes.success && Array.isArray(giftsRes.data)) {
       adminMemberGiftsList = giftsRes.data;
@@ -250,6 +254,9 @@ export async function loadAdminCampaigns(force = false) {
     }
     if (bdayLiveRes && bdayLiveRes.success && bdayLiveRes.data) {
       appState.birthdayLiveState = bdayLiveRes.data;
+    }
+    if (guestInvRes && guestInvRes.success && Array.isArray(guestInvRes.data)) {
+      adminBirthdayGuestInvites = guestInvRes.data;
     }
   } catch (err) {
     console.warn('Không thể tải danh sách member gifts / cấu hình kho quà:', err);
@@ -316,7 +323,8 @@ export function renderAdminCampaignsView() {
     privilegeBoxConfig: adminPrivilegeBoxConfig,
     giftFilterStatus: adminGiftFilterStatus,
     giftSearchKeyword: adminGiftSearchKeyword,
-    birthdayLiveState: appState.birthdayLiveState || null
+    birthdayLiveState: appState.birthdayLiveState || null,
+    birthdayGuestInvites: adminBirthdayGuestInvites
   });
 
   // Tự động gắn sự kiện input để Live Preview / Tìm kiếm phản hồi theo thời gian thực
@@ -346,6 +354,17 @@ export function renderAdminCampaignsView() {
  * @param {string} campaignId ID chiến dịch hoặc 'NONE'
  * @param {HTMLElement} [triggerBtn] Nút bấm được click
  */
+function syncAppStateActiveCampaign(campaignId) {
+  if (!campaignId || campaignId === 'NONE') {
+    appState.activeCampaign = null;
+    return;
+  }
+  const matched = adminCampaignsList.find(c => c.campaign_id === campaignId);
+  appState.activeCampaign = matched
+    ? { ...matched, is_active: true }
+    : { campaign_id: campaignId, is_active: true };
+}
+
 export async function handleSwitchAdminCampaign(campaignId, triggerBtn = null) {
   if (!campaignId) return;
 
@@ -368,6 +387,7 @@ export async function handleSwitchAdminCampaign(campaignId, triggerBtn = null) {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('bht_active_campaign', campaignId);
       }
+      syncAppStateActiveCampaign(campaignId);
       broadcastDataSync('activeCampaign');
       syncCornerFlower();
       showToast(res.message || `Đã kích hoạt sự kiện "${campaignId}" thành công!`, 'success');
@@ -405,6 +425,7 @@ export async function handleSelectAdminCampaign(campaignId, triggerBtn = null) {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('bht_active_campaign', 'NONE');
         }
+        syncAppStateActiveCampaign('NONE');
         broadcastDataSync('activeCampaign');
         syncCornerFlower();
         showToast('Đã tắt sự kiện! Giao diện cổng trở về chế độ tiêu chuẩn.', 'success');
@@ -492,6 +513,7 @@ export async function handleSaveCampaignSchedule(campaignId, triggerBtn = null) 
           : { ...c, is_active: false }
       );
 
+      syncAppStateActiveCampaign(targetId);
       broadcastDataSync('activeCampaign');
       syncCornerFlower();
       showToast(`Đã kích hoạt và lưu lịch trình sự kiện "${targetId}" thành công!`, 'success');
@@ -894,5 +916,170 @@ export async function handleAdminGrantMemberGift(triggerBtn = null) {
     showToast('Lỗi cấp tặng quà: ' + (err.message || err.toString()), 'error');
   } finally {
     if (btn) setButtonLoading(btn, false);
+  }
+}
+
+// ====================================================================
+// QUẢN LÝ MÃ MỜI THẦY CÔ & KHÁCH MỜI 25/12 (TRACK B)
+// ====================================================================
+
+function buildGuestInviteUrl(code) {
+  const params = new URLSearchParams();
+  params.set('room', 'birthday-2512');
+  params.set('invite', String(code || '').trim().toUpperCase());
+  if (isDevMode()) params.set('dev', '1');
+  if (isMockMode()) params.set('mock', '1');
+  if (typeof window === 'undefined' || !window.location) return `?${params.toString()}`;
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}?${params.toString()}`;
+}
+
+export async function handleAdminCreateGuestInvite(formEl) {
+  const mode = String((formEl?.querySelector('#guest-invite-mode')?.value) || 'personal_teacher');
+  const fullName = String((formEl?.querySelector('#guest-invite-name')?.value) || '').trim();
+  const guestTitle = String((formEl?.querySelector('#guest-invite-title')?.value) || 'Khách mời').trim();
+  const orgOrLimit = String((formEl?.querySelector('#guest-invite-org')?.value) || '').trim();
+  if (!fullName) {
+    showToast('Vui lòng nhập Họ tên / Nhãn cho mã mời.', 'warning');
+    return;
+  }
+
+  const isMulti = mode === 'walkin_multi';
+  const parsedLimit = isMulti ? parseInt(orgOrLimit, 10) : 1;
+  const maxUses = isMulti ? (Number.isFinite(parsedLimit) && parsedLimit >= 2 ? parsedLimit : 30) : 1;
+  const organization = isMulti && /^\d+$/.test(orgOrLimit) ? '' : orgOrLimit;
+  const participantRole = mode === 'personal_teacher' ? 'teacher' : 'guest';
+
+  const btn = document.getElementById('btn-create-guest-invite');
+  if (btn) setButtonLoading(btn, true);
+  try {
+    const res = await callApi('adminCreateGuestInvite', {
+      campaign_id: 'BIRTHDAY_2512',
+      full_name: fullName,
+      guest_title: guestTitle,
+      organization,
+      participant_role: participantRole,
+      is_multi_use: isMulti,
+      max_uses: maxUses
+    }, { skipCache: true });
+    if (res && res.success && res.data) {
+      adminBirthdayGuestInvites = [res.data, ...adminBirthdayGuestInvites];
+      showToast(res.message || 'Đã tạo mã mời thành công!', 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể tạo mã mời.', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi tạo mã mời: ' + (err.message || err.toString()), 'error');
+  } finally {
+    if (btn) setButtonLoading(btn, false);
+  }
+}
+
+export async function handleAdminCopyGuestInviteLink(code) {
+  const url = buildGuestInviteUrl(code);
+  const ok = await copyTextToClipboard(url);
+  if (ok) {
+    showToast(`Đã copy link mời riêng (${code})!`, 'success');
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
+    window.prompt('Copy link mời riêng bên dưới:', url);
+  } else {
+    showToast(`Link mời: ${url}`, 'info');
+  }
+}
+
+export async function handleAdminShowGuestInviteQr(code, name = '', title = '') {
+  const url = buildGuestInviteUrl(code);
+  const { renderQrCodeSvg } = await import('../birthday2512Svg.js');
+  const qrSvg = renderQrCodeSvg(url, 220);
+
+  let modal = document.getElementById('modal-admin-guest-qr');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modal-admin-guest-qr';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm';
+    document.body.appendChild(modal);
+  }
+  modal.classList.remove('hidden');
+  modal.innerHTML = `
+    <div class="bht-card bg-surface border border-hairline rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 border-b border-hairline pb-3">
+        <div class="text-left">
+          <span class="bht-badge-mono text-[10px] text-amber-600 dark:text-amber-400">QR MỜI CÁ NHÂN · 25/12</span>
+          <h4 class="text-sm font-bold text-ink mt-0.5">${escapeHTML(title ? `${title} · ${name}` : (name || 'Khách mời 25/12'))}</h4>
+        </div>
+        <button type="button" data-action="close-admin-guest-qr-modal" class="w-8 h-8 rounded-full hover:bg-subtle text-ink-muted flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="inline-block p-3 bg-white rounded-2xl border border-hairline shadow-sm">${qrSvg}</div>
+      <div class="space-y-1">
+        <p class="font-mono text-sm font-bold text-ink select-all">${escapeHTML(code)}</p>
+        <p class="text-[11px] text-ink-muted break-all">${escapeHTML(url)}</p>
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" data-action="admin-copy-guest-invite" data-code="${escapeHTML(code)}" class="bht-btn bht-btn-primary flex-1 text-xs py-2.5 font-bold">
+          <i class="fa-regular fa-copy mr-1.5"></i>Copy Link mời
+        </button>
+        <button type="button" data-action="close-admin-guest-qr-modal" class="bht-btn bht-btn-secondary text-xs px-4 py-2.5">Đóng</button>
+      </div>
+    </div>
+  `;
+}
+
+export function closeAdminGuestQrModal() {
+  const modal = document.getElementById('modal-admin-guest-qr');
+  if (modal) modal.classList.add('hidden');
+}
+
+export async function handleAdminRegenerateGuestInvite(id, btnEl) {
+  if (!confirm('Đổi sang mã mời mới? Mã cũ sẽ lập tức mất hiệu lực.')) return;
+  if (btnEl) setButtonLoading(btnEl, true);
+  try {
+    const res = await callApi('adminRegenerateGuestInvite', { id: Number(id), campaign_id: 'BIRTHDAY_2512' }, { skipCache: true });
+    if (res && res.success && res.data) {
+      adminBirthdayGuestInvites = adminBirthdayGuestInvites.map((r) => (Number(r.id) === Number(id) ? { ...r, ...res.data } : r));
+      showToast(res.message || 'Đã cấp lại mã mời mới!', 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể đổi mã mời.', 'error');
+    }
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
+  }
+}
+
+export async function handleAdminToggleRevokeGuestInvite(id, btnEl) {
+  if (btnEl) setButtonLoading(btnEl, true);
+  try {
+    const res = await callApi('adminToggleRevokeGuestInvite', { id: Number(id), campaign_id: 'BIRTHDAY_2512' }, { skipCache: true });
+    if (res && res.success && res.data) {
+      adminBirthdayGuestInvites = adminBirthdayGuestInvites.map((r) => (Number(r.id) === Number(id) ? { ...r, ...res.data } : r));
+      showToast(res.message || 'Đã cập nhật trạng thái mã mời.', 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể cập nhật mã mời.', 'error');
+    }
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
+  }
+}
+
+export async function handleAdminDeleteGuestInvite(id, btnEl) {
+  if (!confirm('Xóa hẳn mã mời này và lời chúc gắn với nó (nếu có)?')) return;
+  if (btnEl) setButtonLoading(btnEl, true);
+  try {
+    const res = await callApi('adminDeleteGuestInvite', { id: Number(id), campaign_id: 'BIRTHDAY_2512' }, { skipCache: true });
+    if (res && res.success) {
+      adminBirthdayGuestInvites = adminBirthdayGuestInvites.filter((r) => Number(r.id) !== Number(id));
+      showToast(res.message || 'Đã xóa mã mời.', 'success');
+      renderAdminCampaignsView();
+    } else {
+      showToast((res && res.message) || 'Không thể xóa mã mời.', 'error');
+    }
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
   }
 }

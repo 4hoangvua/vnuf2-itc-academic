@@ -80,6 +80,19 @@
           <span class="truncate sidebar-text">Kho học liệu & Slide</span>
         </div>
       </button>
+
+      <button 
+        data-action="switch-member-tab"
+        data-tab="comics"
+        id="tab-btn-comics" 
+        class="bht-nav-item justify-between"
+        title="Truyện tranh Học thuật"
+      >
+        <div class="flex items-center gap-2.5 truncate sidebar-nav-content">
+          <i class="fa-solid fa-book-open-reader w-4 text-center text-ink-muted shrink-0"></i>
+          <span class="truncate sidebar-text">Truyện tranh</span>
+        </div>
+      </button>
     </nav>
 
     <!-- Nút Quay lại Cổng Quản Trị (Chỉ hiển thị khi Admin đang ở chế độ xem thử nghiệm) -->
@@ -187,7 +200,7 @@
   </header>
 
   <!-- ==================== BOTTOM TAB BAR (MOBILE < 768px) ==================== -->
-  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-4 px-1.5">
+  <nav class="bht-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-hairline grid grid-cols-5 px-1">
     <button 
       data-action="switch-member-tab"
       data-tab="dashboard"
@@ -224,6 +237,15 @@
     >
       <i class="fa-solid fa-book-bookmark text-base"></i>
       <span class="text-[11px]">Học liệu</span>
+    </button>
+    <button 
+      data-action="switch-member-tab"
+      data-tab="comics"
+      class="bht-mobile-nav-btn flex flex-col items-center justify-center gap-1 py-1 text-xs text-ink-muted hover:text-ink font-medium transition-colors"
+      data-mobile-tab="comics"
+    >
+      <i class="fa-solid fa-book-open-reader text-base"></i>
+      <span class="text-[11px]">Truyện</span>
     </button>
   </nav>
 
@@ -793,6 +815,11 @@
         <!-- Rendered dynamically via JavaScript -->
       </div>
       <div id="member-docs-pagination"></div>
+    </section>
+
+    <!-- ==================== TAB 5: TRUYỆN TRANH HỌC THUẬT ==================== -->
+    <section id="member-tab-comics" class="hidden space-y-5">
+      <div id="member-comics-root" class="space-y-5"></div>
     </section>
 
   </main>

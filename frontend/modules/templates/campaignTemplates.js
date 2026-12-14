@@ -141,6 +141,112 @@ function renderBirthdayLiveAdminControlBlock(birthdayLiveState = null) {
  * @param {Object} data Dữ liệu sự kiện, thành viên và cấu hình (Supabase v2.2 snake_case)
  * @returns {string} Chuỗi HTML
  */
+function renderBirthdayGuestInvitesBlock(guestInvites = []) {
+  const list = Array.isArray(guestInvites) ? guestInvites : [];
+  const rowsHtml = list.length === 0
+    ? '<p class="text-xs text-ink-muted py-3 text-center">Chưa có mã mời nào. Hãy tạo mã riêng cho Thầy Cô hoặc mã phát sinh cho khách vãng lai.</p>'
+    : list.map((inv) => {
+        const isMulti = Boolean(inv.is_multi_use);
+        const isRevoked = Boolean(inv.is_revoked);
+        const isTeacher = inv.participant_role === 'teacher';
+        const used = Number(inv.used_count || 0);
+        const max = Number(inv.max_uses || 1);
+        const modeBadge = isMulti
+          ? `<span class="bht-badge bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">Phát sinh (${used}/${max})</span>`
+          : `<span class="bht-badge ${isTeacher ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'} text-[10px]">${escapeHTML(inv.guest_title || 'Khách mời')}</span>`;
+        const statusBadge = isRevoked
+          ? '<span class="bht-badge bg-err/15 text-err text-[10px]">Đã thu hồi</span>'
+          : (used > 0
+            ? '<span class="bht-badge bg-ok/15 text-ok text-[10px]">Đã tham gia</span>'
+            : '<span class="bht-badge bg-subtle text-ink-muted text-[10px]">Chưa vào</span>');
+
+        return `
+          <div class="p-3 rounded-xl border ${isRevoked ? 'border-err/30 bg-err/5 opacity-75' : 'border-hairline bg-canvas/50'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <code class="px-2 py-0.5 rounded bg-surface border border-hairline font-mono text-xs font-bold text-ink select-all">${escapeHTML(inv.invite_code)}</code>
+                ${modeBadge}
+                ${statusBadge}
+              </div>
+              <p class="text-xs font-semibold text-ink truncate">
+                ${escapeHTML(inv.full_name || 'Khách mời')}
+                ${inv.organization ? `<span class="font-normal text-ink-muted"> · ${escapeHTML(inv.organization)}</span>` : ''}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" data-action="admin-copy-guest-invite" data-code="${escapeHTML(inv.invite_code)}" class="bht-btn bht-btn-secondary bht-btn-xs text-[11px] px-2.5 py-1" title="Copy link mời riêng">
+                <i class="fa-regular fa-copy mr-1"></i>Link
+              </button>
+              <button type="button" data-action="admin-qr-guest-invite" data-code="${escapeHTML(inv.invite_code)}" data-name="${escapeHTML(inv.full_name || '')}" data-title="${escapeHTML(inv.guest_title || '')}" class="bht-btn bht-btn-secondary bht-btn-xs text-[11px] px-2.5 py-1" title="Xem mã QR riêng">
+                <i class="fa-solid fa-qrcode mr-1"></i>QR
+              </button>
+              <button type="button" data-action="admin-regen-guest-invite" data-id="${escapeHTML(String(inv.id))}" class="bht-btn bht-btn-secondary bht-btn-xs text-[11px] px-2 py-1" title="Đổi mã mới nếu lỡ lộ">
+                <i class="fa-solid fa-rotate"></i>
+              </button>
+              <button type="button" data-action="admin-revoke-guest-invite" data-id="${escapeHTML(String(inv.id))}" class="bht-btn bht-btn-secondary bht-btn-xs text-[11px] px-2 py-1 ${isRevoked ? 'text-ok' : 'text-warn'}" title="${isRevoked ? 'Mở lại mã' : 'Thu hồi mã'}">
+                <i class="fa-solid ${isRevoked ? 'fa-unlock' : 'fa-ban'}"></i>
+              </button>
+              <button type="button" data-action="admin-delete-guest-invite" data-id="${escapeHTML(String(inv.id))}" class="bht-btn bht-btn-secondary bht-btn-xs text-[11px] px-2 py-1 text-err" title="Xóa mã mời">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+  return `
+    <div class="bht-card p-5 bg-surface border border-hairline rounded-2xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-hairline">
+        <div>
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-user-tie text-amber-600 dark:text-amber-400"></i>
+            <h4 class="font-bold text-sm text-ink uppercase tracking-wider">Mã Mời Thầy Cô &amp; Khách Mời 25/12 (${list.length})</h4>
+          </div>
+          <p class="text-[11px] text-ink-muted mt-0.5">Mã được bảo mật ở máy chủ (chỉ Admin xem được). Tạo mã riêng 1-1 cho Thầy Cô hoặc mã phát sinh cho khách vãng lai.</p>
+        </div>
+      </div>
+
+      <form id="form-admin-create-guest-invite" data-action="admin-create-guest-invite" novalidate class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-subtle/60 p-3.5 rounded-xl border border-hairline">
+        <div class="sm:col-span-3">
+          <label for="guest-invite-mode" class="bht-label text-[11px]">Loại mã mời</label>
+          <select id="guest-invite-mode" class="bht-select text-xs h-9">
+            <option value="personal_teacher">Thầy / Cô (1-1)</option>
+            <option value="personal_guest">Khách mời (1-1)</option>
+            <option value="walkin_multi">Khách phát sinh (nhiều người)</option>
+          </select>
+        </div>
+        <div class="sm:col-span-3">
+          <label for="guest-invite-name" class="bht-label text-[11px]">Họ tên / Nhãn mã</label>
+          <input type="text" id="guest-invite-name" required maxlength="80" placeholder="VD: Cô Nguyễn Thị A" class="bht-input text-xs h-9">
+        </div>
+        <div class="sm:col-span-2">
+          <label for="guest-invite-title" class="bht-label text-[11px]">Danh xưng</label>
+          <select id="guest-invite-title" class="bht-select text-xs h-9">
+            <option value="Thầy">Thầy</option>
+            <option value="Cô">Cô</option>
+            <option value="Giảng viên">Giảng viên</option>
+            <option value="Khách mời" selected>Khách mời</option>
+            <option value="Cựu thành viên">Cựu thành viên</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="guest-invite-org" class="bht-label text-[11px]">Đơn vị / Lượt tối đa</label>
+          <input type="text" id="guest-invite-org" maxlength="80" placeholder="Khoa CNTT (hoặc 30)" class="bht-input text-xs h-9">
+        </div>
+        <div class="sm:col-span-2">
+          <button type="submit" id="btn-create-guest-invite" class="bht-btn bht-btn-primary text-xs w-full h-9 justify-center font-bold">
+            <i class="fa-solid fa-plus mr-1"></i>Tạo mã
+          </button>
+        </div>
+      </form>
+
+      <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+        ${rowsHtml}
+      </div>
+    </div>
+  `;
+}
+
 export function renderAdminCampaignTabContent(data = {}) {
   const {
     campaigns = [],
@@ -154,7 +260,8 @@ export function renderAdminCampaignTabContent(data = {}) {
     privilegeBoxConfig = null,
     giftFilterStatus = 'ALL',
     giftSearchKeyword = '',
-    birthdayLiveState = null
+    birthdayLiveState = null,
+    birthdayGuestInvites = []
   } = data;
 
   const normalizedCampaigns = (campaigns || []).map(normalizeCampaignView);
@@ -393,6 +500,7 @@ Ban Học Thuật - CLB Tin Học VNUF2`;
       </div>
 
       ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? renderBirthdayLiveAdminControlBlock(birthdayLiveState) : ''}
+      ${currentCamp.campaign_id === 'BIRTHDAY_2512' ? renderBirthdayGuestInvitesBlock(birthdayGuestInvites) : ''}
 
       <!-- 3. KHUNG LẬP LỊCH & BỘ SOẠN THẢO THƯ (SCHEDULER & EMAIL STUDIO) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -2,7 +2,7 @@
 // ACTION REGISTRY: CỔNG QUẢN TRỊ VIÊN (ADMIN PORTAL & PROJECTOR)
 // ====================================================================
 
-import { getAdmin, getAdminCampaigns, getAdminQuiz, getProjector, getBirthdayProjector } from './loaders.js';
+import { getAdmin, getAdminCampaigns, getAdminQuiz, getProjector, getBirthdayProjector, getAdminComics } from './loaders.js';
 
 export const ADMIN_ACTIONS = {
   'refresh-admin-data': () => getAdmin().then(a => a.refreshAdminData()),
@@ -121,7 +121,33 @@ export const ADMIN_ACTIONS = {
   'projector-replay-reel': () => getBirthdayProjector().then(p => p.replayProjectorReel()),
   'projector-close-reel': () => getBirthdayProjector().then(p => p.closeProjectorReel()),
   'projector-toggle-dry-run': () => getBirthdayProjector().then(p => p.toggleProjectorDryRun()),
-  'projector-export-poster': (el) => getBirthdayProjector().then(p => p.exportProjectorPosterPng(el))
+  'projector-toggle-gallery': () => getBirthdayProjector().then(p => p.toggleProjectorGalleryModal()),
+  'projector-gallery-move': (el, ev, ds) => getBirthdayProjector().then(p => p.moveProjectorGalleryPhoto(ds.id, ds.dir)),
+  'projector-gallery-delete': (el, ev, ds) => getBirthdayProjector().then(p => p.deleteProjectorGalleryPhoto(ds.id)),
+  'projector-gallery-reset': () => getBirthdayProjector().then(p => p.resetProjectorGalleryToDefault()),
+  'projector-export-poster': (el) => getBirthdayProjector().then(p => p.exportProjectorPosterPng(el)),
+  'admin-copy-guest-invite': (el, ev, ds) => getAdminCampaigns().then(m => m.handleAdminCopyGuestInviteLink(ds.code)),
+  'admin-qr-guest-invite': (el, ev, ds) => getAdminCampaigns().then(m => m.handleAdminShowGuestInviteQr(ds.code, ds.name, ds.title)),
+  'admin-regen-guest-invite': (el, ev, ds) => getAdminCampaigns().then(m => m.handleAdminRegenerateGuestInvite(ds.id, el)),
+  'admin-revoke-guest-invite': (el, ev, ds) => getAdminCampaigns().then(m => m.handleAdminToggleRevokeGuestInvite(ds.id, el)),
+  'admin-delete-guest-invite': (el, ev, ds) => getAdminCampaigns().then(m => m.handleAdminDeleteGuestInvite(ds.id, el)),
+  'close-admin-guest-qr-modal': () => getAdminCampaigns().then(m => m.closeAdminGuestQrModal()),
+
+  // --- QUẢN TRỊ TRUYỆN TRANH HỌC THUẬT (ADMIN COMICS) ---
+  'admin-refresh-comics': () => getAdminComics().then(m => m.initAdminComicsTab(true)),
+  'admin-select-comic-series': (el, ev, ds) => getAdminComics().then(m => m.adminSelectComicSeries(ds.id)),
+  'admin-open-series-modal': (el, ev, ds) => getAdminComics().then(m => m.adminOpenSeriesModal(ds.id || null)),
+  'admin-close-series-modal': () => getAdminComics().then(m => m.adminCloseSeriesModal()),
+  'admin-delete-comic-series': (el, ev, ds) => getAdminComics().then(m => m.adminDeleteComicSeries(ds.id)),
+  'admin-open-chapter-modal': (el, ev, ds) => getAdminComics().then(m => m.adminOpenChapterModal(ds.id || null, ds.seriesId || null)),
+  'admin-close-chapter-modal': () => getAdminComics().then(m => m.adminCloseChapterModal()),
+  'admin-switch-comic-source': (el, ev, ds) => getAdminComics().then(m => m.adminSwitchChapterSourceType(ds.sourceType)),
+  'admin-scan-comic-folder': () => getAdminComics().then(m => m.adminScanComicDriveFolder()),
+  'admin-delete-comic-chapter': (el, ev, ds) => getAdminComics().then(m => m.adminDeleteComicChapter(ds.id)),
+  'admin-preview-comic-chapter': (el, ev, ds) => getAdminComics().then(m => m.adminPreviewComicChapter(ds.id)),
+  'admin-open-root-sync-modal': () => getAdminComics().then(m => m.adminOpenRootSyncModal()),
+  'admin-close-root-sync-modal': () => getAdminComics().then(m => m.adminCloseRootSyncModal()),
+  'admin-scan-comic-root': () => getAdminComics().then(m => m.adminScanComicRoot())
 };
 
 export const ADMIN_FORM_ACTIONS = {
@@ -132,5 +158,9 @@ export const ADMIN_FORM_ACTIONS = {
   'add-member': (form, ev) => getAdmin().then(a => a.handleAddMember(ev)),
   'save-document': (form, ev) => getAdmin().then(a => a.handleSaveDocument(ev)),
   'submit-edit-quiz': (form, ev) => getAdminQuiz().then(a => a.handleSubmitEditQuizForm(ev)),
-  'submit-admin-manual-checkin': (form, ev) => getAdmin().then(a => a.handleAdminManualCheckIn(ev))
+  'submit-admin-manual-checkin': (form, ev) => getAdmin().then(a => a.handleAdminManualCheckIn(ev)),
+  'admin-create-guest-invite': (form, ev) => getAdminCampaigns().then(m => m.handleAdminCreateGuestInvite(form, ev)),
+  'admin-save-comic-series': (form, ev) => getAdminComics().then(m => m.handleSaveComicSeries(ev)),
+  'admin-save-comic-chapter': (form, ev) => getAdminComics().then(m => m.handleSaveComicChapter(ev)),
+  'admin-confirm-root-sync': (form, ev) => getAdminComics().then(m => m.handleConfirmComicRootSync(ev))
 };

@@ -9,7 +9,7 @@
 // 3. Đồng bộ đa thiết bị tức thì qua Supabase API + Cache LocalStorage.
 // ====================================================================
 
-import { callApi, saveMemberGift } from '../services/api.js';
+import { callApi, saveMemberGift, isMockMode } from '../services/api.js';
 import { ensureStylesheetLoaded } from '../services/viewLoader.js';
 import { appState, showToast, escapeHtml } from './ui.js';
 import { escapeHTML } from '../utils/dom.js';
@@ -588,8 +588,8 @@ export function getActiveCampaign() {
   const id = getActiveCampaignId();
   if (!id || id === 'NONE') return null;
 
-  // Kiểm tra thời gian bắt đầu & kết thúc nếu có cấu hình
-  if (typeof localStorage !== 'undefined') {
+  // Chỉ kiểm tra thời gian bắt đầu & kết thúc trong bht_mock_store khi đang chạy Mock Mode
+  if (isMockMode() && typeof localStorage !== 'undefined') {
     const storeStr = localStorage.getItem('bht_mock_store');
     if (storeStr) {
       try {
@@ -1243,6 +1243,58 @@ export function triggerClickBlossom(targetEl, event) {
 }
 
 /**
+ * Đồng bộ thanh trạng thái gọn sự kiện 25/12 trên đầu Tab Tổng quan Admin
+ */
+function syncAdminBirthdayStrip(isBirthday2512) {
+  if (typeof document === 'undefined') return;
+  const stripEl = document.getElementById('admin-birthday-live-strip');
+  if (!stripEl) return;
+
+  if (!isBirthday2512) {
+    stripEl.classList.add('hidden');
+    stripEl.innerHTML = '';
+    return;
+  }
+
+  stripEl.classList.remove('hidden');
+  stripEl.innerHTML = `
+    <div class="bday-banner bht-card p-3 sm:px-4 sm:py-3 rounded-2xl border flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="bday-badge-pill shrink-0">
+          <span class="w-2 h-2 rounded-full bg-current animate-pulse"></span>
+          <span>LIVE · 25/12</span>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs sm:text-sm font-bold text-ink truncate">
+            Chiến dịch Sinh Nhật CLB 25/12 đang kích hoạt
+          </p>
+          <p class="text-[11px] text-ink-muted truncate">
+            Giao diện toàn cổng đang áp dụng tông lễ hội 25/12.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          data-action="open-birthday-projector"
+          class="bht-btn bht-btn-primary text-xs px-3 py-1.5"
+        >
+          <i class="fa-solid fa-tv mr-1.5"></i>Mở Màn Chiếu 25/12
+        </button>
+        <button
+          type="button"
+          data-action="switch-admin-tab"
+          data-tab="campaigns"
+          class="bht-btn bht-btn-secondary text-xs px-3 py-1.5"
+        >
+          <i class="fa-solid fa-sliders mr-1.5"></i>Quản lý Sự kiện
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+/**
  * Đồng bộ hoa / biểu tượng góc logo theo sự kiện đang kích hoạt
  * Tự động ẩn hoàn toàn nếu không có sự kiện nào đang chạy (campaign === 'NONE')
  */
@@ -1262,6 +1314,18 @@ export function syncCornerFlower() {
       const cid = (campaign && campaign.id) ? String(campaign.id).trim().toUpperCase() : 'NONE';
       try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
     }
+  }
+
+  syncAdminBirthdayStrip(isBirthday2512);
+
+  // Chỉ hiện nút & popup nhập mã mời Thầy Cô / Khách mời ở trang Login khi sự kiện 25/12 đang bật
+  const authGuestBtn = document.getElementById('btn-auth-birthday-guest-entry');
+  if (authGuestBtn) {
+    authGuestBtn.classList.toggle('hidden', !isBirthday2512);
+  }
+  if (!isBirthday2512) {
+    const authGuestModal = document.getElementById('modal-birthday-guest-login');
+    if (authGuestModal) authGuestModal.classList.add('hidden');
   }
 
   const flowers = document.querySelectorAll('.bht-oct20-corner-flower, .js-campaign-corner-flower');

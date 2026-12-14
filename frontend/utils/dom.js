@@ -984,3 +984,46 @@ export function initHorizontalDragScroll() {
 
 export const initDragScroll = initHorizontalDragScroll;
 
+/**
+ * Sao chép chuỗi vào Clipboard đáng tin cậy trên cả HTTP dev lẫn HTTPS/Modal
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+export async function copyTextToClipboard(text) {
+  const value = String(text ?? '');
+  if (!value || typeof document === 'undefined') return false;
+
+  let copied = false;
+  if (typeof navigator !== 'undefined' && window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(value);
+      copied = true;
+    } catch (_) {
+      copied = false;
+    }
+  }
+
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      const host = (document.activeElement && document.activeElement.closest && document.activeElement.closest('[role="dialog"]')) || document.body;
+      host.appendChild(ta);
+      ta.focus({ preventScroll: true });
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch (_) {
+      copied = false;
+    }
+  }
+
+  return copied;
+}
+

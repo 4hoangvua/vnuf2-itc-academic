@@ -16,6 +16,7 @@ import {
 import { handleFilterSubmissions, renderAdminSubmissionsTable } from './admin/adminSubmissions.js';
 import { handleFilterMembers, renderAdminMembersTable } from './admin/adminMembers.js';
 import { handleSearchAdminDocs, renderAdminDocsGrid } from './admin/adminDocs.js';
+import { getAdminComics } from './actions/loaders.js';
 import { 
   currentAdminActiveSessionId, 
   setCurrentAdminActiveSessionId, 
@@ -155,7 +156,7 @@ export function initAdminView(silent = true, fetchApi = true) {
 
   // Tự động mở đúng tab theo URL Hash nếu có
   const currentHash = window.location.hash.replace('#', '');
-  const validTabs = ['submissions', 'tasks', 'members', 'attendance', 'docs', 'campaigns'];
+  const validTabs = ['submissions', 'tasks', 'members', 'attendance', 'docs', 'campaigns', 'comics'];
   const initialTab = validTabs.includes(currentHash) ? currentHash : 'submissions';
   switchAdminTab(initialTab, false);
 
@@ -331,7 +332,7 @@ let _lastAdminTabIndex = -1;
  * @param {'submissions'|'attendance'|'members'|'docs'|'campaigns'} tab
  */
 export function switchAdminTab(tab, updateHash = true) {
-  const tabs = ['submissions', 'attendance', 'members', 'docs', 'campaigns'];
+  const tabs = ['submissions', 'attendance', 'members', 'docs', 'campaigns', 'comics'];
   // Nếu truyền 'tasks' từ URL hash cũ hoặc bookmark, tự động chuyển sang 'attendance'
   const targetTab = (tab === 'tasks') ? 'attendance' : (tabs.includes(tab) ? tab : 'submissions');
   const nextIndex = tabs.indexOf(targetTab);
@@ -401,6 +402,12 @@ export function switchAdminTab(tab, updateHash = true) {
 
   if (targetTab === 'docs') {
     ensureAdminDocsLoaded(false);
+  }
+
+  if (targetTab === 'comics') {
+    getAdminComics()
+      .then((m) => m.initAdminComicsTab())
+      .catch(() => {});
   }
 }
 
