@@ -29,8 +29,11 @@ const CANDLE_PALETTE_LIST = [
 ];
 
 const CORE_COUNT = 5600;
-const FIREFLY_COUNT = 750;
+const SNOW_FAR_COUNT = 600;
+const SNOW_NEAR_COUNT = 250;
+const WARM_SPARK_COUNT = 140;
 const MAX_CANDLES = 36;
+const SCENE_REVEAL_GOAL = 10;
 
 let threeLoadPromise = null;
 
@@ -190,9 +193,18 @@ export function createBirthdayStage3D(options = {}) {
   let corePoints = null;
   let corePosAttr = null;
   let coreColAttr = null;
-  let ffPoints = null;
-  let ffPosAttr = null;
-  let ffColAttr = null;
+  let snowFarPoints = null;
+  let snowFarPosAttr = null;
+  let snowNearPoints = null;
+  let snowNearPosAttr = null;
+  let warmSparkPoints = null;
+  let warmSparkPosAttr = null;
+  const forestTrees = [];
+  const treeBulbMats = [];
+  const mainTreeLights = [];
+  const rearHorizonGlows = [];
+  const treeTravelOrbs = [];
+  let rearGlowPulse = 0;
 
   let skyMat = null;
   let floorMat = null;
@@ -209,18 +221,24 @@ export function createBirthdayStage3D(options = {}) {
   const candleSlots = [];
   const activeRipples = [];
   const activeMeteors = [];
+  let frameTick = 0;
+  let slowFrameStreak = 0;
+  let lowPowerMode = (typeof navigator !== 'undefined' && Number(navigator.hardwareConcurrency) > 0 && Number(navigator.hardwareConcurrency) <= 4);
 
   const coreDrift = new Float32Array(CORE_COUNT * 3);
-  const coreText = new Float32Array(CORE_COUNT * 3);
+  const coreTextLight = new Float32Array(CORE_COUNT * 3);
+  const coreTextBlow  = new Float32Array(CORE_COUNT * 3);
+  const coreTextCeleb = new Float32Array(CORE_COUNT * 3);
   const coreBurst = new Float32Array(CORE_COUNT * 3);
   const coreLayer = new Uint8Array(CORE_COUNT);
-  const coreRow = new Uint8Array(CORE_COUNT);
+  const coreRowLight = new Uint8Array(CORE_COUNT);
+  const coreRowBlow  = new Uint8Array(CORE_COUNT);
+  const coreRowCeleb = new Uint8Array(CORE_COUNT);
   const coreSeed = new Float32Array(CORE_COUNT * 2);
 
-  const ffDrift = new Float32Array(FIREFLY_COUNT * 3);
-  const ffOrbit = new Float32Array(FIREFLY_COUNT * 3);
-  const ffBurst = new Float32Array(FIREFLY_COUNT * 3);
-  const ffSeed = new Float32Array(FIREFLY_COUNT * 3);
+  const snowFarSeed = new Float32Array(SNOW_FAR_COUNT * 3);   // [phase, fallSpeed, swayAmp]
+  const snowNearSeed = new Float32Array(SNOW_NEAR_COUNT * 3); // [phase, fallSpeed, swayAmp]
+  const warmSparkSeed = new Float32Array(WARM_SPARK_COUNT * 3); // [phase, speed, baseY]
 
   const stageState = {
     roomStatus: 'open_wishes',
@@ -268,6 +286,7 @@ export function createBirthdayStage3D(options = {}) {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
+    const textZ = -3.4;
 
     const extractRow = (drawFn, stepX, stepY, rowId) => {
       ctx.fillStyle = '#000000';
@@ -284,7 +303,7 @@ export function createBirthdayStage3D(options = {}) {
           if (data[(y * W + x) * 4] > 125) {
             pts.push({
               x: (x - W / 2) * 0.0112,
-              y: (H / 2 - y) * 0.0108 + 3.15,
+              y: (H / 2 - y) * 0.0108 + 3.70,
               row: rowId
             });
           }
@@ -293,28 +312,6 @@ export function createBirthdayStage3D(options = {}) {
       return pts;
     };
 
-    const rowTop = extractRow((c) => {
-      c.font = '800 56px "Plus Jakarta Sans", Inter, Arial, sans-serif';
-      if ('letterSpacing' in c) c.letterSpacing = '6px';
-      c.fillText('HAPPY BIRTHDAY', W / 2, 58);
-      if ('letterSpacing' in c) c.letterSpacing = '0px';
-    }, 3, 3, 0);
-
-    const rowMid = extractRow((c) => {
-      c.font = '900 128px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-      if ('letterSpacing' in c) c.letterSpacing = '8px';
-      c.fillText('25 / 12', W / 2, 180);
-      if ('letterSpacing' in c) c.letterSpacing = '0px';
-    }, 3, 3, 1);
-
-    const rowBot = extractRow((c) => {
-      c.font = '800 46px ui-monospace, "JetBrains Mono", Menlo, monospace';
-      if ('letterSpacing' in c) c.letterSpacing = '4px';
-      c.fillText('VNUF2 · ITC', W / 2, 300);
-      if ('letterSpacing' in c) c.letterSpacing = '0px';
-    }, 3, 3, 2);
-
-    // Xáo trộn đều từng dòng (Fisher-Yates) để khi phân bổ hạt luôn phủ 100% từ trên xuống dưới mọi ký tự
     const shufflePts = (arr) => {
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -324,38 +321,67 @@ export function createBirthdayStage3D(options = {}) {
       }
       return arr;
     };
-    shufflePts(rowTop);
-    shufflePts(rowMid);
-    shufflePts(rowBot);
 
-    // Chia quota hạt hợp lý cho 3 dòng (tổng 5.600 hạt) để mọi dòng đều đặc nét, không dòng nào bị cắt cụt
-    const merged = [];
-    const pickUniform = (pts, quota, fallbackRow) => {
-      if (!pts.length) {
-        for (let k = 0; k < quota; k++) merged.push({ x: 0, y: 3.15, row: fallbackRow });
-        return;
-      }
-      for (let k = 0; k < quota; k++) {
-        merged.push(pts[k % pts.length]);
+    const fillTypographySet = (targetPos, targetRow, topText, midText, botText) => {
+      const rowTop = extractRow((c) => {
+        c.font = '800 56px "Plus Jakarta Sans", Inter, Arial, sans-serif';
+        if ('letterSpacing' in c) c.letterSpacing = '6px';
+        c.fillText(topText, W / 2, 58);
+        if ('letterSpacing' in c) c.letterSpacing = '0px';
+      }, 3, 3, 0);
+
+      const rowMid = extractRow((c) => {
+        c.font = '900 128px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+        if ('letterSpacing' in c) c.letterSpacing = '8px';
+        c.fillText(midText, W / 2, 180);
+        if ('letterSpacing' in c) c.letterSpacing = '0px';
+      }, 3, 3, 1);
+
+      const rowBot = extractRow((c) => {
+        c.font = '800 44px ui-monospace, "JetBrains Mono", Menlo, monospace';
+        if ('letterSpacing' in c) c.letterSpacing = '4px';
+        c.fillText(botText, W / 2, 300);
+        if ('letterSpacing' in c) c.letterSpacing = '0px';
+      }, 3, 3, 2);
+
+      shufflePts(rowTop);
+      shufflePts(rowMid);
+      shufflePts(rowBot);
+
+      const merged = [];
+      const pickUniform = (pts, quota, fallbackRow) => {
+        if (!pts.length) {
+          for (let k = 0; k < quota; k++) merged.push({ x: 0, y: 3.70, row: fallbackRow });
+          return;
+        }
+        for (let k = 0; k < quota; k++) {
+          merged.push(pts[k % pts.length]);
+        }
+      };
+      pickUniform(rowTop, 1850, 0);
+      pickUniform(rowMid, 2450, 1);
+      pickUniform(rowBot, CORE_COUNT - 1850 - 2450, 2);
+      shufflePts(merged);
+
+      for (let i = 0; i < CORE_COUNT; i++) {
+        const i3 = i * 3;
+        const pt = merged[i] || { x: 0, y: 3.70, row: 1 };
+        const isBackExtrude = i % 6 === 5;
+        targetRow[i] = pt.row;
+        targetPos[i3]     = pt.x + (Math.random() - 0.5) * 0.008 + (isBackExtrude ? 0.06 : 0);
+        targetPos[i3 + 1] = pt.y + (Math.random() - 0.5) * 0.008 - (isBackExtrude ? 0.06 : 0);
+        targetPos[i3 + 2] = textZ + (isBackExtrude ? -0.28 : (Math.random() - 0.5) * 0.03);
       }
     };
-    pickUniform(rowTop, 1850, 0);
-    pickUniform(rowMid, 2450, 1);
-    pickUniform(rowBot, CORE_COUNT - 1850 - 2450, 2);
-    shufflePts(merged);
 
-    const textZ = -3.4;
+    fillTypographySet(coreTextLight, coreRowLight, 'MERRY CHRISTMAS', '25 / 12', 'VNUF2 · ITC');
+    fillTypographySet(coreTextBlow,  coreRowBlow,  'MAKE A WISH',     '25 / 12', 'CÙNG THỔI NẾN');
+    fillTypographySet(coreTextCeleb, coreRowCeleb, 'HAPPY BIRTHDAY',  '25 / 12', 'VNUF2 · ITC');
+
     for (let i = 0; i < CORE_COUNT; i++) {
       const i3 = i * 3;
-      const pt = merged[i] || { x: 0, y: 3.15, row: 1 };
       const isBackExtrude = i % 6 === 5;
-
       coreLayer[i] = isBackExtrude ? 1 : 0;
-      coreRow[i] = pt.row;
-
-      coreText[i3]     = pt.x + (Math.random() - 0.5) * 0.02 + (isBackExtrude ? 0.06 : 0);
-      coreText[i3 + 1] = pt.y + (Math.random() - 0.5) * 0.02 - (isBackExtrude ? 0.06 : 0);
-      coreText[i3 + 2] = textZ + (isBackExtrude ? -0.28 : (Math.random() - 0.5) * 0.05);
 
       const r = 3.8 + Math.random() * 6.8;
       const theta = Math.random() * Math.PI * 2;
@@ -371,39 +397,6 @@ export function createBirthdayStage3D(options = {}) {
 
       coreSeed[i * 2]     = Math.random() * Math.PI * 2;
       coreSeed[i * 2 + 1] = 0.8 + Math.random() * 1.4;
-    }
-
-    for (let i = 0; i < FIREFLY_COUNT; i++) {
-      const i3 = i * 3;
-      const ang = Math.random() * Math.PI * 2;
-      const isGroundFirefly = i % 3 === 0;
-
-      if (isGroundFirefly) {
-        const rad = 2.4 + Math.random() * 6.5;
-        ffOrbit[i3]     = Math.cos(ang) * rad * 1.25;
-        ffOrbit[i3 + 1] = -1.45 + Math.random() * 1.65;
-        ffOrbit[i3 + 2] = 0.5 + Math.sin(ang) * rad * 0.85;
-      } else {
-        const rx = 4.6 + Math.random() * 3.6;
-        const ry = 2.0 + Math.random() * 1.8;
-        ffOrbit[i3]     = Math.cos(ang) * rx;
-        ffOrbit[i3 + 1] = 3.15 + Math.sin(ang) * ry;
-        ffOrbit[i3 + 2] = textZ + (Math.random() - 0.5) * 3.2;
-      }
-
-      ffDrift[i3]     = (Math.random() - 0.5) * 14;
-      ffDrift[i3 + 1] = -1.2 + Math.random() * 6.5;
-      ffDrift[i3 + 2] = -1.5 + (Math.random() - 0.5) * 8.5;
-
-      const br = 6.0 + Math.random() * 5.8;
-      const phi = Math.acos(2 * Math.random() - 1);
-      ffBurst[i3]     = br * Math.sin(phi) * Math.cos(ang) * 1.35;
-      ffBurst[i3 + 1] = 2.8 + br * Math.cos(phi);
-      ffBurst[i3 + 2] = textZ + br * Math.sin(phi) * Math.sin(ang);
-
-      ffSeed[i3]     = Math.random() * Math.PI * 2;
-      ffSeed[i3 + 1] = 0.7 + Math.random() * 1.5;
-      ffSeed[i3 + 2] = Math.random();
     }
   }
 
@@ -428,10 +421,10 @@ export function createBirthdayStage3D(options = {}) {
         varying vec3 vWorldPos;
         void main() {
           float h = clamp((vWorldPos.y + 2.0) / 34.0, 0.0, 1.0);
-          vec3 darkHorizon = vec3(0.035, 0.062, 0.115);
-          vec3 darkZenith  = vec3(0.010, 0.016, 0.032);
-          vec3 litHorizon  = vec3(0.16, 0.14, 0.18);
-          vec3 litZenith   = vec3(0.035, 0.075, 0.135);
+          vec3 darkHorizon = vec3(0.026, 0.048, 0.088);
+          vec3 darkZenith  = vec3(0.008, 0.014, 0.028);
+          vec3 litHorizon  = vec3(0.15, 0.18, 0.28);
+          vec3 litZenith   = vec3(0.038, 0.068, 0.125);
           vec3 horizonCol = mix(darkHorizon, litHorizon, uLitRatio);
           vec3 zenithCol  = mix(darkZenith, litZenith, uLitRatio);
           vec3 col = mix(horizonCol, zenithCol, smoothstep(0.0, 0.85, h));
@@ -460,16 +453,16 @@ export function createBirthdayStage3D(options = {}) {
         varying vec3 vWorldPos;
         void main() {
           float dist = length(vWorldPos.xz - vec2(0.0, 1.25));
-          float spread = mix(3.5, 16.5, uLitRatio);
-          float radial = exp(-pow(dist / spread, 1.55));
-          float outerGlow = exp(-pow(dist / 26.0, 1.8)) * (0.18 + uLitRatio * 0.48);
+          float spread = mix(2.6, 7.6, uLitRatio);
+          float radial = exp(-pow(dist / spread, 1.75));
+          float snowMist = exp(-pow(dist / 24.0, 1.6)) * (0.14 + uLitRatio * 0.16);
 
-          vec3 baseDark   = vec3(0.035, 0.065, 0.115);
-          vec3 warmGold   = vec3(0.42, 0.27, 0.10) * (0.25 + uLitRatio * 0.95);
-          vec3 emeraldRim = vec3(0.06, 0.24, 0.22) * (0.20 + uLitRatio * 0.75);
+          vec3 baseDark   = vec3(0.036, 0.058, 0.096);
+          vec3 snowCool   = vec3(0.075, 0.118, 0.175);
+          vec3 warmGold   = vec3(0.32, 0.20, 0.075) * (0.10 + uLitRatio * 0.44);
 
-          float wave = sin(dist * 2.2 - uTime * 1.4) * 0.03 * uLitRatio;
-          vec3 col = baseDark + emeraldRim * outerGlow + warmGold * (radial + wave);
+          float wave = sin(dist * 2.0 - uTime * 1.2) * 0.012 * uLitRatio;
+          vec3 col = clamp(baseDark + snowCool * snowMist + warmGold * (radial + wave), 0.0, 0.52);
           gl_FragColor = vec4(col, 1.0);
         }
       `
@@ -505,8 +498,33 @@ export function createBirthdayStage3D(options = {}) {
       })
     );
     textBackdropGlow.scale.set(13.5, 5.2, 1);
-    textBackdropGlow.position.set(0, 3.15, -3.9);
+    textBackdropGlow.position.set(0, 3.70, -3.9);
     scene.add(textBackdropGlow);
+
+    // Hào quang rộng phía sau rừng thông (sáng hai bên rừng thông, giữ nền giữa gọn sạch cho chữ)
+    const rearSpecs = [
+      { color: 0xf59e0b, x: 0, y: 2.3, z: -12.8, sx: 32, sy: 12, baseOpacity: 0.15 },
+      { color: 0x38bdf8, x: 0, y: 4.8, z: -13.6, sx: 40, sy: 14, baseOpacity: 0.14 },
+      { color: 0xfde68a, x: -7.5, y: 1.8, z: -12.4, sx: 18, sy: 9, baseOpacity: 0.24 },
+      { color: 0xfde68a, x:  7.5, y: 1.8, z: -12.4, sx: 18, sy: 9, baseOpacity: 0.24 }
+    ];
+    rearSpecs.forEach((rs) => {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: rs.color,
+          transparent: true,
+          opacity: 0.02,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      sp.position.set(rs.x, rs.y, rs.z);
+      sp.scale.set(rs.sx, rs.sy, 1);
+      sp.userData.baseOpacity = rs.baseOpacity;
+      scene.add(sp);
+      rearHorizonGlows.push(sp);
+    });
   }
 
   function buildParticleTypographySystem() {
@@ -523,7 +541,7 @@ export function createBirthdayStage3D(options = {}) {
     coreGeo.setAttribute('color', coreColAttr);
 
     const coreMat = new THREE.PointsMaterial({
-      size: 0.162,
+      size: 0.15,
       map: crispDotTex,
       vertexColors: true,
       transparent: true,
@@ -533,28 +551,410 @@ export function createBirthdayStage3D(options = {}) {
     });
     corePoints = new THREE.Points(coreGeo, coreMat);
     scene.add(corePoints);
+  }
 
-    const ffGeo = new THREE.BufferGeometry();
-    const ffCur = new Float32Array(FIREFLY_COUNT * 3);
-    const ffCol = new Float32Array(FIREFLY_COUNT * 3);
-    for (let i = 0; i < FIREFLY_COUNT * 3; i++) ffCur[i] = ffDrift[i];
+  function buildChristmasBackdropSystem() {
+    const floorY = -1.62;
 
-    ffPosAttr = new THREE.BufferAttribute(ffCur, 3);
-    ffColAttr = new THREE.BufferAttribute(ffCol, 3);
-    ffGeo.setAttribute('position', ffPosAttr);
-    ffGeo.setAttribute('color', ffColAttr);
-
-    const ffMat = new THREE.PointsMaterial({
-      size: 0.28,
-      map: softGlowTex,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.92,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+    // 1. Gò tuyết nhấp nhô tự nhiên quanh gốc cây và rìa rừng thông (ăn khớp sàn tuyết đêm, không lóe)
+    const snowMoundMat = new THREE.MeshStandardMaterial({
+      color: 0x3A516B,
+      roughness: 0.94,
+      metalness: 0.02
     });
-    ffPoints = new THREE.Points(ffGeo, ffMat);
-    scene.add(ffPoints);
+    const moundGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const moundSpecs = [
+      { x: -5.4, z: -1.5, sx: 2.5, sy: 0.46, sz: 2.1 },
+      { x:  5.5, z: -1.7, sx: 2.4, sy: 0.42, sz: 2.0 },
+      { x: -8.4, z: -4.6, sx: 3.1, sy: 0.58, sz: 2.5 },
+      { x:  8.5, z: -4.8, sx: 3.0, sy: 0.55, sz: 2.4 },
+      { x: -11.5, z: -7.2, sx: 4.0, sy: 0.72, sz: 3.2 },
+      { x:  11.6, z: -7.5, sx: 3.8, sy: 0.68, sz: 3.0 },
+      { x: -5.8, z: -9.4, sx: 3.6, sy: 0.62, sz: 2.8 },
+      { x:  6.0, z: -9.6, sx: 3.5, sy: 0.60, sz: 2.8 },
+      { x:  0.0, z: -11.2, sx: 5.2, sy: 0.54, sz: 2.9 }
+    ];
+    moundSpecs.forEach((m) => {
+      const mound = new THREE.Mesh(moundGeo, snowMoundMat);
+      mound.position.set(m.x, floorY - 0.03, m.z);
+      mound.scale.set(m.sx, m.sy, m.sz);
+      scene.add(mound);
+    });
+
+    // 2. Vật liệu dùng chung cho rừng thông khối 3D thật (màu xanh thẫm mờ, có thân gỗ, phủ tuyết mép lá)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3D2618, roughness: 0.92, metalness: 0.02 });
+    const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x0E3A2C, roughness: 0.88, metalness: 0.03 });
+    const leafMidMat  = new THREE.MeshStandardMaterial({ color: 0x154F3B, roughness: 0.86, metalness: 0.03 });
+    const leafFarMat  = new THREE.MeshStandardMaterial({ color: 0x0B2C24, roughness: 0.92, metalness: 0.02 });
+    const snowCapMat  = new THREE.MeshStandardMaterial({ color: 0xB8CADE, roughness: 0.90, metalness: 0.02 });
+    const starMat     = new THREE.MeshStandardMaterial({
+      color: 0xEAB308,
+      emissive: 0xB45309,
+      emissiveIntensity: 0.15,
+      metalness: 0.68,
+      roughness: 0.26
+    });
+    const bulbGeo = new THREE.SphereGeometry(0.068, 8, 8);
+    const bulbPalette = [0xFCD34D, 0xFEF3C7, 0xFB7185, 0x34D399];
+
+    // 16 cây thông: 2 cây chính hai bên bánh + 2 cây phụ so le phía sau + 12 cây rừng thông nhỏ xung quanh
+    const treeSpecs = [
+      // 2 cây chính nổi bật (tách xa hai bên bánh, không che chữ 3D)
+      { x: -5.35, z: -1.55, h: 4.25, r: 1.48, tiers: 5, bulbs: 22, hasStar: true,  isFar: false, revealAt: 1 },
+      { x:  5.45, z: -1.70, h: 4.00, r: 1.40, tiers: 5, bulbs: 20, hasStar: true,  isFar: false, revealAt: 2 },
+      // 2 cây trung bình đứng xa phía sau so le ra ngoài (không chồng lên 2 cây chính)
+      { x: -8.35, z: -4.55, h: 3.45, r: 1.22, tiers: 4, bulbs: 12, hasStar: false, isFar: false, revealAt: 3 },
+      { x:  8.45, z: -4.70, h: 3.30, r: 1.18, tiers: 4, bulbs: 12, hasStar: false, isFar: false, revealAt: 4 },
+      // Rừng thông nhỏ bao quanh phía xa & hai bên rìa sân khấu (đều có bóng đèn bật sáng)
+      { x: -11.4, z: -3.20, h: 2.75, r: 1.00, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 5 },
+      { x:  11.5, z: -3.40, h: 2.65, r: 0.96, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 5 },
+      { x: -10.8, z: -7.40, h: 3.10, r: 1.12, tiers: 4, bulbs: 5,  hasStar: false, isFar: true,  revealAt: 6 },
+      { x:  10.9, z: -7.60, h: 2.95, r: 1.08, tiers: 4, bulbs: 5,  hasStar: false, isFar: true,  revealAt: 6 },
+      { x: -6.80, z: -8.80, h: 2.60, r: 0.95, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 7 },
+      { x:  6.95, z: -8.95, h: 2.55, r: 0.92, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 7 },
+      { x: -4.10, z: -10.4, h: 2.15, r: 0.80, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 8 },
+      { x:  4.25, z: -10.6, h: 2.10, r: 0.78, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 8 },
+      { x: -1.65, z: -11.6, h: 1.85, r: 0.72, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 9 },
+      { x:  1.80, z: -11.8, h: 1.90, r: 0.74, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 9 },
+      { x: -13.4, z: -6.10, h: 2.40, r: 0.88, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 10 },
+      { x:  13.5, z: -6.30, h: 2.35, r: 0.86, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 10 }
+    ];
+
+    treeSpecs.forEach((spec, tIdx) => {
+      const group = new THREE.Group();
+      group.position.set(spec.x, floorY, spec.z);
+
+      // Thân gỗ
+      const trunkH = spec.h * 0.22;
+      const trunkR = spec.r * 0.14;
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(trunkR * 0.78, trunkR, trunkH, 8),
+        trunkMat
+      );
+      trunk.position.y = trunkH * 0.5;
+      group.add(trunk);
+
+      // Các tầng lá hình nón xanh thẫm + lớp tuyết phủ nhẹ trên mép tầng
+      const foliageStart = trunkH * 0.75;
+      const foliageSpan = spec.h - foliageStart;
+      for (let tier = 0; tier < spec.tiers; tier++) {
+        const frac = tier / Math.max(1, spec.tiers);
+        const coneH = (foliageSpan / spec.tiers) * 1.48;
+        const coneR = spec.r * (1 - frac * 0.72);
+        const yCenter = foliageStart + frac * (foliageSpan * 0.86) + coneH * 0.42;
+
+        const mat = spec.isFar ? leafFarMat : (tier % 2 === 0 ? leafDarkMat : leafMidMat);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(coneR, coneH, 9), mat);
+        cone.position.y = yCenter;
+        cone.rotation.y = tier * 0.45 + tIdx * 0.3;
+        group.add(cone);
+
+        // Lớp tuyết mỏng phủ chóp & mép trên của từng tầng lá
+        const snowCone = new THREE.Mesh(
+          new THREE.ConeGeometry(coneR * 0.74, coneH * 0.42, 9),
+          snowCapMat
+        );
+        snowCone.position.y = yCenter + coneH * 0.30;
+        snowCone.rotation.y = cone.rotation.y;
+        group.add(snowCone);
+      }
+
+      // Ngôi sao kim loại vàng nhỏ gọn trên đỉnh 2 cây chính + PointLight hắt sáng & Halo dịu
+      let starMesh = null;
+      let starHalo = null;
+      let tipHalo = null;
+      if (spec.hasStar) {
+        starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), starMat.clone());
+        starMesh.scale.set(1, 1.25, 0.42);
+        starMesh.position.y = spec.h + 0.14;
+        group.add(starMesh);
+
+        starHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: softGlowTex,
+            color: 0xFEF08A,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        starHalo.position.y = spec.h + 0.16;
+        starHalo.scale.set(1.15, 1.15, 1);
+        group.add(starHalo);
+
+        const treeLight = new THREE.PointLight(0xFBBF24, 0, 8.0);
+        treeLight.position.set(spec.x * 0.92, floorY + spec.h * 0.62, spec.z + 1.55);
+        scene.add(treeLight);
+        mainTreeLights.push(treeLight);
+      } else {
+        tipHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: softGlowTex,
+            color: 0xFDE68A,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        tipHalo.position.y = spec.h + 0.06;
+        tipHalo.scale.set(0.45, 0.45, 1);
+        group.add(tipHalo);
+      }
+
+      // Đèn bóng nhỏ màu ấm rải xoắn ốc nổi ra mép tán lá (tắt ở Chặng 1, bật dịu khi thắp nến)
+      const bulbs = [];
+      for (let b = 0; b < spec.bulbs; b++) {
+        const u = (b + 0.5) / spec.bulbs;
+        const angle = u * Math.PI * 2 * 3.8 + tIdx * 1.1;
+        const rad = spec.r * (1 - u * 0.72) * 1.04;
+        const by = foliageStart + 0.18 + u * (foliageSpan * 0.84);
+        const hex = bulbPalette[(b + tIdx) % bulbPalette.length];
+
+        const bMat = new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 0.0,
+          roughness: 0.35,
+          metalness: 0.1
+        });
+        const bulb = new THREE.Mesh(bulbGeo, bMat);
+        bulb.position.set(Math.cos(angle) * rad, by, Math.sin(angle) * rad);
+        group.add(bulb);
+
+        let haloSprite = null;
+        if (!spec.isFar) {
+          haloSprite = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: softGlowTex,
+              color: hex,
+              transparent: true,
+              opacity: 0,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          haloSprite.position.copy(bulb.position);
+          haloSprite.scale.set(0.36, 0.36, 1);
+          group.add(haloSprite);
+        }
+
+        const bulbEntry = {
+          mat: bMat,
+          haloSprite,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.8 + Math.random() * 1.4,
+          threshold: b / Math.max(1, spec.bulbs)
+        };
+        bulbs.push(bulbEntry);
+        treeBulbMats.push(bulbEntry);
+      }
+
+      group.scale.setScalar(0.001);
+      group.visible = false;
+      scene.add(group);
+      forestTrees.push({
+        group,
+        revealAt: spec.revealAt,
+        currentScale: 0.001,
+        topWorldPos: new THREE.Vector3(spec.x, floorY + spec.h + 0.15, spec.z),
+        starMesh,
+        starHalo,
+        tipHalo,
+        bulbs
+      });
+    });
+
+    // 3. Tạo 5 đốm sáng vàng ấm bay truyền liên tục giữa các cây trong rừng thông
+    const orbCurves = [
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-5.35, floorY + 4.4, -1.55),
+        new THREE.Vector3(-8.35, floorY + 3.6, -4.55),
+        new THREE.Vector3(-10.8, floorY + 3.2, -7.40),
+        new THREE.Vector3(-6.80, floorY + 2.7, -8.80),
+        new THREE.Vector3(-1.65, floorY + 2.0, -11.6),
+        new THREE.Vector3(1.80, floorY + 2.1, -11.8),
+        new THREE.Vector3(6.95, floorY + 2.7, -8.95),
+        new THREE.Vector3(10.9, floorY + 3.1, -7.60),
+        new THREE.Vector3(8.45, floorY + 3.5, -4.70),
+        new THREE.Vector3(5.45, floorY + 4.15, -1.70),
+        new THREE.Vector3(0.0, floorY + 5.2, -4.2)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(5.45, floorY + 3.6, -1.70),
+        new THREE.Vector3(11.5, floorY + 2.8, -3.40),
+        new THREE.Vector3(13.5, floorY + 2.5, -6.30),
+        new THREE.Vector3(4.25, floorY + 2.3, -10.6),
+        new THREE.Vector3(-4.10, floorY + 2.3, -10.4),
+        new THREE.Vector3(-13.4, floorY + 2.6, -6.10),
+        new THREE.Vector3(-11.4, floorY + 2.9, -3.20),
+        new THREE.Vector3(-5.35, floorY + 3.8, -1.55),
+        new THREE.Vector3(0.0, floorY + 4.4, -3.5)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8.35, floorY + 3.5, -4.55),
+        new THREE.Vector3(-5.35, floorY + 2.9, -1.55),
+        new THREE.Vector3(-1.65, floorY + 2.1, -11.6),
+        new THREE.Vector3(8.45, floorY + 3.4, -4.70),
+        new THREE.Vector3(5.45, floorY + 2.8, -1.70),
+        new THREE.Vector3(6.95, floorY + 2.8, -8.95),
+        new THREE.Vector3(-6.80, floorY + 2.8, -8.80)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-11.4, floorY + 2.8, -3.20),
+        new THREE.Vector3(-6.80, floorY + 2.6, -8.80),
+        new THREE.Vector3(0.0, floorY + 2.4, -10.2),
+        new THREE.Vector3(6.95, floorY + 2.6, -8.95),
+        new THREE.Vector3(11.5, floorY + 2.7, -3.40),
+        new THREE.Vector3(5.45, floorY + 4.2, -1.70),
+        new THREE.Vector3(-5.35, floorY + 4.3, -1.55)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(13.5, floorY + 2.6, -6.30),
+        new THREE.Vector3(8.45, floorY + 3.4, -4.70),
+        new THREE.Vector3(1.80, floorY + 2.2, -11.8),
+        new THREE.Vector3(-4.10, floorY + 2.4, -10.4),
+        new THREE.Vector3(-10.8, floorY + 3.1, -7.40),
+        new THREE.Vector3(-5.35, floorY + 3.5, -1.55),
+        new THREE.Vector3(5.45, floorY + 3.4, -1.70)
+      ], true)
+    ];
+
+    const orbSpeeds = [0.042, 0.036, 0.048, 0.039, 0.045];
+    const orbOffsets = [0.0, 0.2, 0.4, 0.6, 0.8];
+    const trailScales = [0.24, 0.17, 0.11];
+
+    orbCurves.forEach((curve, idx) => {
+      const coreSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: 0xFFFBEB,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      coreSprite.scale.set(0.42, 0.42, 1);
+      scene.add(coreSprite);
+
+      const auraSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: 0xFBBF24,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      auraSprite.scale.set(1.25, 1.25, 1);
+      scene.add(auraSprite);
+
+      const trailSprites = trailScales.map((sc) => {
+        const ts = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: softGlowTex,
+            color: 0xFDE68A,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        ts.scale.set(sc, sc, 1);
+        scene.add(ts);
+        return ts;
+      });
+
+      treeTravelOrbs.push({
+        curve,
+        speed: orbSpeeds[idx],
+        offset: orbOffsets[idx],
+        coreSprite,
+        auraSprite,
+        trailSprites
+      });
+    });
+  }
+
+  function buildSnowfallSystem() {
+    // Lớp 1: 600 bông tuyết trắng mịn ở nền xa
+    const farGeo = new THREE.BufferGeometry();
+    const farPos = new Float32Array(SNOW_FAR_COUNT * 3);
+    for (let i = 0; i < SNOW_FAR_COUNT; i++) {
+      const i3 = i * 3;
+      farPos[i3]     = (Math.random() - 0.5) * 30;
+      farPos[i3 + 1] = -1.5 + Math.random() * 11.2;
+      farPos[i3 + 2] = -10.5 + Math.random() * 12.0;
+      snowFarSeed[i3]     = Math.random() * Math.PI * 2;
+      snowFarSeed[i3 + 1] = 0.36 + Math.random() * 0.48;
+      snowFarSeed[i3 + 2] = 0.12 + Math.random() * 0.22;
+    }
+    snowFarPosAttr = new THREE.BufferAttribute(farPos, 3);
+    farGeo.setAttribute('position', snowFarPosAttr);
+    snowFarPoints = new THREE.Points(farGeo, new THREE.PointsMaterial({
+      size: 0.12,
+      map: crispDotTex,
+      color: 0xF8FAFC,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    scene.add(snowFarPoints);
+
+    // Lớp 2: 250 bông tuyết trắng lớn hơn nhẹ ở lớp gần tạo chiều sâu 3D
+    const nearGeo = new THREE.BufferGeometry();
+    const nearPos = new Float32Array(SNOW_NEAR_COUNT * 3);
+    for (let i = 0; i < SNOW_NEAR_COUNT; i++) {
+      const i3 = i * 3;
+      nearPos[i3]     = (Math.random() - 0.5) * 24;
+      nearPos[i3 + 1] = -1.5 + Math.random() * 10.6;
+      nearPos[i3 + 2] = -1.5 + Math.random() * 8.5;
+      snowNearSeed[i3]     = Math.random() * Math.PI * 2;
+      snowNearSeed[i3 + 1] = 0.52 + Math.random() * 0.58;
+      snowNearSeed[i3 + 2] = 0.18 + Math.random() * 0.28;
+    }
+    snowNearPosAttr = new THREE.BufferAttribute(nearPos, 3);
+    nearGeo.setAttribute('position', snowNearPosAttr);
+    snowNearPoints = new THREE.Points(nearGeo, new THREE.PointsMaterial({
+      size: 0.21,
+      map: crispDotTex,
+      color: 0xFFFFFF,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    scene.add(snowNearPoints);
+
+    // Lớp 3: 140 điểm sao vàng ấm lơ lửng phía sau và quanh rừng thông (chỉ sáng khi thắp nến)
+    const sparkGeo = new THREE.BufferGeometry();
+    const sparkPos = new Float32Array(WARM_SPARK_COUNT * 3);
+    for (let i = 0; i < WARM_SPARK_COUNT; i++) {
+      const i3 = i * 3;
+      const by = 0.2 + Math.random() * 7.0;
+      sparkPos[i3]     = (Math.random() - 0.5) * 26;
+      sparkPos[i3 + 1] = by;
+      sparkPos[i3 + 2] = -12.0 + Math.random() * 10.0;
+      warmSparkSeed[i3]     = Math.random() * Math.PI * 2;
+      warmSparkSeed[i3 + 1] = 0.6 + Math.random() * 1.1;
+      warmSparkSeed[i3 + 2] = by;
+    }
+    warmSparkPosAttr = new THREE.BufferAttribute(sparkPos, 3);
+    sparkGeo.setAttribute('position', warmSparkPosAttr);
+    warmSparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+      size: 0.16,
+      map: softGlowTex,
+      color: 0xFDE68A,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    scene.add(warmSparkPoints);
   }
 
   function buildStudio3DCake() {
@@ -887,6 +1287,32 @@ export function createBirthdayStage3D(options = {}) {
     scene.add(meteor);
     activeMeteors.push({ sprite: meteor, mat: meteorMat, curve, t: 0 });
 
+    // Phóng thêm 1 tia sáng vàng từ ngọn nến vừa thắp bay sang rừng thông làm bừng nhẹ vùng phía sau
+    const visibleTrees = forestTrees.filter((tr) => tr.group && tr.group.visible && tr.topWorldPos);
+    const pool = visibleTrees.length ? visibleTrees : forestTrees;
+    if (pool.length) {
+      const targetTree = pool[clampedIdx % pool.length];
+      if (targetTree && targetTree.topWorldPos) {
+        const tStart = end.clone();
+        const tEnd = targetTree.topWorldPos.clone();
+        const tMid = new THREE.Vector3().addVectors(tStart, tEnd).multiplyScalar(0.5);
+        tMid.y += 1.65;
+        const tCurve = new THREE.QuadraticBezierCurve3(tStart, tMid, tEnd);
+        const tMat = new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: 0xFDE68A,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const tSprite = new THREE.Sprite(tMat);
+        tSprite.scale.set(0.85, 0.85, 1);
+        scene.add(tSprite);
+        activeMeteors.push({ sprite: tSprite, mat: tMat, curve: tCurve, t: 0 });
+      }
+    }
+    rearGlowPulse = Math.min(1, rearGlowPulse + 0.65);
+
     spawnFloorRipple(palette.hex);
   }
 
@@ -944,12 +1370,12 @@ export function createBirthdayStage3D(options = {}) {
     const isPlanting = roomStatus === 'open_wishes' || roomStatus === 'closed';
     const plantRatio = Math.min(1, n / 16);
 
-    // 1. Bừng sáng dần bầu trời & mặt sàn theo số nến đã thắp
-    const sceneBrightness = isFull ? 1.0 : (lit === 0 ? 0.08 : (0.15 + litRatio * 0.85));
+    // 1. Giữ không khí đêm tuyết: chỉ sáng nhẹ bầu trời & mở rộng vệt sáng ấm dưới chân bánh có giới hạn trần
+    const sceneBrightness = isFull ? 1.0 : (lit === 0 ? 0.06 : (0.14 + litRatio * 0.86));
     skyMat.uniforms.uLitRatio.value = sceneBrightness;
     floorMat.uniforms.uLitRatio.value = sceneBrightness;
-    ambientLight.intensity = 0.65 + sceneBrightness * 0.75;
-    textBackdropGlow.material.opacity = isFull ? 0.34 : (0.05 + litRatio * 0.28);
+    ambientLight.intensity = 0.62 + sceneBrightness * 0.52;
+    textBackdropGlow.material.opacity = isFull ? 0.08 : (0.03 + litRatio * 0.07);
 
     // 2. Bánh kem 3 tầng: Blueprint -> Hiện rõ
     const opacities = isPlanting
@@ -991,15 +1417,25 @@ export function createBirthdayStage3D(options = {}) {
       }
     });
 
-    // 4. Tô màu 2.350 Hạt Lõi Chữ
+    // 4. Tô màu 5.600 Hạt Lõi Chữ theo từng chặng (Chặng 2 vàng-xanh Noel -> Chặng 3 trắng-xanh băng -> Chặng 4 trắng-vàng rực)
     const cArr = coreColAttr.array;
     const activeCore = isFull
       ? CORE_COUNT
       : Math.floor(CORE_COUNT * (lit === 0 ? 0.14 : (0.24 + litRatio * 0.76)));
 
-    const cFrontMain = new THREE.Color(0xFFFFFF);
-    const cFrontSub  = new THREE.Color(0xFEF08A);
-    const cBackDepth = new THREE.Color(0x34D399);
+    const activeRows = roomStatus === 'blow_countdown'
+      ? coreRowBlow
+      : (roomStatus === 'celebration' ? coreRowCeleb : coreRowLight);
+
+    const cFrontMain = new THREE.Color(
+      roomStatus === 'blow_countdown' ? 0xFFFFFF : (roomStatus === 'celebration' ? 0xFFFFFF : 0xFEF08A)
+    );
+    const cFrontSub  = new THREE.Color(
+      roomStatus === 'blow_countdown' ? 0xBAE6FD : (roomStatus === 'celebration' ? 0xFEF08A : 0xFBBF24)
+    );
+    const cBackDepth = new THREE.Color(
+      roomStatus === 'blow_countdown' ? 0x38BDF8 : (roomStatus === 'celebration' ? 0x1E3A5F : 0x10B981)
+    );
     const cDimSleep  = new THREE.Color(0x233248);
 
     for (let i = 0; i < CORE_COUNT; i++) {
@@ -1010,7 +1446,7 @@ export function createBirthdayStage3D(options = {}) {
           cArr[i3 + 1] = cBackDepth.g;
           cArr[i3 + 2] = cBackDepth.b;
         } else {
-          const cPick = coreRow[i] === 1 ? cFrontMain : cFrontSub;
+          const cPick = activeRows[i] === 1 ? cFrontMain : cFrontSub;
           cArr[i3]     = cPick.r;
           cArr[i3 + 1] = cPick.g;
           cArr[i3 + 2] = cPick.b;
@@ -1023,30 +1459,26 @@ export function createBirthdayStage3D(options = {}) {
     }
     coreColAttr.needsUpdate = true;
 
-    // 5. Tô màu 850 Đốm Sáng Đom Đóm
-    const fArr = ffColAttr.array;
-    const activeFF = isFull
-      ? FIREFLY_COUNT
-      : Math.floor(FIREFLY_COUNT * (0.20 + litRatio * 0.80));
-    const tmpCol = new THREE.Color();
-
-    for (let i = 0; i < FIREFLY_COUNT; i++) {
-      const i3 = i * 3;
-      if (i < activeFF && (lit > 0 || isFull)) {
-        const pal = CANDLE_PALETTE_LIST[(i % Math.max(1, lit)) % CANDLE_PALETTE_LIST.length];
-        tmpCol.setHex(pal.hex);
-        fArr[i3]     = tmpCol.r;
-        fArr[i3 + 1] = tmpCol.g;
-        fArr[i3 + 2] = tmpCol.b;
-      } else {
-        fArr[i3]     = 0.16;
-        fArr[i3 + 1] = 0.28;
-        fArr[i3 + 2] = 0.26;
+    // 4b. Cập nhật 2 PointLight cây chính, ngôi sao đỉnh & halo các cây khi thắp nến
+    const isLitStage = roomStatus === 'lighting' || roomStatus === 'blow_countdown' || roomStatus === 'celebration';
+    mainTreeLights.forEach((lt) => {
+      lt.intensity = isLitStage ? (isFull ? 1.45 : (0.25 + litRatio * 1.2)) : 0;
+    });
+    forestTrees.forEach((tr) => {
+      if (tr.starMesh && tr.starMesh.material) {
+        tr.starMesh.material.emissiveIntensity = isLitStage
+          ? (isFull ? 0.85 : (0.25 + litRatio * 0.6))
+          : 0.08;
       }
-    }
-    ffColAttr.needsUpdate = true;
+      if (tr.starHalo && tr.starHalo.material) {
+        tr.starHalo.material.opacity = isLitStage ? (0.18 + litRatio * 0.58) : 0;
+      }
+      if (tr.tipHalo && tr.tipHalo.material) {
+        tr.tipHalo.material.opacity = isLitStage ? (0.12 + litRatio * 0.36) : 0;
+      }
+    });
 
-    // 6. Tia truyền lửa nối 2 ngọn nến thắp gần nhất ở Chặng 2
+    // 5. Tia truyền lửa nối 2 ngọn nến thắp gần nhất ở Chặng 2
     if (roomStatus === 'lighting' && litSlotIndices.length >= 2) {
       litSlotIndices.sort((a, b) => b.litAt - a.litAt);
       const p1 = candleSlots[litSlotIndices[1].idx].localPos;
@@ -1065,8 +1497,9 @@ export function createBirthdayStage3D(options = {}) {
       passFlameSpark.visible = false;
     }
 
-    cakeWarmLight.intensity = extinguished ? 1.1 : (1.1 + litRatio * 2.2);
-    cakeTopLight.intensity = extinguished ? 0.6 : (0.8 + litRatio * 2.0);
+    cakeWarmLight.intensity = extinguished ? 1.0 : (1.0 + litRatio * 2.1);
+    cakeWarmLight.distance = 14 + litRatio * 8;
+    cakeTopLight.intensity = extinguished ? 0.65 : (0.75 + litRatio * 1.8);
   }
 
   function animate() {
@@ -1074,7 +1507,14 @@ export function createBirthdayStage3D(options = {}) {
     rafId = requestAnimationFrame(animate);
     if (paused || !renderer || !scene || !camera) return;
 
-    const dt = Math.min(0.05, clock.getDelta());
+    const rawDt = clock.getDelta();
+    const dt = Math.min(0.05, rawDt);
+    if (!lowPowerMode) {
+      slowFrameStreak = rawDt > 0.045 ? (slowFrameStreak + 1) : 0;
+      if (slowFrameStreak >= 12) lowPowerMode = true;
+    }
+    frameTick += 1;
+    const runParticleCpuUpdate = !lowPowerMode || (frameTick % 2 === 0);
     const t = clock.elapsedTime;
     const wind = stageState.roomStatus === 'blow_countdown' ? stageState.windTilt : 0;
     const isCeleb = stageState.roomStatus === 'celebration';
@@ -1099,11 +1539,16 @@ export function createBirthdayStage3D(options = {}) {
     camera.position.z = Math.cos(camOrbit.theta) * Math.cos(camOrbit.phi) * camOrbit.radius;
     camera.lookAt(0, camOrbit.lookY, -1.0);
 
-    // 2. Giảm dần xung pháo hoa đầu Chặng 4
+    // 2. Giảm dần xung pháo hoa đầu Chặng 4 & xung sáng vùng hậu cảnh rừng thông
     if (stageState.burstPulse > 0.004) {
       stageState.burstPulse *= 0.935;
     } else {
       stageState.burstPulse = 0;
+    }
+    if (rearGlowPulse > 0.004) {
+      rearGlowPulse *= 0.94;
+    } else {
+      rearGlowPulse = 0;
     }
 
     // 3. Mức độ tụ chữ (Chặng 2 tụ dần 22% -> 100%, Chặng 4 tụ 100%)
@@ -1113,78 +1558,167 @@ export function createBirthdayStage3D(options = {}) {
           ? 0.0
           : Math.min(1.0, 0.22 + litRatio * 0.78));
 
-    // 4. Cập nhật 2.350 Hạt Lõi Chữ
-    const cPos = corePosAttr.array;
-    for (let i = 0; i < CORE_COUNT; i++) {
-      const i3 = i * 3;
-      const phase = coreSeed[i * 2];
-      const spd = coreSeed[i * 2 + 1];
+    // 4. Cập nhật 5.600 Hạt Lõi Chữ morphing theo chặng (MERRY CHRISTMAS -> MAKE A WISH -> HAPPY BIRTHDAY)
+    if (runParticleCpuUpdate) {
+      const cPos = corePosAttr.array;
+      const activeText = stageState.roomStatus === 'blow_countdown'
+        ? coreTextBlow
+        : (stageState.roomStatus === 'celebration' ? coreTextCeleb : coreTextLight);
+      for (let i = 0; i < CORE_COUNT; i++) {
+        const i3 = i * 3;
+        const phase = coreSeed[i * 2];
+        const spd = coreSeed[i * 2 + 1];
 
-      let tx = coreDrift[i3]     * (1 - formFactor) + coreText[i3]     * formFactor;
-      let ty = coreDrift[i3 + 1] * (1 - formFactor) + coreText[i3 + 1] * formFactor;
-      let tz = coreDrift[i3 + 2] * (1 - formFactor) + coreText[i3 + 2] * formFactor;
+        let tx = coreDrift[i3]     * (1 - formFactor) + activeText[i3]     * formFactor;
+        let ty = coreDrift[i3 + 1] * (1 - formFactor) + activeText[i3 + 1] * formFactor;
+        let tz = coreDrift[i3 + 2] * (1 - formFactor) + activeText[i3 + 2] * formFactor;
 
-      if (formFactor > 0.02 && formFactor < 0.98) {
-        const swirl = (1 - formFactor) * 1.3;
-        const relZ = tz + 3.4;
-        const cosS = Math.cos(swirl);
-        const sinS = Math.sin(swirl);
-        const rx = tx * cosS - relZ * sinS;
-        const rz = tx * sinS + relZ * cosS - 3.4;
-        tx = rx;
-        tz = rz;
+        if (formFactor > 0.02 && formFactor < 0.98) {
+          const swirl = (1 - formFactor) * 1.3;
+          const relZ = tz + 3.4;
+          const cosS = Math.cos(swirl);
+          const sinS = Math.sin(swirl);
+          const rx = tx * cosS - relZ * sinS;
+          const rz = tx * sinS + relZ * cosS - 3.4;
+          tx = rx;
+          tz = rz;
+        }
+
+        if (stageState.burstPulse > 0.01) {
+          tx = tx * (1 - stageState.burstPulse) + coreBurst[i3] * stageState.burstPulse;
+          ty = ty * (1 - stageState.burstPulse) + coreBurst[i3 + 1] * stageState.burstPulse;
+          tz = tz * (1 - stageState.burstPulse) + coreBurst[i3 + 2] * stageState.burstPulse;
+        }
+
+        const amp = (0.012 + (1 - formFactor) * 0.22) * motionScale;
+        tx += Math.sin(t * spd + phase) * amp;
+        ty += Math.cos(t * spd * 0.9 + phase) * amp;
+
+        if (wind > 0.01) {
+          tx += wind * (1.5 + Math.sin(t * 6 + ty * 1.2) * 0.4);
+          ty += wind * Math.sin(t * 5 + tx * 0.8) * 0.2;
+        }
+
+        cPos[i3]     += (tx - cPos[i3]) * 0.095;
+        cPos[i3 + 1] += (ty - cPos[i3 + 1]) * 0.095;
+        cPos[i3 + 2] += (tz - cPos[i3 + 2]) * 0.095;
       }
-
-      if (stageState.burstPulse > 0.01) {
-        tx = tx * (1 - stageState.burstPulse) + coreBurst[i3] * stageState.burstPulse;
-        ty = ty * (1 - stageState.burstPulse) + coreBurst[i3 + 1] * stageState.burstPulse;
-        tz = tz * (1 - stageState.burstPulse) + coreBurst[i3 + 2] * stageState.burstPulse;
-      }
-
-      const amp = (0.012 + (1 - formFactor) * 0.22) * motionScale;
-      tx += Math.sin(t * spd + phase) * amp;
-      ty += Math.cos(t * spd * 0.9 + phase) * amp;
-
-      if (wind > 0.01) {
-        tx += wind * (1.5 + Math.sin(t * 6 + ty * 1.2) * 0.4);
-        ty += wind * Math.sin(t * 5 + tx * 0.8) * 0.2;
-      }
-
-      cPos[i3]     += (tx - cPos[i3]) * 0.095;
-      cPos[i3 + 1] += (ty - cPos[i3 + 1]) * 0.095;
-      cPos[i3 + 2] += (tz - cPos[i3 + 2]) * 0.095;
+      corePosAttr.needsUpdate = true;
     }
-    corePosAttr.needsUpdate = true;
 
-    // 5. Cập nhật 850 Đốm Sáng Đom Đóm
-    const fPos = ffPosAttr.array;
-    for (let i = 0; i < FIREFLY_COUNT; i++) {
-      const i3 = i * 3;
-      const phase = ffSeed[i3];
-      const spd = ffSeed[i3 + 1];
+    // 4a. Mọc dần 16 cây thông khối 3D từ tuyết lên (0 -> 10 người cắm) & nhấp nháy đèn bóng dịu khi thắp nến
+    const participantCount = isCeleb
+      ? SCENE_REVEAL_GOAL
+      : Math.max(stageState.plantedCount, stageState.litCount);
+    const isLitStage = stageState.roomStatus === 'lighting' || stageState.roomStatus === 'blow_countdown' || isCeleb;
+    const activeBulbRatio = isLitStage ? (isCeleb ? 1 : Math.min(1, 0.18 + litRatio * 0.82)) : 0;
 
-      let tx = ffDrift[i3]     * (1 - formFactor) + ffOrbit[i3]     * formFactor;
-      let ty = ffDrift[i3 + 1] * (1 - formFactor) + ffOrbit[i3 + 1] * formFactor;
-      let tz = ffDrift[i3 + 2] * (1 - formFactor) + ffOrbit[i3 + 2] * formFactor;
-
-      if (stageState.burstPulse > 0.01) {
-        tx = tx * (1 - stageState.burstPulse) + ffBurst[i3] * stageState.burstPulse;
-        ty = ty * (1 - stageState.burstPulse) + ffBurst[i3 + 1] * stageState.burstPulse;
-        tz = tz * (1 - stageState.burstPulse) + ffBurst[i3 + 2] * stageState.burstPulse;
+    forestTrees.forEach((tr) => {
+      const targetScale = participantCount >= tr.revealAt ? 1 : 0.001;
+      tr.currentScale += (targetScale - tr.currentScale) * 0.085;
+      if (tr.currentScale <= 0.015) {
+        tr.group.visible = false;
+      } else {
+        tr.group.visible = true;
+        tr.group.scale.setScalar(tr.currentScale);
+        if (tr.starMesh) {
+          tr.starMesh.rotation.y = t * 0.55 * motionScale;
+        }
       }
+    });
 
-      tx += Math.sin(t * spd + phase) * 0.42 * motionScale + wind * 2.8;
-      ty += Math.cos(t * spd * 0.85 + phase) * 0.32 * motionScale + wind * Math.sin(t * 4 + phase) * 0.4;
-      tz += Math.sin(t * spd * 0.7 + phase) * 0.3 * motionScale;
+    treeBulbMats.forEach((b) => {
+      if (!isLitStage || b.threshold > activeBulbRatio) {
+        b.mat.emissiveIntensity = 0.0;
+        if (b.haloSprite) b.haloSprite.material.opacity = 0;
+      } else {
+        const twinkle = 0.55 + 0.35 * Math.sin(t * b.speed * motionScale + b.phase);
+        b.mat.emissiveIntensity = twinkle * (0.75 + litRatio * 0.65);
+        if (b.haloSprite) {
+          b.haloSprite.material.opacity = twinkle * (0.28 + litRatio * 0.34);
+        }
+      }
+    });
 
-      fPos[i3]     += (tx - fPos[i3]) * 0.06;
-      fPos[i3 + 1] += (ty - fPos[i3 + 1]) * 0.06;
-      fPos[i3 + 2] += (tz - fPos[i3 + 2]) * 0.06;
+    // Cập nhật ánh sáng nền phía sau rừng thông, 140 sao vàng ấm & 5 đốm sáng vàng bay truyền giữa các cây
+    rearHorizonGlows.forEach((sp) => {
+      sp.material.opacity = isLitStage
+        ? (sp.userData.baseOpacity * (0.35 + litRatio * 0.65) + rearGlowPulse * 0.18)
+        : 0.02;
+    });
+
+    if (warmSparkPoints && warmSparkPosAttr) {
+      if (runParticleCpuUpdate) {
+        const spArr = warmSparkPosAttr.array;
+        for (let i = 0; i < WARM_SPARK_COUNT; i++) {
+          const i3 = i * 3;
+          const phase = warmSparkSeed[i3];
+          const spd = warmSparkSeed[i3 + 1];
+          const baseY = warmSparkSeed[i3 + 2];
+          spArr[i3 + 1] = baseY + Math.sin(t * spd * motionScale + phase) * 0.18;
+        }
+        warmSparkPosAttr.needsUpdate = true;
+      }
+      warmSparkPoints.material.opacity = isLitStage
+        ? (0.25 + litRatio * 0.57)
+        : 0;
     }
-    ffPosAttr.needsUpdate = true;
-    ffPoints.material.size = 0.26 + Math.sin(t * 3.2) * 0.04 * motionScale;
 
-    // 6. Sao băng & sóng ánh sáng trên sàn (dispose sạch sau khi xong)
+    const showOrbs = isLitStage && participantCount >= 1;
+    const orbAlpha = showOrbs ? Math.min(1, 0.35 + litRatio * 0.65) : 0;
+    treeTravelOrbs.forEach((orb) => {
+      if (!showOrbs) {
+        orb.coreSprite.material.opacity = 0;
+        orb.auraSprite.material.opacity = 0;
+        orb.trailSprites.forEach((ts) => { ts.material.opacity = 0; });
+        return;
+      }
+      const u = (t * orb.speed * motionScale + orb.offset) % 1;
+      const pt = orb.curve.getPointAt(u);
+      orb.coreSprite.position.copy(pt);
+      orb.auraSprite.position.copy(pt);
+      orb.coreSprite.material.opacity = 0.92 * orbAlpha;
+      orb.auraSprite.material.opacity = 0.44 * orbAlpha;
+      orb.trailSprites.forEach((ts, k) => {
+        const tu = (u - 0.014 * (k + 1) + 1) % 1;
+        ts.position.copy(orb.curve.getPointAt(tu));
+        ts.material.opacity = (0.52 - k * 0.14) * orbAlpha;
+      });
+    });
+
+    // 4b. Tuyết rơi trắng 2 lớp (xa & gần) có chiều sâu & bay tạt ngang theo lực thổi cộng đồng
+    if (runParticleCpuUpdate) {
+      const snowDt = lowPowerMode ? dt * 2 : dt;
+      const updateSnowLayer = (posAttr, seedArr, count, halfW) => {
+        if (!posAttr) return;
+        const sPos = posAttr.array;
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          const phase = seedArr[i3];
+          const fallSpd = seedArr[i3 + 1];
+          const swayAmp = seedArr[i3 + 2];
+
+          sPos[i3]     += (Math.sin(t * 0.9 + phase) * swayAmp + wind * (4.8 + fallSpd * 2.4)) * snowDt * motionScale;
+          sPos[i3 + 1] -= fallSpd * snowDt * motionScale;
+          sPos[i3 + 2] += Math.cos(t * 0.7 + phase) * 0.12 * snowDt * motionScale;
+
+          if (sPos[i3 + 1] < -1.65) {
+            sPos[i3 + 1] = 8.8 + Math.random() * 1.4;
+            sPos[i3]     = (Math.random() - 0.5) * halfW * 2;
+          }
+          if (sPos[i3] > halfW + 0.5) {
+            sPos[i3] = -halfW;
+          } else if (sPos[i3] < -halfW - 0.5) {
+            sPos[i3] = halfW;
+          }
+        }
+        posAttr.needsUpdate = true;
+      };
+      updateSnowLayer(snowFarPosAttr, snowFarSeed, SNOW_FAR_COUNT, 15);
+      updateSnowLayer(snowNearPosAttr, snowNearSeed, SNOW_NEAR_COUNT, 12);
+    }
+
+    // 5. Sao băng & sóng ánh sáng trên sàn (dispose sạch sau khi xong)
     for (let i = activeMeteors.length - 1; i >= 0; i--) {
       const m = activeMeteors[i];
       m.t += dt * 2.6;
@@ -1305,6 +1839,8 @@ export function createBirthdayStage3D(options = {}) {
 
       buildDynamicLitEnvironment();
       buildParticleTypographySystem();
+      buildChristmasBackdropSystem();
+      buildSnowfallSystem();
       buildStudio3DCake();
       buildPassFlameArc();
       bindOrbitControls();
@@ -1416,6 +1952,11 @@ export function createBirthdayStage3D(options = {}) {
 
     activeMeteors.length = 0;
     activeRipples.length = 0;
+    forestTrees.length = 0;
+    treeBulbMats.length = 0;
+    mainTreeLights.length = 0;
+    rearHorizonGlows.length = 0;
+    treeTravelOrbs.length = 0;
     candleSlots.length = 0;
     tierMeshes.length = 0;
     wireframeMeshes.length = 0;

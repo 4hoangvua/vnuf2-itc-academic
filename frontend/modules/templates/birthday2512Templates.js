@@ -321,6 +321,18 @@ export function renderBirthdayEnvelopeDetailHtml(wish) {
 /**
  * Render khu vực tương tác theo từng chặng của Member Live Room
  */
+function renderParticipantRoleBadge(wish) {
+  if (!wish || (!wish.is_guest && wish.participant_role !== 'teacher' && wish.participant_role !== 'guest')) {
+    return '';
+  }
+  const isTeacher = wish.participant_role === 'teacher';
+  const label = wish.guest_title || (isTeacher ? 'Thầy Cô' : 'Khách mời');
+  const cls = isTeacher
+    ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+    : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${cls} shrink-0">${escapeHTML(label)}</span>`;
+}
+
 export function renderMemberPhaseStageHtml(state) {
   const {
     roomStatus = 'closed',
@@ -330,6 +342,7 @@ export function renderMemberPhaseStageHtml(state) {
     visibleWishes = [],
     openedMssvs = new Set(),
     myMssv = '',
+    isGuest = false,
     litCount = 0,
     countdownSec = 0,
     hasBlown = false,
@@ -373,10 +386,10 @@ export function renderMemberPhaseStageHtml(state) {
           type="button"
           data-action="select-birthday-candle-color"
           data-color="${escapeHTML(c.id)}"
-          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${isSelected ? 'border-amber-500 bg-amber-500/10 text-ink shadow-xs ring-1 ring-amber-500/40' : 'border-hairline bg-canvas text-ink-muted hover:text-ink'}"
+          class="flex items-center justify-center sm:justify-start gap-2 px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl sm:rounded-lg border text-xs font-semibold transition-all cursor-pointer ${isSelected ? 'border-amber-500 bg-amber-500/15 text-ink shadow-xs ring-1 ring-amber-500/40' : 'border-hairline bg-canvas text-ink-muted hover:text-ink'}"
         >
-          <span class="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0" style="background-color: ${escapeHTML(c.wax)};"></span>
-          <span>${escapeHTML(c.label)}</span>
+          <span class="w-4 h-4 sm:w-3.5 sm:h-3.5 rounded-full border border-black/15 shrink-0" style="background-color: ${escapeHTML(c.wax)};"></span>
+          <span class="truncate">${escapeHTML(c.label)}</span>
         </button>
       `;
     }).join('');
@@ -407,23 +420,23 @@ export function renderMemberPhaseStageHtml(state) {
                 rows="3"
                 maxlength="120"
                 placeholder="VD: Chúc CLB Tin Học VNUF2 tuổi mới thật nhiều dự án bùng nổ và gắn kết!"
-                class="bht-textarea text-xs sm:text-sm w-full"
+                class="bht-textarea bday-mobile-textarea text-sm w-full"
                 required
               >${escapeHTML(currentText)}</textarea>
             </div>
 
             <div>
-              <label class="bht-label mb-1.5">Chọn màu cây nến của bạn</label>
-              <div class="flex flex-wrap gap-1.5">
+              <label class="bht-label mb-2">Chọn màu cây nến của bạn</label>
+              <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-1.5">
                 ${colorButtons}
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-3 pt-2 border-t border-hairline">
+            <div class="flex items-center justify-between gap-3 pt-3 border-t border-hairline">
               <div class="w-12 h-14 flex items-center justify-center shrink-0">
                 ${renderCandleSvg(activeColor, Boolean(myWish && myWish.is_lit), false)}
               </div>
-              <button type="submit" id="btn-submit-birthday-wish" class="bht-btn bht-btn-primary bht-btn-sm flex-1 justify-center">
+              <button type="submit" id="btn-submit-birthday-wish" class="bht-btn bht-btn-primary min-h-[46px] sm:min-h-0 py-2.5 sm:py-2 px-4 text-sm font-bold flex-1 justify-center rounded-xl">
                 <i class="fa-solid fa-paper-plane text-xs"></i>
                 <span>${myWish ? 'Lưu thay đổi lời chúc' : 'Cắm Nến Lên Bánh Chung'}</span>
               </button>
@@ -485,6 +498,15 @@ export function renderMemberPhaseStageHtml(state) {
                 <i class="fa-solid fa-circle-check"></i>
                 <span>Đã thắp sáng · Đang chờ đếm ngược thổi nến</span>
               </span>
+              <button
+                type="button"
+                data-action="birthday-open-candle-wave"
+                class="bht-btn bht-btn-secondary bht-btn-sm border-amber-500/40 text-amber-700 dark:text-amber-300"
+                title="Biến màn hình điện thoại thành ngọn nến lớn toàn màn hình để giơ cao cùng hội trường"
+              >
+                <i class="fa-solid fa-fire-flame-curved text-orange-500"></i>
+                <span>Giơ Nến Hội Trường</span>
+              </button>
             `
             : `
               <button
@@ -520,46 +542,46 @@ export function renderMemberPhaseStageHtml(state) {
     ];
 
     return `
-      <div class="bht-card p-5 sm:p-7 bg-surface border border-sky-500/40 text-center space-y-4">
+      <div class="bht-card p-4 sm:p-7 bg-surface border border-sky-500/40 text-center space-y-3.5 sm:space-y-4">
         <div class="space-y-1">
           <span class="bht-badge bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-semibold">
             <i class="fa-solid fa-wind mr-1"></i> Đếm Ngược Thổi Nến Đồng Bộ (25s)
           </span>
-          <div id="bday-countdown-display" class="bht-heading-serif text-4xl sm:text-5xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight py-1">
+          <div id="bday-countdown-display" class="bht-heading-serif text-4xl sm:text-5xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight py-0.5">
             ${countdownSec > 0 ? escapeHTML(String(countdownSec)) : 'THỔI NẾN!'}
           </div>
-          <p class="text-xs text-ink-muted max-w-md mx-auto">
+          <p class="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
             ${hasBlown
               ? 'Bạn đã góp hơi thổi tắt ngọn nến cùng CLB! Chờ khoảnh khắc bùng nổ pháo hoa!'
-              : 'Nhắm mắt giữ một điều ước (hoặc chọn nhanh gợi ý bên dưới), sau đó nhấn giữ nút Thổi Nến.'}
+              : 'Giữ một điều ước nhỏ (hoặc chọn nhanh gợi ý), rồi nhấn giữ nút Thổi Nến bên dưới.'}
           </p>
         </div>
 
-        <div class="flex justify-center py-1">
-          <div id="bday-personal-candle-stage" class="bday-candle-stage-glow w-24 h-36 flex items-center justify-center">
+        <div class="flex justify-center">
+          <div id="bday-personal-candle-stage" class="bday-candle-stage-glow w-20 h-28 sm:w-24 sm:h-36 flex items-center justify-center">
             ${renderCandleSvg(candleColor, isLit, hasBlown)}
           </div>
         </div>
 
         <div class="max-w-sm mx-auto text-left space-y-2">
-          <label for="bday-secret-wish-input" class="block text-[11px] font-semibold text-ink-muted">
-            <i class="fa-solid fa-lock text-amber-500 mr-1"></i>Điều ước bí mật (tuỳ chọn · lưu riêng trên Thiệp của bạn)
+          <label for="bday-secret-wish-input" class="block text-xs sm:text-[11px] font-semibold text-ink-muted">
+            <i class="fa-solid fa-lock text-amber-500 mr-1"></i>Điều ước bí mật (lưu riêng trên Thiệp của bạn)
           </label>
           <input
             type="text"
             id="bday-secret-wish-input"
             maxlength="90"
             value="${escapeHTML(secretWish)}"
-            placeholder="Bỏ trống vẫn thổi nến bình thường, hoặc gõ điều ước tại đây..."
-            class="bht-input text-xs h-9"
+            placeholder="Gõ điều ước năm mới (tuỳ chọn)..."
+            class="bht-input bday-mobile-input text-sm sm:text-xs h-11 sm:h-9"
           >
-          <div class="flex flex-wrap gap-1.5">
+          <div class="bday-mobile-preset-row sm:flex sm:flex-wrap gap-1.5">
             ${presetWishes.map((pw) => `
               <button
                 type="button"
                 data-action="select-secret-wish-preset"
                 data-wish="${escapeHTML(pw)}"
-                class="px-2.5 py-1 rounded-full text-[10px] font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/25 cursor-pointer transition-colors"
+                class="bday-mobile-preset-chip px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-full text-xs sm:text-[10px] font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/25 cursor-pointer transition-colors"
               >
                 + ${escapeHTML(pw.slice(0, 28))}...
               </button>
@@ -567,15 +589,15 @@ export function renderMemberPhaseStageHtml(state) {
           </div>
         </div>
 
-        <div class="max-w-xs mx-auto space-y-2.5">
+        <div class="max-w-sm mx-auto space-y-2.5 pt-1">
           <button
             type="button"
             id="bday-blow-btn"
             data-action="birthday-blow-candle"
             ${hasBlown ? 'disabled' : ''}
-            class="bday-hold-btn bht-btn ${hasBlown ? 'bht-btn-secondary opacity-85' : 'bht-btn-primary'} w-full justify-center py-3.5 text-sm font-bold select-none touch-none"
+            class="bday-hold-btn bday-mobile-blow-btn bht-btn ${hasBlown ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 cursor-default' : 'bht-btn-primary'} w-full justify-center py-4 sm:py-3.5 text-base sm:text-sm font-bold select-none touch-none"
           >
-            <span id="bday-blow-btn-fill" class="bday-hold-btn-fill is-blow" style="width: ${hasBlown ? 100 : safeProgress}%;" aria-hidden="true"></span>
+            ${hasBlown ? '' : `<span id="bday-blow-btn-fill" class="bday-hold-btn-fill is-blow" style="width: ${safeProgress}%;" aria-hidden="true"></span>`}
             <span class="bday-hold-btn-label">
               <i class="fa-solid ${hasBlown ? 'fa-circle-check text-emerald-500' : 'fa-wind'}"></i>
               <span id="bday-blow-btn-text">${hasBlown ? 'Đã Góp Lực Thổi Nến (100%)' : 'Nhấn & Giữ Để Thổi Nến'}</span>
@@ -615,12 +637,22 @@ export function renderMemberPhaseStageHtml(state) {
           </div>
           <h4 class="bht-heading-serif text-base sm:text-lg font-bold text-white">
             ${escapeHTML((myWish && myWish.full_name) || state.myFullName || 'Thành Viên CLB Tin Học VNUF2')}
-            ${myMssv ? `<span class="font-mono text-xs text-amber-300/80 font-normal ml-1.5">${escapeHTML(myMssv)}</span>` : ''}
+            ${!isGuest && myMssv ? `<span class="font-mono text-xs text-amber-300/80 font-normal ml-1.5">${escapeHTML(myMssv)}</span>` : ''}
+            ${isGuest && state.guestTitle ? `<span class="font-mono text-xs text-amber-300/85 font-normal ml-1.5">${escapeHTML(state.guestTitle)}</span>` : ''}
           </h4>
           ${myWish && myWish.wish_text ? `<p class="text-xs text-white/85 italic leading-relaxed">"${escapeHTML(myWish.wish_text)}"</p>` : ''}
           ${secretWish ? `<p class="text-[11px] text-amber-200/90"><i class="fa-solid fa-lock mr-1 text-amber-400"></i>Điều ước riêng: ${escapeHTML(secretWish)}</p>` : ''}
         </div>
-        <div class="shrink-0">
+        <div class="shrink-0 grid grid-cols-2 sm:flex sm:flex-row items-stretch sm:items-center gap-2">
+          <button
+            type="button"
+            data-action="birthday-open-candle-wave"
+            class="px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            title="Bật ngọn nến toàn màn hình để giơ cao khi hát Happy Birthday"
+          >
+            <i class="fa-solid fa-fire-flame-curved text-amber-400"></i>
+            <span>Giơ Nến</span>
+          </button>
           <button
             type="button"
             data-action="birthday-download-keepsake"
@@ -638,59 +670,71 @@ export function renderMemberPhaseStageHtml(state) {
     <div class="space-y-4">
       ${keepsakeHtml}
 
-      <div class="bht-card p-5 sm:p-6 bg-surface border border-emerald-500/40 relative overflow-hidden space-y-4">
-        ${renderFireworksLayerHtml()}
-        <div class="relative z-10 flex flex-col sm:flex-row items-center gap-4">
-          <div class="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-3xl shrink-0 border border-amber-500/30">
-            <i class="fa-solid fa-gift"></i>
+      ${isGuest ? `
+        <div class="bht-card p-5 bg-surface border border-amber-500/35 flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
+            <i class="fa-solid fa-heart text-lg"></i>
           </div>
-          <div class="flex-1 text-center sm:text-left space-y-1">
-            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span class="bht-badge bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Quà Độc Quyền Phòng Live
-              </span>
-              ${isX2
-                ? '<span class="bht-badge bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold"><i class="fa-solid fa-award mr-1"></i>X2 Đạt Mốc 20+ Nến</span>'
-                : ''}
-            </div>
-            <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">
-              Gói Quà Sinh Nhật Live 25/12 (+${rewardCoins} Xu)
-            </h3>
-            <p class="text-xs text-ink-muted">
-              ${claimedReward
-                ? `Bạn đã nhận thành công +${Number(claimedReward.coins_awarded || rewardCoins)} Xu vào Ví Thành Viên! Mã nhận quà: ${escapeHTML(claimedReward.claim_code || 'BDAY-LIVE')}.`
-                : `Tổng cộng ${litCount} ngọn nến đã được thắp sáng. Bấm nhận ngay để cộng trực tiếp +${rewardCoins} Xu vào Ví Thành Viên!`}
-            </p>
-            ${claimedReward ? `
-              <div class="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                <i class="fa-solid fa-coins text-amber-500"></i>
-                <span>+${Number(claimedReward.coins_awarded || rewardCoins)} Xu đã cộng vào ví${claimedReward.new_balance !== undefined && claimedReward.new_balance !== null ? ` · Số dư mới: ${Number(claimedReward.new_balance)} Xu` : ''}</span>
-              </div>
-            ` : ''}
-          </div>
-          <div class="shrink-0">
-            ${claimedReward
-              ? `
-                <div class="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
-                  <i class="fa-solid fa-circle-check text-sm"></i>
-                  <span>Đã nhận +${Number(claimedReward.coins_awarded || rewardCoins)} Xu</span>
-                </div>
-              `
-              : `
-                <button
-                  type="button"
-                  id="btn-claim-birthday-live-reward"
-                  data-action="claim-birthday-live-reward"
-                  class="bht-btn bht-btn-primary px-5 py-2.5 text-sm font-bold shadow-sm"
-                >
-                  <i class="fa-solid fa-gift"></i>
-                  <span>Nhận Quà +${rewardCoins} Xu</span>
-                </button>
-              `
-            }
+          <div class="min-w-0">
+            <h4 class="bht-heading-serif text-base font-bold text-ink">Trân trọng cảm ơn sự hiện diện của Quý Thầy Cô &amp; Khách mời</h4>
+            <p class="text-xs text-ink-muted mt-0.5">Hãy bấm <strong>Tải Thiệp Thư Tay (.PNG)</strong> ở trên để lưu giữ kỷ niệm Đêm Ánh Sáng 25/12 cùng CLB Tin Học VNUF2.</p>
           </div>
         </div>
-      </div>
+      ` : `
+        <div class="bht-card p-5 sm:p-6 bg-surface border border-emerald-500/40 relative overflow-hidden space-y-4">
+          ${renderFireworksLayerHtml()}
+          <div class="relative z-10 flex flex-col sm:flex-row items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-3xl shrink-0 border border-amber-500/30">
+              <i class="fa-solid fa-gift"></i>
+            </div>
+            <div class="flex-1 text-center sm:text-left space-y-1">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span class="bht-badge bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Quà Độc Quyền Phòng Live
+                </span>
+                ${isX2
+                  ? '<span class="bht-badge bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold"><i class="fa-solid fa-award mr-1"></i>X2 Đạt Mốc 20+ Nến</span>'
+                  : ''}
+              </div>
+              <h3 class="bht-heading-serif text-lg sm:text-xl font-bold text-ink">
+                Gói Quà Sinh Nhật Live 25/12 (+${rewardCoins} Xu)
+              </h3>
+              <p class="text-xs text-ink-muted">
+                ${claimedReward
+                  ? `Bạn đã nhận thành công +${Number(claimedReward.coins_awarded || rewardCoins)} Xu vào Ví Thành Viên! Mã nhận quà: ${escapeHTML(claimedReward.claim_code || 'BDAY-LIVE')}.`
+                  : `Tổng cộng ${litCount} ngọn nến đã được thắp sáng. Bấm nhận ngay để cộng trực tiếp +${rewardCoins} Xu vào Ví Thành Viên!`}
+              </p>
+              ${claimedReward ? `
+                <div class="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                  <i class="fa-solid fa-coins text-amber-500"></i>
+                  <span>+${Number(claimedReward.coins_awarded || rewardCoins)} Xu đã cộng vào ví${claimedReward.new_balance !== undefined && claimedReward.new_balance !== null ? ` · Số dư mới: ${Number(claimedReward.new_balance)} Xu` : ''}</span>
+                </div>
+              ` : ''}
+            </div>
+            <div class="shrink-0">
+              ${claimedReward
+                ? `
+                  <div class="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-circle-check text-sm"></i>
+                    <span>Đã nhận +${Number(claimedReward.coins_awarded || rewardCoins)} Xu</span>
+                  </div>
+                `
+                : `
+                  <button
+                    type="button"
+                    id="btn-claim-birthday-live-reward"
+                    data-action="claim-birthday-live-reward"
+                    class="bht-btn bht-btn-primary px-5 py-2.5 text-sm font-bold shadow-sm"
+                  >
+                    <i class="fa-solid fa-gift"></i>
+                    <span>Nhận Quà +${rewardCoins} Xu</span>
+                  </button>
+                `
+              }
+            </div>
+          </div>
+        </div>
+      `}
 
       <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline">
         ${renderMemberWishWallHtml({ visibleWishes, openedMssvs, myMssv })}
@@ -810,7 +854,7 @@ export function renderMemberLiveShellHtml(state) {
 
     <!-- SPOTLIGHT POP-UP NỔI (CHỈ BƯỚC 1, KHÔNG CHẶN VIỆC SOẠN THƯ) -->
     <div id="bday-spotlight-pop-slot" class="pointer-events-none">
-      ${renderMemberSpotlightPopHtml(state.spotlightWish, roomStatus, state.spotlightPopDismissed)}
+      ${renderMemberSpotlightPopHtml(state.spotlightWish, roomStatus, state.spotlightPopDismissed, state.spotlightPopMinimized)}
     </div>
 
     <!-- KHE THÔNG BÁO CHÍNH PHÒNG LIVE (1 THÔNG BÁO DUY NHẤT) -->
@@ -820,15 +864,103 @@ export function renderMemberLiveShellHtml(state) {
     <div id="bday-envelope-detail-slot">
       ${openedWishDetail ? renderBirthdayEnvelopeDetailHtml(openedWishDetail) : ''}
     </div>
+
+    <!-- CHẾ ĐỘ GIƠ NẾN HỘI TRƯỜNG TOÀN MÀN HÌNH (FULL-SCREEN CANDLE WAVE) -->
+    <div id="bday-candle-wave-slot">
+      ${renderMemberCandleWaveOverlayHtml(state)}
+    </div>
+  `;
+}
+
+/**
+ * Render overlay toàn màn hình "Giơ Nến Hội Trường" cho điện thoại Member
+ */
+export function renderMemberCandleWaveOverlayHtml(state) {
+  if (!state || !state.candleWaveOpen) return '';
+  const colorId = (state.myWish && state.myWish.candle_color) ? state.myWish.candle_color : (state.selectedColor || 'amber');
+  const cMeta = getCandleColorMeta(colorId);
+  const memberName = (state.myWish && state.myWish.full_name) || state.myFullName || 'Thành viên CLB';
+
+  return `
+    <div
+      id="bday-candle-wave-overlay"
+      class="bday-candle-wave-screen fixed inset-0 z-[95] flex flex-col items-center justify-between p-6 select-none"
+      style="--wave-wax:${escapeHTML(cMeta.wax)};--wave-glow:${escapeHTML(cMeta.glow)};"
+      role="dialog"
+      aria-label="Chế độ Giơ Nến Hội Trường"
+    >
+      <div class="bday-candle-wave-halo" aria-hidden="true"></div>
+
+      <div class="relative z-10 w-full flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-black/35 border border-white/15 text-[11px] font-mono text-amber-200/90">
+          VNUF2-ITC · 25/12
+        </span>
+        <button
+          type="button"
+          data-action="birthday-close-candle-wave"
+          class="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/20 text-white flex items-center justify-center cursor-pointer"
+          title="Thoát chế độ Giơ Nến"
+        >
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <div class="relative z-10 flex flex-col items-center justify-center flex-1 w-full">
+        <div class="w-44 h-64 sm:w-52 sm:h-72 flex items-center justify-center scale-110">
+          ${renderCandleSvg(colorId, true, false)}
+        </div>
+      </div>
+
+      <div class="relative z-10 text-center space-y-1 pb-2">
+        <p class="bht-heading-serif text-lg sm:text-xl font-bold text-amber-100 drop-shadow">
+          ${escapeHTML(memberName)}
+        </p>
+        <p class="text-[11px] text-white/65">
+          Giơ cao điện thoại hòa cùng ánh sáng hội trường · Chạm X để thoát
+        </p>
+      </div>
+    </div>
   `;
 }
 
 /**
  * Render Pop-up Thư Tay Spotlight trên máy Member (chỉ hiện ở Bước 1 open_wishes, không chặn soạn thư)
  */
-export function renderMemberSpotlightPopHtml(spotlightWish, roomStatus, isDismissed = false) {
+export function renderMemberSpotlightPopHtml(spotlightWish, roomStatus, isDismissed = false, isMinimized = false) {
   if (!spotlightWish || isDismissed || roomStatus === 'closed' || roomStatus === 'blow_countdown') return '';
   const cMeta = getCandleColorMeta(spotlightWish.candle_color);
+  if (isMinimized) {
+    return `
+      <div class="bday-member-spotlight-pop bday-member-spotlight-pop-mini pointer-events-auto" role="status" aria-label="Thư đang trình chiếu trên Màn Chiếu">
+        <span class="bday-mini-pill-dot animate-pulse" aria-hidden="true"></span>
+        <button
+          type="button"
+          data-action="toggle-birthday-spotlight-minimize"
+          class="bday-mini-pill-text"
+          title="Nhấn để mở rộng thư đang trình chiếu"
+        >
+          ${escapeHTML(spotlightWish.full_name || 'Đang chiếu thư')}
+        </button>
+        <button
+          type="button"
+          id="bday-send-applause-btn"
+          data-action="birthday-send-applause"
+          class="bday-mini-pill-btn"
+          title="Gửi cổ vũ"
+        >
+          <i class="fa-solid fa-hands-clapping"></i>
+        </button>
+        <button
+          type="button"
+          data-action="toggle-birthday-spotlight-minimize"
+          class="bday-mini-pill-btn is-expand"
+          title="Mở rộng thông báo"
+        >
+          <i class="fa-solid fa-chevron-down"></i>
+        </button>
+      </div>
+    `;
+  }
   return `
     <aside class="bday-member-spotlight-pop bday-handwritten-paper rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xl" role="status" aria-label="Thư đang trình chiếu trên Màn Chiếu">
       <span class="bday-washi-tape" style="width:58px;height:15px;top:-7px;" aria-hidden="true"></span>
@@ -841,7 +973,7 @@ export function renderMemberSpotlightPopHtml(spotlightWish, roomStatus, isDismis
           type="button"
           data-action="dismiss-birthday-spotlight-pop"
           class="w-6 h-6 rounded-full bg-amber-900/10 hover:bg-amber-900/20 text-amber-950/70 flex items-center justify-center cursor-pointer shrink-0"
-          title="Thu gọn thông báo này"
+          title="Thu nhỏ thông báo vào góc phải"
         >
           <i class="fa-solid fa-xmark text-xs"></i>
         </button>
@@ -879,42 +1011,17 @@ export function renderMemberSpotlightPopHtml(spotlightWish, roomStatus, isDismis
 /**
  * Render khu vực Bánh Kem trên Màn Chiếu Admin
  */
-export function renderProjectorCakeAreaHtml({
-  visibleWishes = [],
-  litCount = 0,
-  roomStatus = 'open_wishes',
-  countdownSec = 0,
-  blownCount = 0,
-  blowTarget = 10,
-  windTilt = 0,
+/**
+ * Render Spotlight Đọc Thư Tay 3D gọn 1 bên sân khấu (tách riêng khỏi cake-slot để không bị chặn hoặc nháy khi re-render bánh)
+ */
+export function renderProjectorSpotlightHtml({
   spotlightWish = null,
-  applauseCount = 0,
-  reelScene = -1,
-  revealImageUrl = '',
-  dryRunActive = false,
-  use3dStage = true,
-  cameraPreset = 'full'
-}) {
-  const extinguished = roomStatus === 'celebration';
-  const safeTarget = Math.max(1, Number(blowTarget) || 10);
-  const blowPct = Math.min(100, Math.round((Math.max(0, Number(blownCount) || 0) / safeTarget) * 100));
-  const cakeSvg = use3dStage
-    ? ''
-    : renderBirthdayCakeSvg(visibleWishes, {
-        maxCandles: 36,
-        extinguished,
-        compact: false,
-        roomStatus,
-        goal: X2_CANDLE_THRESHOLD,
-        windTilt,
-        revealImageUrl
-      });
-
-  // Overlay Spotlight Đọc Thư Tay 3D gọn 1 bên sân khấu (KHÔNG nền đen che kín bánh 3D phía sau)
-  let spotlightHtml = '';
-  if (spotlightWish && roomStatus !== 'blow_countdown') {
-    const cMeta = getCandleColorMeta(spotlightWish.candle_color);
-    spotlightHtml = `
+  roomStatus = 'open_wishes',
+  applauseCount = 0
+} = {}) {
+  if (!spotlightWish || roomStatus === 'blow_countdown') return '';
+  const cMeta = getCandleColorMeta(spotlightWish.candle_color);
+  return `
       <div class="bday-spotlight-side-panel pointer-events-none absolute inset-0 z-40 flex items-center justify-end p-4 sm:p-6 overflow-hidden">
         <div class="bday-spotlight-card pointer-events-auto relative z-10 w-full max-w-md sm:max-w-lg rounded-2xl p-6 sm:p-8 space-y-5 text-left">
           <span class="bday-washi-tape" aria-hidden="true"></span>
@@ -951,13 +1058,45 @@ export function renderProjectorCakeAreaHtml({
                 <span class="bday-font-signature text-2xl sm:text-3xl font-bold text-[#881337]">
                   ${escapeHTML(spotlightWish.full_name || 'Thành viên CLB')}
                 </span>
+                ${spotlightWish.guest_title ? `<span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-900/10 text-amber-950">${escapeHTML(spotlightWish.guest_title)}</span>` : ''}
               </span>
             </div>
           </div>
         </div>
       </div>
     `;
-  }
+}
+
+export function renderProjectorCakeAreaHtml({
+  visibleWishes = [],
+  litCount = 0,
+  roomStatus = 'open_wishes',
+  countdownSec = 0,
+  blownCount = 0,
+  blowTarget = 10,
+  windTilt = 0,
+  spotlightWish = null,
+  applauseCount = 0,
+  reelScene = -1,
+  revealImageUrl = '',
+  dryRunActive = false,
+  use3dStage = true,
+  cameraPreset = 'full'
+}) {
+  const extinguished = roomStatus === 'celebration';
+  const safeTarget = Math.max(1, Number(blowTarget) || 10);
+  const blowPct = Math.min(100, Math.round((Math.max(0, Number(blownCount) || 0) / safeTarget) * 100));
+  const cakeSvg = use3dStage
+    ? ''
+    : renderBirthdayCakeSvg(visibleWishes, {
+        maxCandles: 36,
+        extinguished,
+        compact: false,
+        roomStatus,
+        goal: X2_CANDLE_THRESHOLD,
+        windTilt,
+        revealImageUrl
+      });
 
   const camPresets = [
     { id: 'full', label: 'Toàn cảnh', icon: 'fa-solid fa-expand' },
@@ -991,29 +1130,27 @@ export function renderProjectorCakeAreaHtml({
     <div class="relative w-full h-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl border border-amber-500/20 overflow-hidden ${use3dStage ? 'bg-transparent pointer-events-none' : 'bg-[#161B19]'} ${roomStatus === 'lighting' && !use3dStage ? 'bday-projector-lighting-stage' : ''}">
       ${extinguished && !use3dStage ? renderFireworksLayerHtml() : ''}
 
-      ${spotlightHtml}
-
-      <!-- HUD Đếm Ngược & Lực Thổi Cộng Đồng (Nổi gọn phía trên/dưới — TUYỆT ĐỐI KHÔNG CHE BÁNH SINH NHẬT) -->
-      <div id="projector-countdown-overlay" class="${roomStatus === 'blow_countdown' ? 'flex' : 'hidden'} pointer-events-none absolute inset-0 z-30 flex-col items-center justify-between py-4 px-5">
-        <div class="mt-11 sm:mt-12 px-6 py-2.5 rounded-2xl bg-[#0D1311]/85 border border-amber-400/45 backdrop-blur-sm text-center shadow-2xl">
+      <!-- HUD Đếm Ngược & Lực Thổi Cộng Đồng (Tách khỏi tâm bánh — TUYỆT ĐỐI KHÔNG CHE BÁNH SINH NHẬT) -->
+      <div id="projector-countdown-overlay" class="${roomStatus === 'blow_countdown' ? 'flex' : 'hidden'} pointer-events-none absolute inset-0 z-30 flex-col justify-between p-4 sm:p-5">
+        <div class="self-center mt-1 px-4 py-2 rounded-xl bg-black/75 border border-amber-400/35 backdrop-blur-sm text-center shadow-lg">
           <div class="flex items-center justify-center gap-3">
-            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-amber-300">
-              <i class="fa-solid fa-wind mr-1.5"></i>ĐẾM NGƯỢC THỔI NẾN
+            <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+              <i class="fa-solid fa-wind mr-1.5"></i>Đếm ngược thổi nến
             </span>
-            <span id="projector-countdown-number" class="bday-countdown-number-pop font-mono font-black text-4xl sm:text-5xl text-amber-400 leading-none">
+            <span id="projector-countdown-number" class="bday-countdown-number-pop font-mono font-black text-3xl sm:text-4xl text-amber-400 leading-none">
               ${countdownSec > 0 ? escapeHTML(String(countdownSec)) : 'THỔI!'}
             </span>
           </div>
-          <p class="text-[11px] sm:text-xs text-white/85 mt-1">Nhấn &amp; GIỮ nút Thổi Nến trên điện thoại để thổi nghiêng ngọn lửa!</p>
+          <p class="text-[11px] text-white/75 mt-0.5">Nhấn &amp; giữ nút Thổi Nến trên điện thoại</p>
         </div>
 
-        <div class="w-full max-w-lg mb-8 px-4 py-2.5 rounded-2xl bg-[#0D1311]/88 border border-sky-400/40 backdrop-blur-sm space-y-1.5 shadow-2xl">
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-sky-300 font-bold"><i class="fa-solid fa-bolt mr-1"></i>Lực Thổi Cộng Đồng</span>
+        <div class="self-start w-64 sm:w-72 max-w-full px-3.5 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-sm space-y-1.5 shadow-lg">
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span class="text-white/85 font-semibold"><i class="fa-solid fa-wind text-amber-400 mr-1.5"></i>Lực thổi</span>
             <span id="projector-blow-power-text" class="text-amber-300 font-bold">${Number(blownCount) || 0} / ${safeTarget} người (${blowPct}%)</span>
           </div>
-          <div class="w-full h-3 rounded-full bg-white/10 overflow-hidden">
-            <div id="projector-blow-power-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-400 transition-all duration-150" style="width:${blowPct}%;"></div>
+          <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+            <div id="projector-blow-power-bar" class="h-full rounded-full bg-amber-400 transition-all duration-200" style="width:${blowPct}%;"></div>
           </div>
         </div>
       </div>
@@ -1030,42 +1167,20 @@ export function renderProjectorCakeAreaHtml({
               </h3>
             </div>
             <div class="flex items-center gap-1.5 font-mono text-xs">
-              <div class="px-2.5 py-1 rounded-lg bg-black/50 backdrop-blur-sm border border-white/15 text-[#F3F1EC]">
-                <i class="fa-solid fa-cake-candles text-amber-400 mr-1"></i>
+              <div class="px-2.5 py-1 rounded-lg bg-black/50 backdrop-blur-sm border border-white/15 text-[#F3F1EC]" title="Số thành viên đã tham gia cắm nến">
+                <i class="fa-solid fa-users text-amber-400 mr-1"></i>
                 <strong id="projector-planted-count">${visibleWishes.length}</strong>
+                <span class="text-white/60 ml-0.5 text-[10px]">tham gia</span>
               </div>
-              <div class="px-2.5 py-1 rounded-lg bg-amber-500/20 backdrop-blur-sm border border-amber-500/40 text-amber-200">
+              <div class="px-2.5 py-1 rounded-lg bg-amber-500/20 backdrop-blur-sm border border-amber-500/40 text-amber-200" title="Số ngọn nến đã thắp sáng">
                 <i class="fa-solid fa-fire-flame-curved text-orange-400 mr-1"></i>
-                <strong id="projector-lit-count">${litCount}</strong>
+                <strong id="projector-lit-count">${litCount}</strong><span class="text-amber-200/70 text-[10px]">/${visibleWishes.length}</span>
               </div>
             </div>
           </div>
 
           <div class="relative z-10 flex-1 flex flex-col justify-start pt-2 min-h-[220px]">
             <div>${camHudHtml}</div>
-          </div>
-
-          <!-- Thanh mốc X2 thu gọn sang góc dưới bên trái (không che đế bánh kem) -->
-          <div class="relative z-10 flex items-end justify-start">
-            <div class="w-64 max-w-full px-3 py-2 rounded-xl bg-black/55 backdrop-blur-md border border-white/15 shadow-lg">
-              ${(() => {
-                const safeLit = Math.max(0, Number(litCount) || 0);
-                const pct = Math.min(100, Math.round((safeLit / X2_CANDLE_THRESHOLD) * 100));
-                const reached = safeLit >= X2_CANDLE_THRESHOLD;
-                return `
-                  <div class="flex items-center justify-between text-[11px] font-medium text-amber-200 mb-1">
-                    <span class="truncate">
-                      <i class="fa-solid ${reached ? 'fa-award text-emerald-400' : 'fa-fire-flame-curved text-amber-400'} mr-1"></i>
-                      ${reached ? 'Đạt X2 Quà (+500 Xu)' : `Mốc X2: ${safeLit}/${X2_CANDLE_THRESHOLD} nến`}
-                    </span>
-                    <span class="font-mono font-bold ml-2 ${reached ? 'text-emerald-400' : 'text-amber-400'}">${pct}%</span>
-                  </div>
-                  <div class="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-                    <div class="h-full rounded-full transition-all duration-300 ${reached ? 'bg-emerald-400' : 'bg-amber-400'}" style="width: ${pct}%;"></div>
-                  </div>
-                `;
-              })()}
-            </div>
           </div>
         `
         : `
@@ -1080,12 +1195,12 @@ export function renderProjectorCakeAreaHtml({
             </div>
             <div class="flex flex-wrap items-center gap-2 font-mono text-xs sm:text-sm">
               <div class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[#F3F1EC]">
-                <i class="fa-solid fa-cake-candles text-amber-400 mr-1.5"></i>
-                <strong id="projector-planted-count">${visibleWishes.length}</strong> đã cắm
+                <i class="fa-solid fa-users text-amber-400 mr-1.5"></i>
+                <strong id="projector-planted-count">${visibleWishes.length}</strong> tham gia
               </div>
               <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200">
                 <i class="fa-solid fa-fire-flame-curved text-orange-400 mr-1.5"></i>
-                <strong id="projector-lit-count">${litCount}</strong> đã thắp
+                <strong id="projector-lit-count">${litCount}</strong>/${visibleWishes.length} đã thắp
               </div>
             </div>
           </div>
@@ -1094,10 +1209,6 @@ export function renderProjectorCakeAreaHtml({
             <div class="w-full max-w-[640px] mx-auto">
               ${cakeSvg}
             </div>
-          </div>
-
-          <div class="relative z-10 pt-2">
-            ${renderMilestoneBarHtml(litCount, true)}
           </div>
         `}
     </div>
@@ -1138,6 +1249,7 @@ export function renderProjectorWishWallHtml({ visibleWishes = [], pageIndex = 0,
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHTML(colorMeta.wax)};"></span>
             <span class="text-xs font-bold text-[#F3F1EC] truncate">${escapeHTML(w.full_name || 'Thành viên CLB')}</span>
+            ${renderParticipantRoleBadge(w)}
             ${w.is_lit ? '<i class="fa-solid fa-fire-flame-curved text-[10px] text-orange-400 shrink-0" title="Đã thắp nến"></i>' : ''}
           </div>
           <p class="text-xs text-white/85 leading-relaxed break-words">"${escapeHTML(w.wish_text || '')}"</p>
@@ -1167,7 +1279,7 @@ export function renderProjectorWishWallHtml({ visibleWishes = [], pageIndex = 0,
             type="button"
             data-action="projector-toggle-auto-read"
             class="px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer ${autoRead ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : 'bg-white/5 text-white/65 border-white/10 hover:text-white'}"
-            title="Tự động mở đọc từng thư mới mỗi 6 giây"
+            title="Tự động mở đọc từng thư mới mỗi 10 giây"
           >
             <i class="fa-solid fa-wand-sparkles mr-1"></i>${autoRead ? 'Tự đọc: Bật' : 'Tự đọc'}
           </button>
@@ -1233,7 +1345,10 @@ export function renderProjectorShellHtml(state) {
     realtimeConnected = true,
     autoRead = false,
     spotlightWish = null,
-    use3dStage = true
+    use3dStage = true,
+    galleryPhotos = [],
+    galleryModalOpen = false,
+    isCustomGallery = false
   } = state;
 
   const qrSvg = renderQrCodeSvg(joinUrl || '#birthday-2512', 142);
@@ -1330,9 +1445,19 @@ export function renderProjectorShellHtml(state) {
 
           <button
             type="button"
+            data-action="projector-toggle-gallery"
+            class="px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer ${galleryModalOpen ? 'bg-amber-500/25 text-amber-200 border-amber-400/50' : 'bg-white/5 hover:bg-amber-500/15 text-amber-200 border-white/10 hover:border-amber-400/35'}"
+            title="Quản lý bộ ảnh kỷ niệm chiếu trong Thước phim & Poster (lưu cục bộ máy MC)"
+          >
+            <i class="fa-solid fa-images"></i>
+            <span class="hidden lg:inline">Ảnh (${galleryPhotos.length || 4})</span>
+          </button>
+
+          <button
+            type="button"
             data-action="projector-export-poster"
             class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-xs text-emerald-200 flex items-center gap-1.5 cursor-pointer"
-            title="Xuất Poster Kỷ Yếu 25/12 (.PNG) để đăng Fanpage CLB"
+            title="Xuất Poster Kỷ Yếu 25/12 (.PNG) kèm ảnh CLB để đăng Fanpage"
           >
             <i class="fa-solid fa-image"></i>
             <span class="hidden lg:inline">Kỷ yếu PNG</span>
@@ -1366,19 +1491,11 @@ export function renderProjectorShellHtml(state) {
           <div id="projector-bday-cake-slot" class="relative z-10 w-full h-full ${use3dStage ? 'pointer-events-none' : ''}">
             ${renderProjectorCakeAreaHtml(state)}
           </div>
-          <!-- Thẻ Lời Chúc Nổi persistent khi có người vừa thắp nến (không bị reset khi cake-slot re-render) -->
-          <div class="pointer-events-none absolute bottom-16 right-4 sm:right-5 z-20 flex justify-end max-w-[calc(100%-2rem)]">
-            <div id="projector-live-wish-card" class="bday-live-wish-card w-full max-w-xs sm:max-w-sm px-3.5 py-2.5 rounded-2xl bg-[#070C14]/88 backdrop-blur-md border border-amber-400/45 shadow-xl opacity-0 translate-y-2 transition-all duration-300">
-              <div class="flex items-center gap-2">
-                <span id="projector-live-wish-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
-                <span id="projector-live-wish-author" class="text-xs font-bold text-amber-200 truncate"></span>
-                <span class="ml-auto text-[10px] font-mono text-emerald-300 shrink-0">Vừa thắp nến</span>
-              </div>
-              <p id="projector-live-wish-text" class="text-xs text-white/90 mt-1 leading-relaxed line-clamp-2"></p>
-            </div>
+          <div id="projector-spotlight-slot" class="pointer-events-none absolute inset-0 z-40">
+            ${renderProjectorSpotlightHtml(state)}
           </div>
           <canvas id="projector-fireworks-canvas" class="bday-fireworks-canvas-layer" aria-hidden="true"></canvas>
-          <div id="projector-flying-envelopes" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" aria-hidden="true"></div>
+          <div id="projector-flying-envelopes" class="bday-flying-stack pointer-events-none" aria-hidden="true"></div>
         </div>
 
         <!-- Right 5 cols: QR Join + Rotating Wish Wall (Ẩn gọn khi thu gọn cột thư) -->
@@ -1456,6 +1573,9 @@ export function renderProjectorShellHtml(state) {
         </div>
       ` : ''}
 
+      <!-- GALLERY MANAGER OVERLAY (Lưu cục bộ IndexedDB trên máy MC, tự nén WebP/JPEG max 1280px) -->
+      ${galleryModalOpen ? renderProjectorGalleryModalHtml(galleryPhotos, isCustomGallery) : ''}
+
       <!-- CINEMA SHORT FILM FULLSCREEN OVERLAY (100% toàn màn hình, không nút thừa) -->
       <div id="projector-cinema-reel-slot">
         ${renderProjectorCinemaReelShellHtml(state)}
@@ -1511,7 +1631,13 @@ export function renderProjectorShellHtml(state) {
  * - Hồi 2: Khải hoàn Happy Birthday VNUF2-ITC · 25/12
  * - Hồi 3: End-Credits điện ảnh vinh danh tất cả thành viên đã thắp nến
  */
-export function renderProjectorCinemaSceneHtml({ visibleWishes = [], litCount = 0, reelScene = 0 }) {
+export function renderProjectorCinemaSceneHtml({
+  visibleWishes = [],
+  litCount = 0,
+  reelScene = 0,
+  galleryPhotos = [],
+  reelPhotoBatch = 0
+}) {
   if (reelScene === 0) {
     return `
       <div class="bday-reel-scene relative w-full h-full flex flex-col items-center justify-center text-center px-6 sm:px-14">
@@ -1597,18 +1723,30 @@ export function renderProjectorCinemaSceneHtml({ visibleWishes = [], litCount = 
   }
 
   if (reelScene === 2) {
-    const galleryPhotos = [
-      { src: 'assets/images/birthday2512/mem-1.png', caption: '3 Ban 1 Nhà · Đoàn kết bứt phá', tilt: '-4.2deg' },
-      { src: 'assets/images/birthday2512/mem-2.png', caption: 'Đại Hội Thành Viên VNUF2-ITC', tilt: '2.8deg' },
-      { src: 'assets/images/birthday2512/mem-3.png', caption: 'Ban Điều Hành Nhiệm Kỳ 2026–2027', tilt: '-2.4deg' },
-      { src: 'assets/images/birthday2512/mem-4.png', caption: 'Những buổi sinh hoạt rộn rã tiếng cười', tilt: '3.6deg' }
+    const defaultPhotos = [
+      { src: 'assets/images/birthday2512/mem-1.png', caption: '3 Ban 1 Nhà · Đoàn kết bứt phá' },
+      { src: 'assets/images/birthday2512/mem-2.png', caption: 'Đại Hội Thành Viên VNUF2-ITC' },
+      { src: 'assets/images/birthday2512/mem-3.png', caption: 'Ban Điều Hành Nhiệm Kỳ 2026–2027' },
+      { src: 'assets/images/birthday2512/mem-4.png', caption: 'Những buổi sinh hoạt rộn rã tiếng cười' }
     ];
+    const allPhotos = Array.isArray(galleryPhotos) && galleryPhotos.length ? galleryPhotos : defaultPhotos;
+    const batchSize = 4;
+    const totalBatches = Math.max(1, Math.ceil(allPhotos.length / batchSize));
+    const safeBatch = ((Number(reelPhotoBatch) || 0) % totalBatches + totalBatches) % totalBatches;
+    const batchPhotos = allPhotos.slice(safeBatch * batchSize, safeBatch * batchSize + batchSize);
+    const tilts = ['-3.2deg', '2.4deg', '-2.2deg', '3.0deg'];
+    const gridCols = batchPhotos.length <= 2
+      ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl'
+      : batchPhotos.length === 3
+        ? 'grid-cols-1 sm:grid-cols-3 max-w-5xl'
+        : 'grid-cols-2 lg:grid-cols-4 max-w-6xl';
+
     return `
-      <div class="bday-reel-scene relative w-full h-full flex flex-col items-center justify-center text-center px-6 sm:px-12 gap-5">
+      <div class="bday-reel-scene relative w-full h-full flex flex-col items-center justify-center text-center px-6 sm:px-10 gap-5">
         <div class="bday-cinema-orbit-outer" aria-hidden="true"></div>
-        <div class="relative z-10 flex flex-col items-center gap-3 max-w-4xl">
-          <span class="text-xs sm:text-sm font-mono uppercase tracking-[0.36em] text-amber-300/90">
-            CHƯƠNG III · KHẢI HOÀN &amp; KHOẢNH KHẮC 25 / 12
+        <div class="relative z-10 flex flex-col items-center gap-2.5 max-w-4xl">
+          <span class="text-xs sm:text-sm font-mono uppercase tracking-[0.34em] text-amber-300/90">
+            CHƯƠNG III · KHẢI HOÀN &amp; KHOẢNH KHẮC 25 / 12${totalBatches > 1 ? ` · ĐỢT ${safeBatch + 1}/${totalBatches}` : ''}
           </span>
           <h2 class="bht-heading-serif text-4xl sm:text-6xl lg:text-7xl font-black bday-shimmer-gold leading-[1.12] py-1">
             Chúc Mừng Sinh Nhật CLB!
@@ -1616,14 +1754,14 @@ export function renderProjectorCinemaSceneHtml({ visibleWishes = [], litCount = 
           <div class="bday-anamorphic-flare" aria-hidden="true"></div>
         </div>
 
-        <div class="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 w-full max-w-5xl pt-1">
-          ${galleryPhotos.map((ph, idx) => `
-            <figure class="bday-cinema-polaroid text-center" style="--ptilt:${ph.tilt};--pidx:${idx};">
-              <div class="aspect-square w-full overflow-hidden rounded-md bg-slate-900">
-                <img src="${ph.src}" alt="${escapeHTML(ph.caption)}" decoding="async" class="w-full h-full object-cover" />
+        <div class="relative z-10 grid ${gridCols} gap-4 sm:gap-5 w-full pt-1">
+          ${batchPhotos.map((ph, idx) => `
+            <figure class="bday-cinema-polaroid text-center" style="--ptilt:${tilts[idx % tilts.length]};--pidx:${idx};">
+              <div class="aspect-[4/3] w-full overflow-hidden rounded-md bg-slate-900">
+                <img src="${escapeHTML(ph.src)}" alt="${escapeHTML(ph.caption || 'Khoảnh khắc CLB')}" loading="eager" decoding="sync" fetchpriority="high" class="w-full h-full object-cover" />
               </div>
-              <figcaption class="bday-font-hand text-sm sm:text-base text-[#2B2118] mt-2 leading-tight px-1">
-                ${escapeHTML(ph.caption)}
+              <figcaption class="bday-font-hand text-sm sm:text-base text-[#2B2118] mt-2 leading-tight px-1 line-clamp-2">
+                ${escapeHTML(ph.caption || 'Khoảnh khắc VNUF2-ITC')}
               </figcaption>
             </figure>
           `).join('')}
@@ -1665,7 +1803,16 @@ export function renderProjectorCinemaSceneHtml({ visibleWishes = [], litCount = 
  * Render khung Thước Phim Kỷ Niệm Phóng To Toàn Màn Hình (100% Fullscreen, không nút lộ thiên)
  */
 export function renderProjectorCinemaReelShellHtml(state) {
-  const { roomStatus = 'closed', reelScene = -1, visibleWishes = [], litCount = 0, soundEnabled = true } = state || {};
+  const {
+    roomStatus = 'closed',
+    reelScene = -1,
+    visibleWishes = [],
+    litCount = 0,
+    soundEnabled = true,
+    galleryPhotos = [],
+    reelPhotoBatch = 0,
+    cinemaTotalSec = 24
+  } = state || {};
   if (roomStatus !== 'celebration' || reelScene < 0 || reelScene > 3) return '';
 
   const bokehDots = [
@@ -1705,7 +1852,7 @@ export function renderProjectorCinemaReelShellHtml(state) {
 
       <!-- Sân khấu chuyển cảnh mượt giữa 4 Hồi -->
       <div id="projector-cinema-stage" class="relative z-[98] w-full h-full flex items-center justify-center py-12">
-        ${renderProjectorCinemaSceneHtml({ visibleWishes, litCount, reelScene })}
+        ${renderProjectorCinemaSceneHtml({ visibleWishes, litCount, reelScene, galleryPhotos, reelPhotoBatch })}
       </div>
 
       <!-- Sóng nhạc nhấp nhô siêu mảnh góc dưới phải -->
@@ -1715,9 +1862,9 @@ export function renderProjectorCinemaReelShellHtml(state) {
         </div>
       ` : ''}
 
-      <!-- Thanh tiến trình video siêu mảnh 24 giây -->
+      <!-- Thanh tiến trình video siêu mảnh tự giãn theo số đợt ảnh -->
       <div class="bday-cinema-progress-track" aria-hidden="true">
-        <div class="bday-cinema-progress-fill"></div>
+        <div class="bday-cinema-progress-fill" style="animation-duration:${Math.max(18, Number(cinemaTotalSec) || 24)}s;"></div>
       </div>
 
       <!-- Điều khiển ẩn hoàn toàn, chỉ hiện mờ ở góc trên phải khi rê chuột -->
@@ -1728,6 +1875,110 @@ export function renderProjectorCinemaReelShellHtml(state) {
         <button type="button" data-action="projector-close-reel" class="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 border border-white/15 text-white flex items-center justify-center cursor-pointer" title="Thoát chế độ toàn màn hình (ESC)">
           <i class="fa-solid fa-xmark text-sm"></i>
         </button>
+      </div>
+    </div>
+  `;
+}
+
+
+/**
+ * Render Modal Quản lý Ảnh Kỷ Niệm (Lưu cục bộ IndexedDB trên máy MC, tự nén WebP/JPEG max 1280px)
+ */
+export function renderProjectorGalleryModalHtml(galleryPhotos = [], isCustomGallery = false) {
+  const list = Array.isArray(galleryPhotos) ? galleryPhotos : [];
+  const totalKb = list.reduce((sum, p) => sum + (Number(p && p.sizeKb) || 0), 0);
+
+  const itemsHtml = list.map((ph, idx) => `
+    <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col gap-2">
+      <div class="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-slate-900">
+        <img src="${escapeHTML(ph.src)}" alt="${escapeHTML(ph.caption || '')}" class="w-full h-full object-cover" />
+        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-mono text-amber-300 font-bold">#${idx + 1}</span>
+        ${ph.sizeKb ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-mono text-white/80">${Number(ph.sizeKb)} KB</span>` : ''}
+      </div>
+      <input
+        type="text"
+        value="${escapeHTML(ph.caption || '')}"
+        maxlength="80"
+        data-gallery-caption-id="${escapeHTML(String(ph.id || idx))}"
+        placeholder="Nhập chú thích ảnh..."
+        class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400"
+      />
+      <div class="flex items-center justify-between gap-1">
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            data-action="projector-gallery-move"
+            data-id="${escapeHTML(String(ph.id || idx))}"
+            data-dir="-1"
+            ${idx === 0 ? 'disabled' : ''}
+            class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 disabled:opacity-30 text-white/80 flex items-center justify-center cursor-pointer"
+            title="Đưa lên trước"
+          >
+            <i class="fa-solid fa-arrow-left text-[10px]"></i>
+          </button>
+          <button
+            type="button"
+            data-action="projector-gallery-move"
+            data-id="${escapeHTML(String(ph.id || idx))}"
+            data-dir="1"
+            ${idx === list.length - 1 ? 'disabled' : ''}
+            class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 disabled:opacity-30 text-white/80 flex items-center justify-center cursor-pointer"
+            title="Đưa xuống sau"
+          >
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+        <button
+          type="button"
+          data-action="projector-gallery-delete"
+          data-id="${escapeHTML(String(ph.id || idx))}"
+          class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 text-[11px] font-semibold cursor-pointer"
+          title="Xóa ảnh này"
+        >
+          <i class="fa-solid fa-trash text-[10px] mr-1"></i>Xóa
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="fixed inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="absolute inset-0" data-action="projector-toggle-gallery" aria-hidden="true"></div>
+      <div class="relative z-10 w-full max-w-4xl max-h-[88vh] flex flex-col rounded-2xl bg-[#131917] border border-amber-500/35 text-[#F3F1EC] shadow-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h3 class="bht-heading-serif text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+              <i class="fa-solid fa-images"></i>
+              <span>Bộ Ảnh Kỷ Niệm 25/12 (${list.length}/12 ảnh)</span>
+            </h3>
+            <p class="text-[11px] text-white/60 mt-0.5">
+              Lưu cục bộ trên máy MC (IndexedDB) · Tự nén WebP/JPEG max 1280px · 4 ảnh đầu dùng cho Poster Kỷ Yếu, toàn bộ chiếu theo đợt 4 ảnh trong Thước phim.${totalKb > 0 ? ` (~${totalKb} KB)` : ''}
+            </p>
+          </div>
+          <button type="button" data-action="projector-toggle-gallery" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" title="Đóng">
+            <i class="fa-solid fa-xmark text-sm"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 border-b border-white/10 bg-black/25 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="projector-gallery-file-input" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0E1110] text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors">
+              <i class="fa-solid fa-upload"></i>
+              <span>Chọn nhiều ảnh (tự nén)</span>
+            </label>
+            <input id="projector-gallery-file-input" type="file" accept="image/*" multiple class="hidden" />
+            <span class="text-[11px] text-white/55">${isCustomGallery ? 'Đang dùng ảnh bạn tải lên' : 'Đang dùng 4 ảnh mặc định của CLB'}</span>
+          </div>
+          ${isCustomGallery ? `
+            <button type="button" data-action="projector-gallery-reset" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-white/75 hover:text-rose-200 border border-white/10 text-xs font-semibold cursor-pointer">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Về 4 ảnh mặc định
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+          ${itemsHtml}
+        </div>
       </div>
     </div>
   `;

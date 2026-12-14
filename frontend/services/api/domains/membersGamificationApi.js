@@ -108,10 +108,20 @@ export function normalizeCampaignRow(row) {
  */
 export function normalizeBirthdayWishRow(row) {
   if (!row || typeof row !== 'object') return row;
+  const rawMssv = String(row.mssv || '').trim().toUpperCase();
+  const guestSessionKey = String(row.guest_session_key || '').trim();
+  const isGuest = !rawMssv;
   return {
     id: row.id ?? null,
     campaign_id: String(row.campaign_id || 'BIRTHDAY_2512').trim().toUpperCase(),
-    mssv: String(row.mssv || '').trim().toUpperCase(),
+    mssv: rawMssv || guestSessionKey || (row.id ? `GUEST_${row.id}` : ''),
+    raw_mssv: rawMssv,
+    is_guest: isGuest,
+    guest_invite_id: row.guest_invite_id ?? null,
+    guest_session_key: guestSessionKey || null,
+    participant_role: String(row.participant_role || (isGuest ? 'guest' : 'member')).trim().toLowerCase(),
+    guest_title: String(row.guest_title || '').trim(),
+    organization: String(row.organization || '').trim(),
     full_name: String(row.full_name || '').trim(),
     wish_text: String(row.wish_text || '').trim(),
     candle_color: String(row.candle_color || 'amber').trim() || 'amber',
@@ -1202,6 +1212,106 @@ export async function handleMembersGamificationSupabase(action, payload, client)
       message: 'Đã reset toàn bộ nến, lời chúc và trạng thái Phòng Live 25/12!',
       data: normalizeBirthdayLiveState((data && data.config_value) || nextState)
     });
+  }
+
+  // 4.32 Admin quản lý danh sách Mã mời Thầy Cô & Khách Mời 25/12
+  if (
+    action === 'adminGetGuestInvites'
+    || action === 'adminCreateGuestInvite'
+    || action === 'adminRegenerateGuestInvite'
+    || action === 'adminToggleRevokeGuestInvite'
+    || action === 'adminDeleteGuestInvite'
+  ) {
+    const rpcActionMap = {
+      adminGetGuestInvites: 'list',
+      adminCreateGuestInvite: 'create',
+      adminRegenerateGuestInvite: 'regenerate',
+      adminToggleRevokeGuestInvite: 'toggle_revoke',
+      adminDeleteGuestInvite: 'delete'
+    };
+    const pAction = rpcActionMap[action];
+    const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();
+    const { data, error } = await client.rpc('admin_manage_guest_invites', {
+      p_action: pAction,
+      p_campaign_id: campaignId,
+      p_id: payload && payload.id ? safePostgresId(payload.id) : null,
+      p_full_name: payload && payload.full_name !== undefined ? String(payload.full_name || '') : null,
+      p_guest_title: payload && payload.guest_title !== undefined ? String(payload.guest_title || 'Khách mời') : 'Khách mời',
+      p_organization: payload && payload.organization !== undefined ? String(payload.organization || '') : '',
+      p_participant_role: payload && payload.participant_role !== undefined ? String(payload.participant_role || 'guest') : 'guest',
+      p_is_multi_use: Boolean(payload && payload.is_multi_use),
+      p_max_uses: payload && payload.max_uses ? Number(payload.max_uses) : 1
+    });
+    if (error) throw error;
+    return normalizeSupabaseResponse(data || { success: false, message: 'Không có phản hồi từ RPC' });
+  }
+
+  // 4.33 Khách mời / Thầy Cô xác thực mã mời 25/12
+  if (action === 'verifyBirthdayGuestInvite') {
+    const inviteCode = String((payload && (payload.invite_code || payload.inviteCode)) || '').trim().toUpperCase();
+    const deviceKey = String((payload && (payload.device_key || payload.deviceKey)) || '').trim().toUpperCase();
+    const { data, error } = await client.rpc('verify_birthday_guest_invite', {
+      p_invite_code: inviteCode,
+      p_device_key: deviceKey || null
+    });
+    if (error) throw error;
+    if (data && data.existing_wish) {
+      data.existing_wish = normalizeBirthdayWishRow(data.existing_wish);
+    }
+    return normalizeSupabaseResponse(data || { success: false, valid: false, message: 'Không thể xác thực mã mời.' });
+  }
+
+  // 4.34 Khách mời lấy trạng thái Phòng Live & danh sách lời chúc công khai
+  if (action === 'guestGetBirthdayRoomSnapshot') {
+    const inviteCode = String((payload && (payload.invite_code || payload.inviteCode)) || '').trim().toUpperCase();
+    const { data, error } = await client.rpc('guest_get_birthday_room_snapshot', {
+      p_invite_code: inviteCode
+    });
+    if (error) throw error;
+    if (data && data.success && data.data) {
+      data.data.live_state = normalizeBirthdayLiveState(data.data.live_state);
+      data.data.wishes = Array.isArray(data.data.wishes)
+        ? data.data.wishes.map(normalizeBirthdayWishRow)
+        : [];
+    }
+    return normalizeSupabaseResponse(data || { success: false, message: 'Không tải được dữ liệu phòng.' });
+  }
+
+  // 4.35 Khách mời gửi / cập nhật lời chúc 25/12
+  if (action === 'guestUpsertBirthdayWish') {
+    const inviteCode = String((payload && (payload.invite_code || payload.inviteCode)) || '').trim().toUpperCase();
+    const wishText = String((payload && (payload.wish_text ?? payload.wishText)) || '').trim();
+    const candleColor = String((payload && (payload.candle_color || payload.candleColor)) || 'amber').trim() || 'amber';
+    const deviceKey = String((payload && (payload.device_key || payload.deviceKey)) || '').trim().toUpperCase();
+    const { data, error } = await client.rpc('guest_upsert_birthday_wish', {
+      p_invite_code: inviteCode,
+      p_wish_text: wishText,
+      p_candle_color: candleColor,
+      p_device_key: deviceKey || null,
+      p_full_name: payload && payload.full_name ? String(payload.full_name).trim() : null,
+      p_guest_title: payload && payload.guest_title ? String(payload.guest_title).trim() : null,
+      p_organization: payload && payload.organization !== undefined ? String(payload.organization).trim() : null
+    });
+    if (error) throw error;
+    if (data && data.data) {
+      data.data = normalizeBirthdayWishRow(data.data);
+    }
+    return normalizeSupabaseResponse(data || { success: false, message: 'Không lưu được lời chúc.' });
+  }
+
+  // 4.36 Khách mời thắp nến 25/12
+  if (action === 'guestLightBirthdayCandle') {
+    const inviteCode = String((payload && (payload.invite_code || payload.inviteCode)) || '').trim().toUpperCase();
+    const deviceKey = String((payload && (payload.device_key || payload.deviceKey)) || '').trim().toUpperCase();
+    const { data, error } = await client.rpc('guest_light_birthday_candle', {
+      p_invite_code: inviteCode,
+      p_device_key: deviceKey || null
+    });
+    if (error) throw error;
+    if (data && data.data) {
+      data.data = normalizeBirthdayWishRow(data.data);
+    }
+    return normalizeSupabaseResponse(data || { success: false, message: 'Không thể thắp nến.' });
   }
 
   return null; // Không thuộc domain Members/Gamification

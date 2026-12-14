@@ -10,6 +10,7 @@
 // ====================================================================
 
 import { callApi, getSupabaseClient, getSupabaseJwt, ensureValidSupabaseSession, isMockMode } from '../services/api.js';
+import { normalizeBirthdayWishRow } from '../services/api/domains/membersGamificationApi.js';
 import { pauseRealtimeSyncForLiveRoom, resumeRealtimeSyncAfterLiveRoom } from '../services/realtimeSync.js';
 import { ensureStylesheetLoaded, registerViewCleanup } from '../services/viewLoader.js';
 import { appState, showToast, setButtonLoading, showFormError, escapeHTML } from './ui.js';
@@ -32,7 +33,8 @@ import {
   renderMemberCakePanelHtml,
   renderMemberPhaseStageHtml,
   renderBirthdayEnvelopeDetailHtml,
-  renderMemberSpotlightPopHtml
+  renderMemberSpotlightPopHtml,
+  renderMemberCandleWaveOverlayHtml
 } from './templates/birthday2512Templates.js';
 
 const CAMPAIGN_ID = 'BIRTHDAY_2512';
@@ -41,7 +43,7 @@ const LIVE_GIFT_ID = 'BDAY_LIVE_X2_PACK';
 const CAKE_RENDER_THROTTLE_MS = 150;
 const LIGHT_HOLD_DURATION_MS = 850;
 const BLOW_HOLD_DURATION_MS = 1100;
-const APPLAUSE_COOLDOWN_MS = 5000;
+const APPLAUSE_COOLDOWN_MS = 9000;
 const APPLAUSE_BATCH_DELAY_MS = 1500;
 const RECONNECT_BACKOFF_MS = [2000, 4000, 8000, 16000, 30000];
 const RESYNC_COOLDOWN_MS = 10000;
@@ -64,17 +66,67 @@ const liveState = {
   secretWish: '',
   spotlightWish: null,
   spotlightPopDismissed: false,
+  spotlightPopMinimized: false,
   windTilt: 0,
   revealImageUrl: '',
   connectionStatus: 'connected', // 'connected' | 'reconnecting' | 'polling'
-  lastStateUpdatedAt: ''
+  lastStateUpdatedAt: '',
+  candleWaveOpen: false,
+  guestSession: null,
+  pendingWalkinVerify: null
 };
+
+const GUEST_SESSION_STORAGE_KEY = 'bht_birthday_guest_session';
+const WALKIN_DEVICE_STORAGE_KEY = 'bht_guest_device_key';
+
+function getOrCreateWalkinDeviceKey() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const existing = String(localStorage.getItem(WALKIN_DEVICE_STORAGE_KEY) || '').trim().toUpperCase();
+      if (existing) return existing;
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const rand = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      const next = `DEV_${rand}`;
+      localStorage.setItem(WALKIN_DEVICE_STORAGE_KEY, next);
+      return next;
+    }
+  } catch (_) {}
+  return 'DEV_GUEST';
+}
+
+function saveGuestSession(sess) {
+  liveState.guestSession = sess || null;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      if (sess) sessionStorage.setItem(GUEST_SESSION_STORAGE_KEY, JSON.stringify(sess));
+      else sessionStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
+    }
+  } catch (_) {}
+}
+
+function loadSavedGuestSession() {
+  if (liveState.guestSession) return liveState.guestSession;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const raw = sessionStorage.getItem(GUEST_SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.invite_code && parsed.guest_session_key) {
+          liveState.guestSession = parsed;
+          return parsed;
+        }
+      }
+    }
+  } catch (_) {}
+  return null;
+}
 
 let lastApplauseSentAt = 0;
 let applauseBatchTimer = null;
 let pendingApplausePayload = null;
 let liveNoticeTimer = null;
 let liveNoticeLeaveTimer = null;
+let candleWakeLock = null;
 
 let activeChannel = null;
 let activeSupabaseClient = null;
@@ -107,6 +159,19 @@ function normalizeMssv(mssv) {
 }
 
 function getCurrentUser() {
+  const guest = loadSavedGuestSession();
+  if (guest && !(appState.user && appState.user.mssv)) {
+    return {
+      mssv: guest.guest_session_key,
+      full_name: guest.full_name || guest.guest_title || 'Khách mời',
+      is_guest: true,
+      guest_title: guest.guest_title || 'Khách mời',
+      organization: guest.organization || '',
+      participant_role: guest.participant_role || 'guest',
+      invite_code: guest.invite_code,
+      member_gifts: []
+    };
+  }
   if (appState.user && appState.user.mssv) return appState.user;
   try {
     const raw = sessionStorage.getItem('bht_user');
@@ -188,12 +253,16 @@ function buildRenderSnapshot() {
     litCount,
     myWish,
     myMssv,
+    isGuest: Boolean(user && user.is_guest),
+    guestTitle: (user && user.guest_title) || '',
+    guestOrganization: (user && user.organization) || '',
     myFullName: (user && user.full_name) || 'Thành Viên',
     selectedColor: liveState.selectedColor,
     draftWishText: liveState.draftWishText,
     secretWish: liveState.secretWish,
     spotlightWish: liveState.spotlightWish,
     spotlightPopDismissed: liveState.spotlightPopDismissed,
+    spotlightPopMinimized: liveState.spotlightPopMinimized,
     windTilt: liveState.windTilt,
     revealImageUrl: liveState.revealImageUrl,
     openedMssvs: liveState.openedMssvs,
@@ -203,7 +272,8 @@ function buildRenderSnapshot() {
     blowProgress: liveState.blowProgress,
     claimedReward: findExistingLiveClaim(user),
     soundEnabled: isSoundEnabled(),
-    connectionStatus: liveState.connectionStatus
+    connectionStatus: liveState.connectionStatus,
+    candleWaveOpen: liveState.candleWaveOpen
   };
 }
 
@@ -235,14 +305,16 @@ function renderCakeAndWallOnly() {
     cakeSlot.innerHTML = renderMemberCakePanelHtml({
       visibleWishes: snap.visibleWishes,
       litCount: snap.litCount,
-      roomStatus: snap.roomStatus
+      roomStatus: snap.roomStatus,
+      windTilt: snap.windTilt,
+      revealImageUrl: snap.revealImageUrl
     });
   }
 
-  // Nếu người dùng đang gõ lời chúc hoặc điều ước bí mật, KHÔNG ghi đè toàn bộ stage để tránh mất focus
+  // Không ghi đè stage khi người dùng đang gõ lời chúc hoặc đang nhấn giữ nút thắp/thổi nến
   const activeEl = document.activeElement;
   const isTypingWish = activeEl && (activeEl.id === 'bday-wish-input' || activeEl.id === 'bday-secret-wish-input');
-  if (!isTypingWish) {
+  if (!isTypingWish && !isHoldingBlow && !isHoldingLight) {
     const stageSlot = document.getElementById('bday-live-stage-slot');
     if (stageSlot) {
       stageSlot.innerHTML = renderMemberPhaseStageHtml(snap);
@@ -370,7 +442,8 @@ function renderSpotlightPopOnly() {
   slot.innerHTML = renderMemberSpotlightPopHtml(
     liveState.spotlightWish,
     liveState.roomStatus,
-    liveState.spotlightPopDismissed
+    liveState.spotlightPopDismissed,
+    liveState.spotlightPopMinimized
   );
 }
 
@@ -396,9 +469,6 @@ function startSyncedCountdown(endsAtIso) {
       if (displayEl) {
         displayEl.textContent = nextSec > 0 ? String(nextSec) : 'THỔI NẾN!';
       }
-      if (nextSec > 0 && nextSec <= 5) {
-        playTick();
-      }
     }
 
     if (remainMs <= 0) {
@@ -410,7 +480,8 @@ function startSyncedCountdown(endsAtIso) {
       }
       if (liveState.roomStatus === 'blow_countdown') {
         renderFullModal();
-        // Tự kiểm tra lại trạng thái DB sau 1.2s phòng trường hợp Broadcast đến trễ
+        // Tự kiểm tra lại trạng thái DB với jitter ngẫu nhiên 1.2s–3.5s để tránh 50 máy gọi REST cùng lúc
+        const jitterMs = 1200 + Math.floor(Math.random() * 2300);
         setTimeout(async () => {
           if (!liveState.isOpen || liveState.roomStatus !== 'blow_countdown') return;
           try {
@@ -419,7 +490,7 @@ function startSyncedCountdown(endsAtIso) {
               applyIncomingLiveState(res.data, true);
             }
           } catch (_) {}
-        }, 1200);
+        }, jitterMs);
       }
     }
   };
@@ -431,6 +502,7 @@ function startSyncedCountdown(endsAtIso) {
 function applyIncomingLiveState(nextState, fromRealtime = false) {
   if (!nextState || typeof nextState !== 'object') return;
   const prevStatus = liveState.roomStatus;
+  const prevEndsAt = liveState.countdownEndsAt;
   const nextStatus = nextState.room_status || liveState.roomStatus || 'closed';
 
   liveState.roomStatus = nextStatus;
@@ -446,8 +518,16 @@ function applyIncomingLiveState(nextState, fromRealtime = false) {
   };
 
   if (nextStatus === 'blow_countdown') {
-    liveState.hasBlown = false;
-    liveState.blowProgress = 0;
+    const prevMs = prevEndsAt ? Date.parse(prevEndsAt) : NaN;
+    const nextMs = liveState.countdownEndsAt ? Date.parse(liveState.countdownEndsAt) : NaN;
+    const endsAtShiftedSignificantly = Number.isFinite(prevMs) && Number.isFinite(nextMs)
+      ? Math.abs(nextMs - prevMs) > 5000
+      : false;
+    const isNewBlowRound = prevStatus !== 'blow_countdown' || endsAtShiftedSignificantly;
+    if (isNewBlowRound) {
+      liveState.hasBlown = false;
+      liveState.blowProgress = 0;
+    }
     startSyncedCountdown(liveState.countdownEndsAt || new Date(Date.now() + 25000).toISOString());
   } else {
     clearCountdownTimer();
@@ -457,8 +537,6 @@ function applyIncomingLiveState(nextState, fromRealtime = false) {
   if (fromRealtime && prevStatus !== nextStatus) {
     if (nextStatus === 'lighting') {
       playTing();
-    } else if (nextStatus === 'blow_countdown') {
-      playTick();
     } else if (nextStatus === 'celebration') {
       playFireworkPop();
       playFanfare();
@@ -473,15 +551,16 @@ function handleWishRealtimeChange(payload) {
   if (!payload) return;
   const eventType = payload.eventType;
   if (eventType === 'INSERT' || eventType === 'UPDATE') {
-    const row = payload.new;
+    const row = payload.new ? normalizeBirthdayWishRow(payload.new) : null;
     if (row && row.mssv) {
       liveState.wishesMap.set(normalizeMssv(row.mssv), row);
       scheduleThrottledCakeRender();
     }
   } else if (eventType === 'DELETE') {
     const oldRow = payload.old;
-    if (oldRow && oldRow.mssv) {
-      liveState.wishesMap.delete(normalizeMssv(oldRow.mssv));
+    const oldKey = oldRow && (oldRow.mssv || oldRow.guest_session_key);
+    if (oldKey) {
+      liveState.wishesMap.delete(normalizeMssv(oldKey));
       scheduleThrottledCakeRender();
     } else if (oldRow && oldRow.id !== undefined) {
       liveState.wishesMap.forEach((v, k) => {
@@ -695,9 +774,11 @@ async function subscribeBirthdayChannel() {
       })
       .on('broadcast', { event: 'blow_countdown_start' }, ({ payload }) => {
         const durMs = Number(payload && payload.duration_ms);
-        const endsAt = (Number.isFinite(durMs) && durMs >= 1000 && durMs <= 60000)
-          ? new Date(Date.now() + durMs).toISOString()
-          : ((payload && payload.ends_at) ? payload.ends_at : new Date(Date.now() + 25000).toISOString());
+        const endsAt = (payload && payload.ends_at)
+          ? payload.ends_at
+          : ((Number.isFinite(durMs) && durMs >= 1000 && durMs <= 60000)
+            ? new Date(Date.now() + durMs).toISOString()
+            : new Date(Date.now() + 25000).toISOString());
         liveState.windTilt = 0.25;
         applyIncomingLiveState({
           room_status: 'blow_countdown',
@@ -720,6 +801,12 @@ async function subscribeBirthdayChannel() {
         liveState.spotlightWish = null;
         liveState.spotlightPopDismissed = false;
         liveState.claimedReward = null;
+        if (appState.user && Array.isArray(appState.user.member_gifts)) {
+          appState.user.member_gifts = appState.user.member_gifts.filter(
+            (g) => !(String(g.gift_id || '').toUpperCase() === LIVE_GIFT_ID
+              && (!g.campaign_id || String(g.campaign_id).toUpperCase() === CAMPAIGN_ID))
+          );
+        }
         liveState.hasBlown = false;
         liveState.blowProgress = 0;
         liveState.windTilt = 0;
@@ -966,13 +1053,16 @@ function completeBlowCandle() {
   } catch (_) {}
   if (activeChannel) {
     const user = getCurrentUser();
-    activeChannel.send({
-      type: 'broadcast',
-      event: 'blow_pulse',
-      payload: {
-        mssv: normalizeMssv(user && user.mssv) || `GUEST_${Date.now()}`
-      }
-    }).catch(() => {});
+    const mssv = normalizeMssv(user && user.mssv) || `GUEST_${Date.now()}`;
+    const pulseJitterMs = Math.floor(Math.random() * 1800);
+    setTimeout(() => {
+      if (!liveState.isOpen || !activeChannel) return;
+      activeChannel.send({
+        type: 'broadcast',
+        event: 'blow_pulse',
+        payload: { mssv }
+      }).catch(() => {});
+    }, pulseJitterMs);
   }
   showBirthdayLiveNotice('Đã thổi tắt ngọn nến!', 'Bạn đã góp hơi cùng toàn thể CLB!', 'success');
   renderCakeAndWallOnly();
@@ -999,13 +1089,26 @@ function detachModalInteractions() {
 }
 
 async function fetchInitialRoomData() {
-  const [stateRes, wishesRes] = await Promise.all([
-    callApi('getBirthdayLiveState', {}, { skipCache: true }).catch(() => null),
-    callApi('getBirthdayWishes', { campaign_id: CAMPAIGN_ID, include_hidden: false }, { skipCache: true }).catch(() => null)
-  ]);
+  const guest = loadSavedGuestSession();
+  let stateData = null;
+  let list = [];
+
+  if (guest && guest.invite_code && !(appState.user && appState.user.mssv)) {
+    const snapRes = await callApi('guestGetBirthdayRoomSnapshot', { invite_code: guest.invite_code }, { skipCache: true }).catch(() => null);
+    if (snapRes && snapRes.success && snapRes.data) {
+      stateData = snapRes.data.live_state || null;
+      list = Array.isArray(snapRes.data.wishes) ? snapRes.data.wishes : [];
+    }
+  } else {
+    const [stateRes, wishesRes] = await Promise.all([
+      callApi('getBirthdayLiveState', {}, { skipCache: true }).catch(() => null),
+      callApi('getBirthdayWishes', { campaign_id: CAMPAIGN_ID, include_hidden: false }, { skipCache: true }).catch(() => null)
+    ]);
+    stateData = (stateRes && stateRes.success && stateRes.data) ? stateRes.data : null;
+    list = (wishesRes && wishesRes.success && Array.isArray(wishesRes.data)) ? wishesRes.data : [];
+  }
 
   liveState.wishesMap.clear();
-  const list = (wishesRes && wishesRes.success && Array.isArray(wishesRes.data)) ? wishesRes.data : [];
   list.forEach((row) => {
     if (row && row.mssv) {
       liveState.wishesMap.set(normalizeMssv(row.mssv), row);
@@ -1019,11 +1122,11 @@ async function fetchInitialRoomData() {
     liveState.draftWishText = myWish.wish_text || '';
   }
 
-  const stateData = (stateRes && stateRes.success && stateRes.data)
-    ? stateRes.data
-    : (appState.birthdayLiveState || { room_status: 'closed', countdown_ends_at: null, live_reward_unlocked: false });
+  const finalState = stateData
+    || appState.birthdayLiveState
+    || { room_status: 'closed', countdown_ends_at: null, live_reward_unlocked: false };
 
-  applyIncomingLiveState(stateData, false);
+  applyIncomingLiveState(finalState, false);
 }
 
 // ====================================================================
@@ -1076,6 +1179,8 @@ export async function closeBirthdayLiveRoom(options = {}) {
   const preserveHash = Boolean(options && options.preserveHash);
   liveState.isOpen = false;
   liveState.openedWishMssv = null;
+  liveState.candleWaveOpen = false;
+  releaseCandleWakeLock();
   clearCountdownTimer();
   clearLiveReconnectTimers();
   detachLiveResilienceListeners();
@@ -1212,14 +1317,26 @@ export async function handleSubmitBirthdayWish(formEl) {
   }
 
   const user = getCurrentUser();
-  const payload = {
-    campaign_id: CAMPAIGN_ID,
-    wish_text: wishText,
-    candle_color: liveState.selectedColor || 'amber',
-    full_name: user.full_name || user.mssv || 'Thành viên CLB'
-  };
+  const guest = loadSavedGuestSession();
+  const isGuestMode = Boolean(guest && user && user.is_guest);
+  const payload = isGuestMode
+    ? {
+        invite_code: guest.invite_code,
+        device_key: getOrCreateWalkinDeviceKey(),
+        wish_text: wishText,
+        candle_color: liveState.selectedColor || 'amber',
+        full_name: guest.full_name,
+        guest_title: guest.guest_title,
+        organization: guest.organization
+      }
+    : {
+        campaign_id: CAMPAIGN_ID,
+        wish_text: wishText,
+        candle_color: liveState.selectedColor || 'amber',
+        full_name: user.full_name || user.mssv || 'Thành viên CLB'
+      };
 
-  const res = await callApi('upsertBirthdayWish', payload, { skipCache: true });
+  const res = await callApi(isGuestMode ? 'guestUpsertBirthdayWish' : 'upsertBirthdayWish', payload, { skipCache: true });
   if (!res || !res.success) {
     showBirthdayLiveNotice('Chưa gửi được lời chúc', (res && res.message) || 'Vui lòng thử lại!', 'error');
     return;
@@ -1245,12 +1362,20 @@ async function executeLightBirthdayCandle(btnEl) {
   isLightingInFlight = true;
   if (btnEl) setButtonLoading(btnEl, true);
   try {
-    const res = await callApi('lightBirthdayCandle', { campaign_id: CAMPAIGN_ID }, { skipCache: true });
+    const user = getCurrentUser();
+    const guest = loadSavedGuestSession();
+    const isGuestMode = Boolean(guest && user && user.is_guest);
+    const res = await callApi(
+      isGuestMode ? 'guestLightBirthdayCandle' : 'lightBirthdayCandle',
+      isGuestMode
+        ? { invite_code: guest.invite_code, device_key: getOrCreateWalkinDeviceKey() }
+        : { campaign_id: CAMPAIGN_ID },
+      { skipCache: true }
+    );
     if (!res || !res.success) {
       showBirthdayLiveNotice('Chưa thể thắp nến', (res && res.message) || 'Vui lòng thử lại!', 'error');
       return;
     }
-    const user = getCurrentUser();
     const myKey = normalizeMssv(user && user.mssv);
     const existing = liveState.wishesMap.get(myKey) || {};
     const updatedRow = res.data || { ...existing, mssv: myKey, is_lit: true, lit_at: new Date().toISOString() };
@@ -1281,12 +1406,28 @@ export async function handleQuickPlantWish(btnEl) {
   if (btnEl) setButtonLoading(btnEl, true);
   try {
     const user = getCurrentUser();
-    const upsertRes = await callApi('upsertBirthdayWish', {
-      campaign_id: CAMPAIGN_ID,
-      wish_text: 'Chúc mừng sinh nhật CLB Tin Học VNUF2 25/12 rực rỡ!',
-      candle_color: liveState.selectedColor || 'amber',
-      full_name: user.full_name || user.mssv || 'Thành viên CLB'
-    }, { skipCache: true });
+    const guest = loadSavedGuestSession();
+    const isGuestMode = Boolean(guest && user && user.is_guest);
+    const upsertRes = await callApi(
+      isGuestMode ? 'guestUpsertBirthdayWish' : 'upsertBirthdayWish',
+      isGuestMode
+        ? {
+            invite_code: guest.invite_code,
+            device_key: getOrCreateWalkinDeviceKey(),
+            wish_text: 'Chúc mừng sinh nhật CLB Tin Học VNUF2 25/12 rực rỡ!',
+            candle_color: liveState.selectedColor || 'amber',
+            full_name: guest.full_name,
+            guest_title: guest.guest_title,
+            organization: guest.organization
+          }
+        : {
+            campaign_id: CAMPAIGN_ID,
+            wish_text: 'Chúc mừng sinh nhật CLB Tin Học VNUF2 25/12 rực rỡ!',
+            candle_color: liveState.selectedColor || 'amber',
+            full_name: user.full_name || user.mssv || 'Thành viên CLB'
+          },
+      { skipCache: true }
+    );
 
     if (!upsertRes || !upsertRes.success) {
       showBirthdayLiveNotice('Chưa thể cắm nến nhanh', (upsertRes && upsertRes.message) || 'Vui lòng thử lại!', 'error');
@@ -1385,10 +1526,14 @@ export async function handleClaimBirthdayLiveReward(btnEl) {
 
 /**
  * Gửi tia sáng / vỗ tay cổ vũ khi MC đang đọc thư Spotlight
- * - Cooldown 5s/lần + gom nhịp 1.5s trước khi phát Broadcast để chống quá tải Free Tier
+ * - Cooldown 9s/lần + gom nhịp 1.5s trước khi phát Broadcast để chống quá tải Free Tier
  * - Gửi kèm target_mssv để Projector xếp hạng Top thư lên Thước Phim Kỷ Niệm
  */
 export function handleSendBirthdayApplause() {
+  if (liveState.roomStatus === 'blow_countdown') {
+    showBirthdayLiveNotice('Đang thổi nến đồng bộ', 'Hãy tập trung giữ nút Thổi Nến trước nhé!', 'info', 1800);
+    return;
+  }
   const now = Date.now();
   const remainMs = APPLAUSE_COOLDOWN_MS - (now - lastApplauseSentAt);
   if (remainMs > 0) {
@@ -1441,128 +1586,259 @@ export function handleSendBirthdayApplause() {
 }
 
 export function dismissBirthdaySpotlightPop() {
-  liveState.spotlightPopDismissed = true;
+  liveState.spotlightPopMinimized = true;
+  liveState.spotlightPopDismissed = false;
+  playSoftClick();
   renderSpotlightPopOnly();
 }
 
+export function toggleBirthdaySpotlightMinimize() {
+  liveState.spotlightPopMinimized = !liveState.spotlightPopMinimized;
+  liveState.spotlightPopDismissed = false;
+  playSoftClick();
+  renderSpotlightPopOnly();
+}
+
+async function acquireCandleWakeLock() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      candleWakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (_) {
+    candleWakeLock = null;
+  }
+}
+
+function releaseCandleWakeLock() {
+  if (candleWakeLock && typeof candleWakeLock.release === 'function') {
+    candleWakeLock.release().catch(() => {});
+  }
+  candleWakeLock = null;
+}
+
+function renderCandleWaveSlotOnly() {
+  const slot = document.getElementById('bday-candle-wave-slot');
+  if (!slot) return;
+  slot.innerHTML = renderMemberCandleWaveOverlayHtml(buildRenderSnapshot());
+}
+
+export function openBirthdayCandleWave() {
+  if (!liveState.isOpen) return;
+  liveState.candleWaveOpen = true;
+  playSoftClick();
+  acquireCandleWakeLock();
+  renderCandleWaveSlotOnly();
+}
+
+export function closeBirthdayCandleWave() {
+  liveState.candleWaveOpen = false;
+  releaseCandleWakeLock();
+  renderCandleWaveSlotOnly();
+}
+
 /**
- * Vẽ & tải Thiệp Kỷ Niệm Cá Nhân 25/12 (.PNG 1080x1350) bằng HTML5 Canvas thuần
+ * Tải Thiệp Thư Tay Lưu Niệm 25/12 (.PNG 1080x1350) — dùng chung ngôn ngữ thư tay của Phòng 25/12
  */
-export function handleDownloadBirthdayKeepsake() {
+export async function handleDownloadBirthdayKeepsake(btnEl) {
   if (typeof document === 'undefined') return;
+  if (btnEl) setButtonLoading(btnEl, true);
   try {
     const snap = buildRenderSnapshot();
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1350;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Nền gradient đêm hội trường ấm áp
-    const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
-    bg.addColorStop(0, '#0B3D36');
-    bg.addColorStop(0.55, '#0F1B18');
-    bg.addColorStop(1, '#1E140B');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    // Hào quang vàng đồng
-    const glow = ctx.createRadialGradient(540, 320, 40, 540, 320, 460);
-    glow.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
-    glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    // Khung viền kép sang trọng
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(48, 48, 984, 1254);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(64, 64, 952, 1222);
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FCD34D';
-    ctx.font = 'bold 26px ui-monospace, Menlo, monospace';
-    ctx.fillText('CLB TIN HỌC VNUF2 · BAN HỌC THUẬT', 540, 145);
-
-    ctx.fillStyle = '#FEF3C7';
-    ctx.font = 'bold 62px Georgia, serif';
-    ctx.fillText('THIỆP KỶ NIỆM 25/12', 540, 235);
-
     const myRank = snap.myWish
       ? Math.max(1, snap.visibleWishes.findIndex((w) => normalizeMssv(w.mssv) === snap.myMssv) + 1)
       : null;
-    ctx.fillStyle = '#34D399';
-    ctx.font = 'bold 28px ui-monospace, Menlo, monospace';
-    ctx.fillText(
-      myRank ? `NGỌN NẾN #${myRank} / ${Math.max(1, snap.visibleWishes.length)} · ĐÊM SINH NHẬT CLB` : 'ĐÊM ÁNH SÁNG SINH NHẬT CLB 25/12',
-      540,
-      298
-    );
+    const guestLabel = snap.isGuest
+      ? [snap.guestTitle, snap.guestOrganization].filter(Boolean).join(' · ') || 'Khách mời danh dự'
+      : '';
+    const { renderMemberKeepsakeCanvas, downloadCanvasPng } = await import('./birthday2512Keepsake.js');
+    const canvas = await renderMemberKeepsakeCanvas({
+      memberName: (snap.myWish && snap.myWish.full_name) || snap.myFullName,
+      mssv: snap.isGuest ? '' : snap.myMssv,
+      guestLabel,
+      wishText: snap.myWish && snap.myWish.wish_text,
+      secretWish: snap.secretWish,
+      candleColor: (snap.myWish && snap.myWish.candle_color) || snap.selectedColor,
+      rank: myRank,
+      total: snap.visibleWishes.length,
+      claimCode: snap.claimedReward && snap.claimedReward.claim_code
+    });
+    await downloadCanvasPng(canvas, `Thiep-Ky-Niem-2512-${snap.isGuest ? 'KhachMoi' : (snap.myMssv || 'VNUF2')}.png`);
+    playTing();
+    showBirthdayLiveNotice('Đã tải Thiệp Kỷ Niệm (.PNG)', 'Bạn có thể chia sẻ hoặc lưu giữ kỷ niệm 25/12.', 'success');
+  } catch (err) {
+    console.error('[Birthday2512] Keepsake export error:', err);
+    showBirthdayLiveNotice('Không thể tạo ảnh Thiệp', `Chi tiết: ${(err && err.message) || 'Trình duyệt chưa hỗ trợ xuất ảnh.'}`, 'warning');
+  } finally {
+    if (btnEl) setButtonLoading(btnEl, false);
+  }
+}
 
-    // Tên thành viên
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 46px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(String((snap.myWish && snap.myWish.full_name) || snap.myFullName || 'Thành Viên CLB'), 540, 420);
-    if (snap.myMssv) {
-      ctx.fillStyle = '#FBBF24';
-      ctx.font = '600 28px ui-monospace, Menlo, monospace';
-      ctx.fillText(`MSSV: ${snap.myMssv}`, 540, 468);
+// ====================================================================
+// LUỒNG KHÁCH MỜI & THẦY CÔ (MÃ MỜI CÁ NHÂN + KHÁCH PHÁT SINH)
+// ====================================================================
+
+export function openBirthdayGuestModal(prefillCode = '') {
+  const modal = document.getElementById('modal-birthday-guest-login');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const step1 = document.getElementById('form-guest-invite-verify');
+  const step2 = document.getElementById('form-walkin-guest-profile');
+  const errEl = document.getElementById('guest-invite-error');
+  const err2El = document.getElementById('walkin-profile-error');
+  if (step1) step1.classList.remove('hidden');
+  if (step2) step2.classList.add('hidden');
+  if (errEl) errEl.classList.add('hidden');
+  if (err2El) err2El.classList.add('hidden');
+  const input = document.getElementById('input-guest-invite-code');
+  if (input) {
+    if (prefillCode) input.value = String(prefillCode).trim().toUpperCase();
+    setTimeout(() => input.focus(), 60);
+  }
+}
+
+export function closeBirthdayGuestModal() {
+  const modal = document.getElementById('modal-birthday-guest-login');
+  if (modal) modal.classList.add('hidden');
+  liveState.pendingWalkinVerify = null;
+}
+
+export function backGuestInviteStep() {
+  const step1 = document.getElementById('form-guest-invite-verify');
+  const step2 = document.getElementById('form-walkin-guest-profile');
+  if (step1) step1.classList.remove('hidden');
+  if (step2) step2.classList.add('hidden');
+  liveState.pendingWalkinVerify = null;
+}
+
+function showGuestModalError(elId, msg) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+export async function handleVerifyGuestInviteForm(formEl) {
+  const input = (formEl && formEl.querySelector('#input-guest-invite-code')) || document.getElementById('input-guest-invite-code');
+  const code = String((input && input.value) || '').trim().toUpperCase();
+  if (!code) {
+    showGuestModalError('guest-invite-error', 'Vui lòng nhập mã mời 25/12.');
+    return;
+  }
+  const errEl = document.getElementById('guest-invite-error');
+  if (errEl) errEl.classList.add('hidden');
+  const btn = document.getElementById('btn-verify-guest-invite');
+  if (btn) setButtonLoading(btn, true);
+  try {
+    const res = await callApi('verifyBirthdayGuestInvite', {
+      invite_code: code,
+      device_key: getOrCreateWalkinDeviceKey()
+    }, { skipCache: true });
+
+    if (!res || !res.valid || !res.invite) {
+      showGuestModalError('guest-invite-error', (res && res.message) || 'Mã mời không hợp lệ hoặc đã bị thu hồi.');
+      return;
     }
 
-    // Vẽ lời chúc (wrap dòng)
-    const drawWrapped = (text, x, y, maxW, lineH, maxLines = 5) => {
-      const words = String(text || '').split(/\s+/);
-      let line = '';
-      let cy = y;
-      let count = 0;
-      for (let i = 0; i < words.length; i++) {
-        const test = line ? `${line} ${words[i]}` : words[i];
-        if (ctx.measureText(test).width > maxW && line) {
-          ctx.fillText(line, x, cy);
-          line = words[i];
-          cy += lineH;
-          count++;
-          if (count >= maxLines - 1) break;
-        } else {
-          line = test;
-        }
-      }
-      if (line) ctx.fillText(line, x, cy);
-      return cy + lineH;
-    };
+    if (res.requires_profile) {
+      liveState.pendingWalkinVerify = res;
+      const step1 = document.getElementById('form-guest-invite-verify');
+      const step2 = document.getElementById('form-walkin-guest-profile');
+      if (step1) step1.classList.add('hidden');
+      if (step2) step2.classList.remove('hidden');
+      const nameInput = document.getElementById('input-walkin-full-name');
+      if (nameInput) setTimeout(() => nameInput.focus(), 60);
+      return;
+    }
 
-    const wishContent = (snap.myWish && snap.myWish.wish_text)
-      ? `"${snap.myWish.wish_text}"`
-      : '"Chúc mừng sinh nhật CLB Tin Học VNUF2 25/12 rực rỡ và bùng nổ đam mê!"';
-    ctx.fillStyle = '#F3F1EC';
-    ctx.font = 'italic 36px Georgia, serif';
-    let nextY = drawWrapped(wishContent, 540, 600, 820, 54, 5);
-
-    const finalSecretWish = String(snap.secretWish || '').trim()
-      || 'Chúc bản thân và đại gia đình VNUF2-ITC tuổi mới thật nhiều sức khỏe, đam mê và thành công!';
-    ctx.fillStyle = '#FCD34D';
-    ctx.font = 'bold 24px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('ĐIỀU ƯỚC RIÊNG CHO NĂM MỚI', 540, Math.max(nextY + 45, 900));
-    ctx.fillStyle = '#E2E8F0';
-    ctx.font = '500 28px "Plus Jakarta Sans", system-ui, sans-serif';
-    drawWrapped(finalSecretWish, 540, Math.max(nextY + 95, 950), 800, 42, 3);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.font = '500 22px ui-monospace, Menlo, monospace';
-    ctx.fillText(`MÃ KỶ NIỆM: ${(snap.claimedReward && snap.claimedReward.claim_code) || 'VNUF2-ITC-2512'}`, 540, 1215);
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '500 20px system-ui, sans-serif';
-    ctx.fillText('Cổng Học Thuật VNUF2-ITC · Lưu giữ khoảnh khắc 25/12', 540, 1258);
-
-    const link = document.createElement('a');
-    link.download = `Thiep-Ky-Niem-2512-${snap.myMssv || 'VNUF2'}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    playTing();
-    showBirthdayLiveNotice('Đã tải Thiệp Kỷ Niệm (.PNG)', 'Bạn có thể chia sẻ hoặc lưu giữ kỷ niệm 25/12!', 'success');
+    const inv = res.invite;
+    saveGuestSession({
+      invite_code: inv.invite_code,
+      guest_session_key: res.guest_session_key,
+      full_name: inv.full_name,
+      guest_title: inv.guest_title || 'Khách mời',
+      organization: inv.organization || '',
+      participant_role: inv.participant_role || 'guest',
+      is_multi_use: Boolean(inv.is_multi_use)
+    });
+    closeBirthdayGuestModal();
+    await openBirthdayLiveRoom();
   } catch (err) {
-    showBirthdayLiveNotice('Không thể tạo ảnh Thiệp', 'Trình duyệt trên thiết bị này chưa hỗ trợ xuất ảnh.', 'warning');
+    showGuestModalError('guest-invite-error', (err && err.message) || 'Không thể kiểm tra mã mời lúc này.');
+  } finally {
+    if (btn) setButtonLoading(btn, false);
+  }
+}
+
+export async function handleConfirmWalkinGuestForm() {
+  const pending = liveState.pendingWalkinVerify;
+  if (!pending || !pending.invite) {
+    backGuestInviteStep();
+    return;
+  }
+  const nameEl = document.getElementById('input-walkin-full-name');
+  const titleEl = document.getElementById('select-walkin-title');
+  const orgEl = document.getElementById('input-walkin-org');
+  const fullName = String((nameEl && nameEl.value) || '').trim();
+  const guestTitle = String((titleEl && titleEl.value) || 'Khách mời').trim();
+  const organization = String((orgEl && orgEl.value) || '').trim();
+
+  if (!fullName || fullName.length < 2) {
+    showGuestModalError('walkin-profile-error', 'Vui lòng nhập họ tên đầy đủ.');
+    return;
+  }
+
+  const role = /thầy|cô|giảng viên/i.test(guestTitle) ? 'teacher' : 'guest';
+  saveGuestSession({
+    invite_code: pending.invite.invite_code,
+    guest_session_key: pending.guest_session_key,
+    full_name: fullName,
+    guest_title: guestTitle,
+    organization,
+    participant_role: role,
+    is_multi_use: true
+  });
+  liveState.pendingWalkinVerify = null;
+  closeBirthdayGuestModal();
+  await openBirthdayLiveRoom();
+}
+
+export async function openBirthdayLiveAsGuest(inviteCode) {
+  const code = String(inviteCode || '').trim().toUpperCase();
+  if (!code) return;
+  try {
+    const res = await callApi('verifyBirthdayGuestInvite', {
+      invite_code: code,
+      device_key: getOrCreateWalkinDeviceKey()
+    }, { skipCache: true });
+
+    if (!res || !res.valid || !res.invite) {
+      showToast((res && res.message) || 'Mã mời 25/12 không hợp lệ hoặc đã bị thu hồi.', 'warning');
+      openBirthdayGuestModal(code);
+      return;
+    }
+
+    if (res.requires_profile) {
+      liveState.pendingWalkinVerify = res;
+      openBirthdayGuestModal(code);
+      const step1 = document.getElementById('form-guest-invite-verify');
+      const step2 = document.getElementById('form-walkin-guest-profile');
+      if (step1) step1.classList.add('hidden');
+      if (step2) step2.classList.remove('hidden');
+      return;
+    }
+
+    const inv = res.invite;
+    saveGuestSession({
+      invite_code: inv.invite_code,
+      guest_session_key: res.guest_session_key,
+      full_name: inv.full_name,
+      guest_title: inv.guest_title || 'Khách mời',
+      organization: inv.organization || '',
+      participant_role: inv.participant_role || 'guest',
+      is_multi_use: Boolean(inv.is_multi_use)
+    });
+    await openBirthdayLiveRoom();
+  } catch (err) {
+    showToast((err && err.message) || 'Không thể mở Phòng 25/12 bằng mã mời.', 'warning');
   }
 }

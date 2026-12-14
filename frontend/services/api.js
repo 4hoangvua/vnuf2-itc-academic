@@ -71,6 +71,7 @@ import {
   getSupabaseClient,
   getToken,
   getSupabaseJwt,
+  ensureValidSupabaseSession,
   clearToken,
   setToken,
   clearSupabaseJwt,
@@ -104,6 +105,7 @@ import { handleTasksDocsSupabase } from './api/domains/tasksDocsApi.js';
 import { handleQuizzesSupabase } from './api/domains/quizzesApi.js';
 import { handleMembersGamificationSupabase } from './api/domains/membersGamificationApi.js';
 import { handleCodeLabSupabase } from './api/domains/codeLabApi.js';
+import { handleComicsSupabase } from './api/domains/comicsApi.js';
 
 /**
  * Thực hiện truy vấn / ghi dữ liệu trực tiếp trên Supabase PostgreSQL (Single Source of Truth)
@@ -143,6 +145,10 @@ export async function tryQuerySupabase(action, payload) {
     // 5. Phân hệ Phòng Lab Trực Quan & Code Lab
     const labRes = await handleCodeLabSupabase(action, payload, client);
     if (labRes !== null) return labRes;
+
+    // 6. Phân hệ Truyện Tranh Học Thuật
+    const comicRes = await handleComicsSupabase(action, payload, client);
+    if (comicRes !== null) return comicRes;
 
     return null;
   } catch (err) {
@@ -398,9 +404,15 @@ export async function callApi(action, payload = {}, options = {}) {
       }
 
       if (response && response.errorCode === 'UNAUTHORIZED') {
-        clearToken();
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-          window.dispatchEvent(new CustomEvent('bht_auth_expired', { detail: response }));
+        const isComicScanAction = action === 'scanComicDriveFolder' || action === 'scanComicLibraryRoot';
+        if (isComicScanAction) {
+          const dbg = response.debugCode ? ` [${response.debugCode}]` : '';
+          response.message = `GAS từ chối phiên đăng nhập${dbg}.`;
+        } else {
+          clearToken();
+          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('bht_auth_expired', { detail: response }));
+          }
         }
       }
 
@@ -486,6 +498,10 @@ async function executeWithRetry(url, action, payload, options) {
  * Gửi HTTP request đến Google Apps Script
  */
 async function sendGasRequest(url, action, payload, method = 'POST') {
+  const isPublicAuthAction = action === 'ping' || action === 'requestLoginOtp' || action === 'verifyLoginOtp' || action === 'getAuthStatus';
+  if (!isPublicAuthAction) {
+    try { await ensureValidSupabaseSession(); } catch (_) {}
+  }
   const currentToken = getSupabaseJwt() || getToken();
 
   if (method === 'GET') {

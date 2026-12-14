@@ -12,6 +12,13 @@ import { escapeHTML, showToast } from '../../utils/dom.js';
 import { syncTabGroupIndicator, animateFilterSwap } from '../ui.js';
 import { getRelatedLessonsForTopic, getLessonModeSteps, buildSessionCourseTree, getLabProblemMeta } from '../../services/visualLabLessons.js';
 import { mountBlock } from './blockRegistry.js';
+import {
+  resolveDrivePdfUrls,
+  openDrivePdfModal,
+  closeActivePdfModal,
+  isPdfModalOpen,
+  clearDrivePdfModalCache
+} from '../pdfViewerModal.js';
 
 const PRIMM_META = {
   predict: { label: 'Dự đoán', cls: 'bht-vlab-primm-predict', icon: 'fa-eye' },
@@ -63,30 +70,8 @@ function resolveSafeMediaUrl(raw) {
   return '';
 }
 
-const cachedPdfModals = new Map();
-
 export function clearVisualLabPdfCache() {
-  if (typeof document !== 'undefined' && document.body) {
-    document.body.classList.remove('bht-vlab-pdf-open');
-  }
-  cachedPdfModals.forEach((el) => {
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  });
-  cachedPdfModals.clear();
-}
-
-function resolveDrivePdfUrls(raw) {
-  const safe = resolveSafeMediaUrl(raw);
-  if (!safe) return null;
-  const fileMatch = safe.match(/\/file\/d\/([-\w]{10,})/) || safe.match(/[?&]id=([-\w]{10,})/);
-  if (fileMatch) {
-    const id = fileMatch[1];
-    return {
-      previewUrl: `https://drive.google.com/file/d/${id}/preview`,
-      openUrl: safe
-    };
-  }
-  return { previewUrl: safe, openUrl: safe };
+  clearDrivePdfModalCache('visual-lab');
 }
 
 function formatAudioTime(sec) {
@@ -1250,8 +1235,8 @@ export function createLessonPlayer(rootEl, options = {}) {
   };
   const onKeyDown = (ev) => {
     if (isDestroyed) return;
-    if (ev.key === 'Escape' && pdfModalEl && !pdfModalEl.classList.contains('hidden')) {
-      closePdfModal();
+    if (ev.key === 'Escape' && isPdfModalOpen()) {
+      closeActivePdfModal();
       return;
     }
     if (ev.key === 'Escape' && isCourseTreeOpenMobile) {
@@ -1314,56 +1299,17 @@ export function createLessonPlayer(rootEl, options = {}) {
     }
   };
 
-  let pdfModalEl = null;
   const closePdfModal = () => {
-    if (pdfModalEl) {
-      pdfModalEl.classList.add('hidden');
-    }
-    if (typeof document !== 'undefined' && document.body) {
-      document.body.classList.remove('bht-vlab-pdf-open');
-    }
+    closeActivePdfModal();
   };
   const onPdfBtnClick = () => {
     if (!pdfUrls || typeof document === 'undefined') return;
-    const cached = cachedPdfModals.get(pdfUrls.previewUrl);
-    if (cached && document.body.contains(cached)) {
-      pdfModalEl = cached;
-      const titleEl = pdfModalEl.querySelector('.js-vlab-pdf-title');
-      if (titleEl) titleEl.textContent = `Tài liệu PDF — ${lesson.title || ''}`;
-      pdfModalEl.classList.remove('hidden');
-      document.body.classList.add('bht-vlab-pdf-open');
-      return;
-    }
-    pdfModalEl = document.createElement('div');
-    pdfModalEl.className = 'bht-vlab-pdf-backdrop';
-    pdfModalEl.innerHTML = `
-      <div class="bht-vlab-pdf-panel" role="dialog" aria-modal="true" aria-label="Tài liệu PDF bài học">
-        <div class="bht-scene-detail-head shrink-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <i class="fa-solid fa-file-pdf text-rose-500"></i>
-            <span class="font-bold text-sm text-ink truncate js-vlab-pdf-title">Tài liệu PDF — ${escapeHTML(lesson.title || '')}</span>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <a href="${escapeHTML(pdfUrls.openUrl)}" target="_blank" rel="noopener noreferrer" class="bht-btn bht-btn-secondary bht-btn-xs">
-              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-              <span>Mở tab mới</span>
-            </a>
-            <button type="button" class="bht-btn bht-btn-ghost bht-btn-xs js-vlab-pdf-close" aria-label="Đóng tài liệu">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-        </div>
-        <iframe src="${escapeHTML(pdfUrls.previewUrl)}" class="w-full flex-1 border-0 bg-white" title="Tài liệu PDF bài học"></iframe>
-      </div>
-    `;
-    pdfModalEl.addEventListener('click', (ev) => {
-      if (ev.target === pdfModalEl || (ev.target && ev.target.closest && ev.target.closest('.js-vlab-pdf-close'))) {
-        closePdfModal();
-      }
+    openDrivePdfModal({
+      url: pdfUrls.openUrl,
+      title: `Tài liệu PDF — ${lesson.title || ''}`,
+      namespace: 'visual-lab',
+      maxCache: 4
     });
-    cachedPdfModals.set(pdfUrls.previewUrl, pdfModalEl);
-    document.body.appendChild(pdfModalEl);
-    document.body.classList.add('bht-vlab-pdf-open');
   };
 
   let audioEl = null;

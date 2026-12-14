@@ -32,10 +32,28 @@ import {
 } from './modules/actions/index.js';
 import { getBirthdayLive, getBirthdayProjector } from './modules/actions/loaders.js';
 
+function getBirthdayInviteParam() {
+  if (typeof window === 'undefined' || !window.location) return '';
+  try {
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const fromSearch = String(searchParams.get('invite') || '').trim().toUpperCase();
+    if (fromSearch) return fromSearch;
+    const rawHash = String(window.location.hash || '');
+    const qIdx = rawHash.indexOf('?');
+    if (qIdx >= 0) {
+      const hashParams = new URLSearchParams(rawHash.slice(qIdx + 1));
+      const fromHash = String(hashParams.get('invite') || '').trim().toUpperCase();
+      if (fromHash) return fromHash;
+    }
+  } catch (_) {}
+  return '';
+}
+
 function isBirthday2512Route() {
   if (typeof window === 'undefined' || !window.location) return false;
-  const rawHash = String(window.location.hash || '').trim().toLowerCase().replace(/^#\/?/, '').replace(/\/+$/, '');
+  const rawHash = String(window.location.hash || '').split('?')[0].trim().toLowerCase().replace(/^#\/?/, '').replace(/\/+$/, '');
   if (rawHash === 'birthday-2512') return true;
+  if (getBirthdayInviteParam()) return true;
   try {
     const params = new URLSearchParams(window.location.search || '');
     const roomParam = String(params.get('room') || '').trim().toLowerCase();
@@ -247,6 +265,28 @@ async function bootstrapApp() {
   } else {
     getGift().then(g => g.syncCornerFlower()).catch(() => {});
     syncBirthdayLiveStateOnce(store.getState('activeCampaign'));
+  }
+
+  // Xử lý mở Phòng Nghi Thức 25/12 cho Thầy Cô / Khách mời qua ?invite=CODE hoặc session khách đã lưu
+  const inviteCodeOnUrl = getBirthdayInviteParam();
+  if (inviteCodeOnUrl) {
+    ensureViewLoaded('member')
+      .then(() => getBirthdayLive())
+      .then((m) => m && typeof m.openBirthdayLiveAsGuest === 'function' && m.openBirthdayLiveAsGuest(inviteCodeOnUrl))
+      .catch(() => {});
+  } else if (!cachedRole) {
+    try {
+      const savedGuestRaw = sessionStorage.getItem('bht_birthday_guest_session');
+      if (savedGuestRaw && isBirthday2512Route()) {
+        const savedGuest = JSON.parse(savedGuestRaw);
+        if (savedGuest && savedGuest.invite_code) {
+          ensureViewLoaded('member')
+            .then(() => getBirthdayLive())
+            .then((m) => m && typeof m.openBirthdayLiveAsGuest === 'function' && m.openBirthdayLiveAsGuest(savedGuest.invite_code))
+            .catch(() => {});
+        }
+      }
+    } catch (_) {}
   }
 
   // Kiểm tra mở Phòng 25/12 ngay sau khi authPromise xong (dự phòng trường hợp user đã có sẵn trong store)

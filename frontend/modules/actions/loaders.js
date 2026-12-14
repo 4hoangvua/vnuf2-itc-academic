@@ -17,6 +17,8 @@ let _memberVisualLabModP = null;
 let _adminVisualLabModP = null;
 let _birthdayLiveModP = null;
 let _birthdayProjectorModP = null;
+let _memberComicsModP = null;
+let _adminComicsModP = null;
 
 export const getMember = () => (_memberModP ??= import('../member.js'));
 export const getMemberQuiz = () => (_memberQuizModP ??= import('../member/memberQuiz.js'));
@@ -46,3 +48,5 @@ export const getMemberVisualLab = () => (_memberVisualLabModP ??= import('../mem
 export const getAdminVisualLab = () => (_adminVisualLabModP ??= import('../admin/adminVisualLab.js'));
 export const getBirthdayLive = () => (_birthdayLiveModP ??= import('../birthday2512Live.js'));
 export const getBirthdayProjector = () => (_birthdayProjectorModP ??= import('../birthday2512Projector.js'));
+export const getMemberComics = () => (_memberComicsModP ??= import('../member/memberComics.js'));
+export const getAdminComics = () => (_adminComicsModP ??= import('../admin/adminComics.js'));

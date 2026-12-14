@@ -49,7 +49,8 @@ export const API_CONFIG = {
     'getVisualLabProgress',
     'getLabProblems',
     'getLabSubmissions',
-    'getBirthdayWishes'
+    'getBirthdayWishes',
+    'getComicCatalog'
   ]
 };
 
@@ -94,7 +95,11 @@ export const SUPABASE_CONFIG = {
     'getLabProblems',
     'getLabSubmissions',
     'getBirthdayWishes',
-    'getBirthdayLiveState'
+    'getBirthdayLiveState',
+    'adminGetGuestInvites',
+    'verifyBirthdayGuestInvite',
+    'guestGetBirthdayRoomSnapshot',
+    'getComicCatalog'
   ],
 
   // Danh sách các Action tiện ích đặc thù Google (CHỈ 4 nhóm: OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
@@ -106,7 +111,9 @@ export const SUPABASE_CONFIG = {
     'logoutUser',
     'sendEventBulkEmail',
     'createAttendanceSessionDriveFolders',
-    'exportAllSheetsData'
+    'exportAllSheetsData',
+    'scanComicDriveFolder',
+    'scanComicLibraryRoot'
   ],
 
   // Các Action ghi trực tiếp Supabase PostgreSQL (Single Source of Truth cho 100% CRUD Mutations - KHÔNG fallback sang GAS)
@@ -171,7 +178,18 @@ export const SUPABASE_CONFIG = {
     'toggleBirthdayWishVisibility',
     'setBirthdayLiveState',
     'claimBirthdayReward',
-    'resetBirthdayLiveRoom'
+    'resetBirthdayLiveRoom',
+    'adminCreateGuestInvite',
+    'adminRegenerateGuestInvite',
+    'adminToggleRevokeGuestInvite',
+    'adminDeleteGuestInvite',
+    'guestUpsertBirthdayWish',
+    'guestLightBirthdayCandle',
+    'saveComicSeries',
+    'deleteComicSeries',
+    'saveComicChapter',
+    'deleteComicChapter',
+    'syncComicLibraryFromScan'
   ],
 
   // Alias tương thích ngược
@@ -245,5 +263,16 @@ export const MUTATION_INVALIDATION_MAP = {
   toggleBirthdayWishVisibility: ['getBirthdayWishes'],
   setBirthdayLiveState: ['getBirthdayLiveState'],
   claimBirthdayReward: ['getMemberGifts', 'getMemberQuizProfile', 'getCoinTransactions', 'getAllMembers'],
-  resetBirthdayLiveRoom: ['getBirthdayWishes', 'getBirthdayLiveState', 'getMemberGifts', 'getAllMembers']
+  resetBirthdayLiveRoom: ['getBirthdayWishes', 'getBirthdayLiveState', 'getMemberGifts', 'getAllMembers'],
+  adminCreateGuestInvite: ['adminGetGuestInvites'],
+  adminRegenerateGuestInvite: ['adminGetGuestInvites'],
+  adminToggleRevokeGuestInvite: ['adminGetGuestInvites'],
+  adminDeleteGuestInvite: ['adminGetGuestInvites', 'getBirthdayWishes'],
+  guestUpsertBirthdayWish: ['getBirthdayWishes'],
+  guestLightBirthdayCandle: ['getBirthdayWishes'],
+  saveComicSeries: ['getComicCatalog'],
+  deleteComicSeries: ['getComicCatalog'],
+  saveComicChapter: ['getComicCatalog'],
+  deleteComicChapter: ['getComicCatalog'],
+  syncComicLibraryFromScan: ['getComicCatalog']
 };

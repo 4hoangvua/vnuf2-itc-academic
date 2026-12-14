@@ -210,13 +210,22 @@
             <i class="fa-solid fa-right-to-bracket text-xs"></i>
           </button>
 
-          <div class="text-center pt-1">
+          <div class="text-center pt-1 flex flex-col items-center gap-1.5">
             <button
               type="button"
               data-action="show-reset-password-flow"
               class="bht-btn bht-btn-ghost bht-btn-xs h-auto min-h-7 py-1.5 px-2.5 max-w-full whitespace-normal text-center leading-snug text-xs text-ink-muted hover:text-accent"
             >
               <span><i class="fa-solid fa-key mr-1 text-[11px]"></i>Lần đầu đăng nhập hoặc quên mật khẩu? <span class="text-accent font-semibold">Xác thực OTP Gmail</span></span>
+            </button>
+            <button
+              type="button"
+              id="btn-auth-birthday-guest-entry"
+              data-action="open-birthday-guest-modal"
+              class="hidden bht-btn bht-btn-secondary bht-btn-xs h-auto min-h-8 py-1.5 px-3 text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
+            >
+              <i class="fa-solid fa-envelope-open-text mr-1.5 text-[11px]"></i>
+              <span>Thầy Cô / Khách mời nhập Mã mời 25/12</span>
             </button>
           </div>
         </form>
@@ -450,5 +459,73 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL MÃ MỜI THẦY CÔ & KHÁCH MỜI 25/12 ==================== -->
+<div id="modal-birthday-guest-login" role="dialog" aria-modal="true" aria-labelledby="guest-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+  <div class="bht-card bg-surface border border-hairline rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+    <div class="flex items-start justify-between gap-3 border-b border-hairline pb-3">
+      <div>
+        <span class="bht-badge-mono text-[10px] uppercase tracking-widest text-amber-600 dark:text-amber-400">Sự kiện 25/12 · Khách mời</span>
+        <h3 id="guest-modal-title" class="bht-heading-serif text-lg font-bold text-ink mt-0.5">Vào Phòng Nghi Thức 25/12</h3>
+      </div>
+      <button type="button" data-action="close-birthday-guest-modal" class="w-8 h-8 rounded-full hover:bg-subtle text-ink-muted flex items-center justify-center" aria-label="Đóng">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Bước 1: Nhập mã mời -->
+    <form id="form-guest-invite-verify" data-action="submit-guest-invite-code" novalidate class="space-y-3">
+      <div>
+        <label for="input-guest-invite-code" class="bht-label">Mã mời cá nhân / Mã khách phát sinh <span class="text-err">*</span></label>
+        <input
+          type="text"
+          id="input-guest-invite-code"
+          required
+          maxlength="24"
+          placeholder="Ví dụ: TC-7K9M-2P4X hoặc VP-XXXX-XXXX"
+          class="bht-input bht-input-mono uppercase tracking-wider text-sm h-11"
+        >
+        <p class="text-[11px] text-ink-muted mt-1.5">Nhập mã mời được Ban Tổ Chức gửi riêng hoặc quét mã QR trên thiệp.</p>
+      </div>
+      <div id="guest-invite-error" class="hidden text-xs text-err bg-err/10 border border-err/30 rounded-lg px-3 py-2"></div>
+      <button type="submit" id="btn-verify-guest-invite" class="bht-btn bht-btn-primary w-full py-2.5 text-sm font-bold">
+        <i class="fa-solid fa-door-open mr-1.5"></i>Vào Phòng 25/12
+      </button>
+    </form>
+
+    <!-- Bước 2: Chỉ hiện khi dùng Mã khách phát sinh (multi-use) -->
+    <form id="form-walkin-guest-profile" data-action="confirm-walkin-guest-profile" novalidate class="hidden space-y-3">
+      <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200">
+        <i class="fa-solid fa-user-check mr-1.5"></i>Mã khách phát sinh hợp lệ! Vui lòng điền tên để hiển thị trên lời chúc &amp; Thiệp kỷ niệm.
+      </div>
+      <div>
+        <label for="input-walkin-full-name" class="bht-label">Họ và tên của bạn <span class="text-err">*</span></label>
+        <input type="text" id="input-walkin-full-name" required maxlength="80" placeholder="Ví dụ: Thầy Trần Văn B" class="bht-input text-sm h-10">
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label for="select-walkin-title" class="bht-label">Danh xưng</label>
+          <select id="select-walkin-title" class="bht-select text-xs h-10">
+            <option value="Thầy">Thầy</option>
+            <option value="Cô">Cô</option>
+            <option value="Khách mời" selected>Khách mời</option>
+            <option value="Cựu thành viên">Cựu thành viên</option>
+          </select>
+        </div>
+        <div>
+          <label for="input-walkin-org" class="bht-label">Đơn vị / Khoa</label>
+          <input type="text" id="input-walkin-org" maxlength="80" placeholder="VD: Khoa CNTT" class="bht-input text-xs h-10">
+        </div>
+      </div>
+      <div id="walkin-profile-error" class="hidden text-xs text-err bg-err/10 border border-err/30 rounded-lg px-3 py-2"></div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" data-action="back-guest-invite-step" class="bht-btn bht-btn-secondary text-xs px-3 py-2.5">Quay lại</button>
+        <button type="submit" id="btn-confirm-walkin-profile" class="bht-btn bht-btn-primary flex-1 text-sm font-bold py-2.5">
+          <i class="fa-solid fa-check mr-1.5"></i>Xác nhận &amp; Vào phòng
+        </button>
+      </div>
+    </form>
   </div>
 </div>
