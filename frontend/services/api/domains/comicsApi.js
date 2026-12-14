@@ -318,5 +318,84 @@ export async function handleComicsSupabase(action, payload, client) {
     };
   }
 
+  if (action === 'recordComicView') {
+    const seriesId = safePostgresId(payload?.series_id);
+    const chapterId = safePostgresId(payload?.chapter_id);
+    if (!seriesId || !chapterId) {
+      return { success: false, errorCode: 'INVALID_PARAMS', message: 'Thiếu ID bộ/tập truyện.' };
+    }
+    const { data, error } = await client.rpc('record_comic_view', {
+      p_series_id: seriesId,
+      p_chapter_id: chapterId
+    });
+    if (error) throw error;
+    return { success: Boolean(data?.success !== false), data };
+  }
+
+  if (action === 'getComicViewStats') {
+    const { data, error } = await client
+      .from('comic_views')
+      .select('id, mssv, series_id, chapter_id, view_count, first_viewed_at, last_viewed_at, members(full_name, class_name), comic_series(title), comic_chapters(chapter_number, title)')
+      .order('last_viewed_at', { ascending: false })
+      .limit(300);
+    if (error) throw error;
+
+    const rawRows = Array.isArray(data) ? data : [];
+    const uniqueSet = new Set();
+    const chapterTotals = new Map();
+    let totalViews = 0;
+
+    const rows = rawRows.map((r) => {
+      const memberObj = Array.isArray(r.members) ? r.members[0] : (r.members || {});
+      const seriesObj = Array.isArray(r.comic_series) ? r.comic_series[0] : (r.comic_series || {});
+      const chapObj = Array.isArray(r.comic_chapters) ? r.comic_chapters[0] : (r.comic_chapters || {});
+      const vc = Number(r.view_count) || 1;
+      totalViews += vc;
+      if (r.mssv) uniqueSet.add(String(r.mssv).trim().toUpperCase());
+
+      const chapKey = String(r.chapter_id || '');
+      if (chapKey) {
+        const prev = chapterTotals.get(chapKey) || {
+          chapter_id: r.chapter_id,
+          chapter_number: Number(chapObj?.chapter_number) || 1,
+          title: chapObj?.title || `Tập #${r.chapter_id}`,
+          views: 0
+        };
+        prev.views += vc;
+        chapterTotals.set(chapKey, prev);
+      }
+
+      return {
+        id: r.id,
+        mssv: String(r.mssv || '').trim().toUpperCase(),
+        full_name: memberObj?.full_name || '',
+        class_name: memberObj?.class_name || '',
+        series_id: r.series_id,
+        series_title: seriesObj?.title || '',
+        chapter_id: r.chapter_id,
+        chapter_number: Number(chapObj?.chapter_number) || 1,
+        chapter_title: chapObj?.title || '',
+        view_count: vc,
+        first_viewed_at: r.first_viewed_at || '',
+        last_viewed_at: r.last_viewed_at || ''
+      };
+    });
+
+    let topChapter = null;
+    chapterTotals.forEach((item) => {
+      if (!topChapter || item.views > topChapter.views) topChapter = item;
+    });
+
+    return {
+      success: true,
+      data: {
+        total_views: totalViews,
+        unique_readers: uniqueSet.size,
+        top_chapter: topChapter,
+        rows
+      }
+    };
+  }
+
   return null;
 }

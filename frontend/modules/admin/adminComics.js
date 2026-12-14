@@ -7,7 +7,7 @@ import { callApi, extractDriveId } from '../../services/api.js';
 import { ensureStylesheetLoaded } from '../../services/viewLoader.js';
 import { appState, showToast, isIdEqual, escapeHtml, setButtonLoading } from '../ui.js';
 import { renderTableSkeleton } from '../templates.js';
-import { renderAdminComicsPanel, renderComicRootScanPreview } from '../templates/comicTemplates.js';
+import { renderAdminComicsPanel, renderComicRootScanPreview, renderAdminComicViewStats } from '../templates/comicTemplates.js';
 import { openComicChapterReader } from '../member/memberComics.js';
 
 let _seriesList = [];
@@ -425,5 +425,28 @@ export async function handleConfirmComicRootSync(ev) {
     await initAdminComicsTab(true);
   } finally {
     setButtonLoading(confirmBtn, false);
+  }
+}
+
+export async function adminToggleComicStats() {
+  const container = document.getElementById('admin-comic-stats-container');
+  if (!container) return;
+
+  if (!container.classList.contains('hidden')) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  container.classList.remove('hidden');
+  container.innerHTML = renderTableSkeleton(3);
+  try {
+    const res = await callApi('getComicViewStats', {}, { skipCache: true });
+    if (!res || !res.success || !res.data) {
+      container.innerHTML = `<div class="bht-card bg-surface p-4 text-xs text-err">${escapeHtml((res && res.message) || 'Không tải được thống kê lượt đọc.')}</div>`;
+      return;
+    }
+    container.innerHTML = renderAdminComicViewStats(res.data);
+  } catch (err) {
+    container.innerHTML = '<div class="bht-card bg-surface p-4 text-xs text-err">Lỗi kết nối khi tải thống kê lượt đọc.</div>';
   }
 }

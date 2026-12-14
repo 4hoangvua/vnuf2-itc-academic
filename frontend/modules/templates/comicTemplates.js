@@ -422,6 +422,9 @@ export function renderAdminComicsPanel(seriesList = [], chaptersList = [], selec
         <button type="button" data-action="admin-refresh-comics" class="bht-btn bht-btn-secondary bht-btn-sm">
           <i class="fa-solid fa-rotate mr-1"></i><span>Làm mới</span>
         </button>
+        <button type="button" data-action="admin-toggle-comic-stats" class="bht-btn bht-btn-secondary bht-btn-sm">
+          <i class="fa-solid fa-chart-simple mr-1"></i><span>Thống kê lượt đọc</span>
+        </button>
         <button type="button" data-action="admin-open-root-sync-modal" class="bht-btn bht-btn-secondary bht-btn-sm">
           <i class="fa-solid fa-folder-tree mr-1"></i><span>Quét cả thư mục gốc</span>
         </button>
@@ -430,6 +433,8 @@ export function renderAdminComicsPanel(seriesList = [], chaptersList = [], selec
         </button>
       </div>
     </div>
+
+    <div id="admin-comic-stats-container" class="hidden"></div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div class="lg:col-span-4 bht-card bg-surface overflow-hidden">
@@ -533,6 +538,94 @@ export function renderComicRootScanPreview(scanData, existingSeries = [], existi
     </div>
     <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
       ${blocksHtml}
+    </div>
+  `;
+}
+
+/**
+ * Render bảng thống kê lượt đọc truyện tranh (Admin)
+ * @param {{ total_views?: number, unique_readers?: number, top_chapter?: any, rows?: Array<any> }} statsData
+ */
+export function renderAdminComicViewStats(statsData = {}) {
+  const totalViews = Number(statsData.total_views) || 0;
+  const uniqueReaders = Number(statsData.unique_readers) || 0;
+  const topChap = statsData.top_chapter || null;
+  const rows = Array.isArray(statsData.rows) ? statsData.rows : [];
+
+  const formatTimeVN = (iso) => {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour12: false,
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (_) {
+      return String(iso).slice(0, 16);
+    }
+  };
+
+  const rowsHtml = rows.length === 0
+    ? `<tr><td colspan="5" class="px-3 py-6 text-center text-xs text-ink-muted">Chưa có lượt đọc nào được ghi nhận.</td></tr>`
+    : rows.map(r => `
+      <tr class="border-t border-hairline hover:bg-subtle/40">
+        <td class="px-3 py-2 font-mono text-xs text-ink">${escapeHTML(r.mssv)}</td>
+        <td class="px-3 py-2 text-xs font-medium text-ink">${escapeHTML(r.full_name || 'Thành viên')}${r.class_name ? ` <span class="text-[11px] text-ink-muted">(${escapeHTML(r.class_name)})</span>` : ''}</td>
+        <td class="px-3 py-2 text-xs text-ink">
+          <span class="font-semibold text-accent">Tập ${Number(r.chapter_number) || 1}:</span> ${escapeHTML(r.chapter_title || '')}
+          ${r.series_title ? `<span class="block text-[11px] text-ink-muted truncate max-w-xs">${escapeHTML(r.series_title)}</span>` : ''}
+        </td>
+        <td class="px-3 py-2 font-mono text-xs text-center text-ink">${Number(r.view_count) || 1}</td>
+        <td class="px-3 py-2 font-mono text-xs text-ink-muted whitespace-nowrap">${escapeHTML(formatTimeVN(r.last_viewed_at))}</td>
+      </tr>
+    `).join('');
+
+  return `
+    <div class="bht-card bg-surface p-4 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-ink flex items-center gap-2">
+          <i class="fa-solid fa-chart-simple text-accent"></i>
+          <span>Thống Kê Lượt Đọc Truyện Tranh</span>
+        </h3>
+        <button type="button" data-action="admin-toggle-comic-stats" class="bht-btn bht-btn-ghost bht-btn-xs" title="Thu gọn thống kê">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl bg-subtle/50 border border-hairline">
+          <p class="text-[11px] text-ink-muted">Tổng lượt mở tập</p>
+          <p class="text-xl font-mono font-bold text-ink mt-0.5">${totalViews}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-subtle/50 border border-hairline">
+          <p class="text-[11px] text-ink-muted">Thành viên đã đọc</p>
+          <p class="text-xl font-mono font-bold text-accent mt-0.5">${uniqueReaders}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-subtle/50 border border-hairline">
+          <p class="text-[11px] text-ink-muted">Tập đọc nhiều nhất</p>
+          <p class="text-xs font-bold text-ink mt-1 truncate">${topChap ? `Tập ${Number(topChap.chapter_number) || 1}: ${escapeHTML(topChap.title)} (${topChap.views} lượt)` : 'Chưa có dữ liệu'}</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border border-hairline rounded-xl max-h-80 overflow-y-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-subtle/60 text-[11px] font-bold text-ink-muted sticky top-0">
+            <tr>
+              <th class="px-3 py-2">MSSV</th>
+              <th class="px-3 py-2">Họ tên</th>
+              <th class="px-3 py-2">Bộ truyện / Tập</th>
+              <th class="px-3 py-2 text-center">Lượt mở</th>
+              <th class="px-3 py-2">Lần gần nhất</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
 }
