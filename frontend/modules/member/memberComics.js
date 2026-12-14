@@ -694,6 +694,12 @@ export function openComicChapterReader(chapter, seriesChapters = [], seriesObj =
   const resolvedSeries = seriesObj || _seriesList.find(s => isIdEqual(s.id, chapter.series_id)) || null;
 
   recordLastReadChapter(chapter.series_id, chapter.id);
+  if (chapter.series_id && chapter.id) {
+    callApi('recordComicView', {
+      series_id: chapter.series_id,
+      chapter_id: chapter.id
+    }).catch(() => {});
+  }
   _readerState.series = resolvedSeries;
   _readerState.chapter = chapter;
   _readerState.seriesChapters = sortedList;

@@ -147,7 +147,8 @@ export const ADMIN_ACTIONS = {
   'admin-preview-comic-chapter': (el, ev, ds) => getAdminComics().then(m => m.adminPreviewComicChapter(ds.id)),
   'admin-open-root-sync-modal': () => getAdminComics().then(m => m.adminOpenRootSyncModal()),
   'admin-close-root-sync-modal': () => getAdminComics().then(m => m.adminCloseRootSyncModal()),
-  'admin-scan-comic-root': () => getAdminComics().then(m => m.adminScanComicRoot())
+  'admin-scan-comic-root': () => getAdminComics().then(m => m.adminScanComicRoot()),
+  'admin-toggle-comic-stats': () => getAdminComics().then(m => m.adminToggleComicStats())
 };
 
 export const ADMIN_FORM_ACTIONS = {

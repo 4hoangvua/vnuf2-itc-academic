@@ -99,7 +99,8 @@ export const SUPABASE_CONFIG = {
     'adminGetGuestInvites',
     'verifyBirthdayGuestInvite',
     'guestGetBirthdayRoomSnapshot',
-    'getComicCatalog'
+    'getComicCatalog',
+    'getComicViewStats'
   ],
 
   // Danh sách các Action tiện ích đặc thù Google (CHỈ 4 nhóm: OTP Gmail, Drive, Gửi mail chiến dịch, Cold Backup)
@@ -189,7 +190,8 @@ export const SUPABASE_CONFIG = {
     'deleteComicSeries',
     'saveComicChapter',
     'deleteComicChapter',
-    'syncComicLibraryFromScan'
+    'syncComicLibraryFromScan',
+    'recordComicView'
   ],
 
   // Alias tương thích ngược
@@ -274,5 +276,6 @@ export const MUTATION_INVALIDATION_MAP = {
   deleteComicSeries: ['getComicCatalog'],
   saveComicChapter: ['getComicCatalog'],
   deleteComicChapter: ['getComicCatalog'],
-  syncComicLibraryFromScan: ['getComicCatalog']
+  syncComicLibraryFromScan: ['getComicCatalog'],
+  recordComicView: ['getComicViewStats']
 };
