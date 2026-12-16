@@ -60,29 +60,36 @@ export function normalizeComicChapterRow(row) {
     } catch (_) {}
   }
 
+  const isDriveUrl = (u) => /drive\.google\.com|googleusercontent\.com/i.test(String(u || ''));
+
   const normalizedPages = pages
     .map((p, idx) => {
       if (typeof p === 'string') {
         const clean = p.trim();
         if (!clean) return null;
-        const fid = extractDriveId(clean);
+        const isHttp = /^https?:\/\//i.test(clean);
+        const fid = (!isHttp || isDriveUrl(clean)) ? extractDriveId(clean) : '';
         return {
-          file_id: fid || clean,
-          url: /^https?:\/\//i.test(clean) ? clean : '',
+          file_id: fid || (!isHttp ? clean : ''),
+          url: isHttp ? clean : '',
           name: `Trang_${String(idx + 1).padStart(2, '0')}`,
           size_kb: 0
         };
       }
       if (!p || typeof p !== 'object') return null;
-      const fid = String(p.file_id || extractDriveId(p.url || '') || '').trim();
       const url = String(p.url || '').trim();
+      const isNonDriveUrl = Boolean(url) && !isDriveUrl(url) && (/^https?:\/\/|\.\/|\//i.test(url));
+      const fid = isNonDriveUrl ? '' : String(p.file_id || extractDriveId(url) || '').trim();
       if (!fid && !url) return null;
-      return {
+      const out = {
         file_id: fid,
         url,
         name: String(p.name || `Trang_${String(idx + 1).padStart(2, '0')}`),
         size_kb: Number(p.size_kb) || 0
       };
+      if (p.w) out.w = Number(p.w);
+      if (p.h) out.h = Number(p.h);
+      return out;
     })
     .filter(Boolean);
 
