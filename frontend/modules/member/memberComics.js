@@ -29,6 +29,57 @@ let _loadedOnce = false;
 let _selectedSeriesId = null;
 let _filterState = { topic: 'ALL', keyword: '' };
 let _searchDebounceTimer = null;
+let _comicManifestCache = null;
+let _pageLoadToken = 0;
+let _pageObserver = null;
+
+async function fetchComicManifest() {
+  if (_comicManifestCache) return _comicManifestCache;
+  if (typeof fetch !== 'function') return null;
+  try {
+    const res = await fetch('./assets/comics/manifest.json', { cache: 'default' });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json && json.chapters && typeof json.chapters === 'object') {
+      _comicManifestCache = json;
+      return json;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function mergeManifestIntoCatalog(seriesList, chaptersList, manifest) {
+  if (!manifest || !manifest.chapters) return;
+  const slugBySeriesId = new Map();
+  (seriesList || []).forEach((s) => {
+    if (s && s.id != null && s.slug) slugBySeriesId.set(String(s.id), String(s.slug).trim());
+  });
+
+  const firstPageBySeriesId = new Map();
+  (chaptersList || []).forEach((chap) => {
+    if (!chap) return;
+    const slug = slugBySeriesId.get(String(chap.series_id));
+    if (!slug) return;
+    const key = `${slug}#${Number(chap.chapter_number) || 1}`;
+    const entry = manifest.chapters[key];
+    if (entry && Array.isArray(entry.pages) && entry.pages.length > 0) {
+      chap.source_type = 'images';
+      chap.pages = entry.pages;
+      chap.page_count = entry.page_count || entry.pages.length;
+      if ((Number(chap.chapter_number) || 1) === 1 && entry.pages[0]?.url) {
+        firstPageBySeriesId.set(String(chap.series_id), entry.pages[0].url);
+      }
+    }
+  });
+
+  (seriesList || []).forEach((s) => {
+    if (!s) return;
+    const localCover = firstPageBySeriesId.get(String(s.id));
+    if (localCover && (!s.cover_url || /drive\.google\.com|googleusercontent\.com/i.test(String(s.cover_url)))) {
+      s.cover_url = localCover;
+    }
+  });
+}
 
 // Unified Reader state
 let _readerModalEl = null;
@@ -180,10 +231,14 @@ export async function renderMemberComicsTab(forceRefresh = false) {
   if (!_loadedOnce || forceRefresh) {
     root.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${renderCardSkeleton(3)}</div>`;
     try {
-      const res = await callApi('getComicCatalog', {}, { skipCache: forceRefresh });
+      const [res, manifest] = await Promise.all([
+        callApi('getComicCatalog', {}, { skipCache: forceRefresh }),
+        fetchComicManifest()
+      ]);
       if (res && res.success && res.data) {
         _seriesList = Array.isArray(res.data.series) ? res.data.series : [];
         _chaptersList = Array.isArray(res.data.chapters) ? res.data.chapters : [];
+        mergeManifestIntoCatalog(_seriesList, _chaptersList, manifest);
         appState.comicSeries = _seriesList;
         appState.comicChapters = _chaptersList;
         _loadedOnce = true;
@@ -259,7 +314,16 @@ function preloadUpcomingPages(pages, currentIndex) {
   });
 }
 
+function cleanupPageLoader() {
+  _pageLoadToken += 1;
+  if (_pageObserver) {
+    _pageObserver.disconnect();
+    _pageObserver = null;
+  }
+}
+
 function closeUnifiedReader() {
+  cleanupPageLoader();
   if (_readerModalEl) _readerModalEl.classList.add('hidden');
   if (typeof document !== 'undefined' && document.body) {
     document.body.classList.remove('bht-vlab-pdf-open');
@@ -583,36 +647,156 @@ function renderUnifiedReaderContent() {
     const pagesBox = modal.querySelector('.js-cr-pages');
     if (pagesBox) {
       pagesBox.className = `bht-comic-reader-pages js-cr-pages${_readerState.zoom === 125 ? ' zoom-125' : (_readerState.zoom === 150 ? ' zoom-150' : '')}`;
-      const visiblePages = _readerState.mode === 'paged'
-        ? (pages[_readerState.pageIndex] ? [{ page: pages[_readerState.pageIndex], num: _readerState.pageIndex + 1 }] : [])
-        : pages.map((p, i) => ({ page: p, num: i + 1 }));
+      if (_readerState.mode === 'paged') {
+        cleanupPageLoader();
+        const visiblePages = pages[_readerState.pageIndex]
+          ? [{ page: pages[_readerState.pageIndex], num: _readerState.pageIndex + 1 }]
+          : [];
+        pagesBox.innerHTML = visiblePages.map(({ page, num }) => {
+          const urls = getPageUrls(page);
+          const ratio = (page?.w && page?.h) ? `${page.w}/${page.h}` : '3/4';
+          return `
+            <div class="bht-comic-page-frame is-loading" style="aspect-ratio:${ratio};">
+              <img
+                src="${escapeHtml(urls.primary)}"
+                alt="Trang ${num}"
+                fetchpriority="high"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                class="bht-comic-page-img js-cr-page-img"
+                ${urls.fallback ? `data-fallback-src="${escapeHtml(urls.fallback)}"` : ''}
+              />
+            </div>
+          `;
+        }).join('');
 
-      pagesBox.innerHTML = visiblePages.map(({ page, num }) => {
-        const urls = getPageUrls(page);
-        return `
-          <div class="bht-comic-page-frame">
-            <img
-              src="${escapeHtml(urls.primary)}"
-              alt="Trang ${num}"
-              loading="${num <= 2 ? 'eager' : 'lazy'}"
-              decoding="async"
-              referrerpolicy="no-referrer"
-              class="bht-comic-page-img js-cr-page-img"
-              ${urls.fallback ? `data-fallback-src="${escapeHtml(urls.fallback)}"` : ''}
-            />
-          </div>
-        `;
-      }).join('');
-
-      pagesBox.querySelectorAll('.js-cr-page-img').forEach((img) => {
-        img.addEventListener('error', () => {
-          const fb = img.getAttribute('data-fallback-src');
-          if (fb && img.dataset.triedFallback !== '1') {
-            img.dataset.triedFallback = '1';
-            img.src = fb;
+        pagesBox.querySelectorAll('.js-cr-page-img').forEach((img) => {
+          const markLoaded = () => {
+            img.classList.add('is-loaded');
+            const frame = img.closest('.bht-comic-page-frame');
+            if (frame) {
+              frame.classList.remove('is-loading');
+              frame.style.aspectRatio = '';
+            }
+          };
+          if (img.complete && img.naturalWidth > 0) {
+            markLoaded();
+          } else {
+            img.addEventListener('load', markLoaded, { once: true });
           }
+          img.addEventListener('error', () => {
+            const fb = img.getAttribute('data-fallback-src');
+            if (fb && img.dataset.triedFallback !== '1') {
+              img.dataset.triedFallback = '1';
+              img.src = fb;
+              return;
+            }
+            markLoaded();
+          });
         });
-      });
+      } else {
+        cleanupPageLoader();
+        const token = _pageLoadToken;
+        pagesBox.innerHTML = pages.map((page, i) => {
+          const num = i + 1;
+          const urls = getPageUrls(page);
+          const ratio = (page?.w && page?.h) ? `${page.w}/${page.h}` : '3/4';
+          return `
+            <div class="bht-comic-page-frame is-loading" data-page-idx="${i}" style="aspect-ratio:${ratio};">
+              <img
+                data-src="${escapeHtml(urls.primary)}"
+                alt="Trang ${num}"
+                ${num <= 2 ? 'fetchpriority="high"' : ''}
+                decoding="async"
+                referrerpolicy="no-referrer"
+                class="bht-comic-page-img js-cr-page-img"
+                ${urls.fallback ? `data-fallback-src="${escapeHtml(urls.fallback)}"` : ''}
+              />
+            </div>
+          `;
+        }).join('');
+
+        const imgs = Array.from(pagesBox.querySelectorAll('.js-cr-page-img'));
+        const pendingQueue = imgs.map((_, idx) => idx);
+        const started = new Set();
+        const done = new Set();
+        let activeCount = 0;
+        const MAX_CONCURRENT = 2;
+
+        const finishImg = (idx, img) => {
+          if (done.has(idx)) return;
+          done.add(idx);
+          activeCount = Math.max(0, activeCount - 1);
+          img.classList.add('is-loaded');
+          const frame = img.closest('.bht-comic-page-frame');
+          if (frame) {
+            frame.classList.remove('is-loading');
+            frame.style.aspectRatio = '';
+          }
+          if (token === _pageLoadToken) pumpQueue();
+        };
+
+        const startLoad = (idx) => {
+          if (token !== _pageLoadToken || started.has(idx)) return;
+          const img = imgs[idx];
+          if (!img) return;
+          const src = img.getAttribute('data-src');
+          if (!src) {
+            done.add(idx);
+            return;
+          }
+          started.add(idx);
+          activeCount += 1;
+          img.addEventListener('load', () => finishImg(idx, img), { once: true });
+          img.addEventListener('error', () => {
+            const fb = img.getAttribute('data-fallback-src');
+            if (fb && img.dataset.triedFallback !== '1') {
+              img.dataset.triedFallback = '1';
+              img.src = fb;
+              return;
+            }
+            finishImg(idx, img);
+          });
+          img.src = src;
+          if (img.complete && img.naturalWidth > 0) finishImg(idx, img);
+        };
+
+        const pumpQueue = () => {
+          if (token !== _pageLoadToken) return;
+          while (activeCount < MAX_CONCURRENT && pendingQueue.length > 0) {
+            const nextIdx = pendingQueue.shift();
+            if (!started.has(nextIdx)) startLoad(nextIdx);
+          }
+        };
+
+        if (typeof IntersectionObserver === 'function' && imgStage) {
+          _pageObserver = new IntersectionObserver((entries) => {
+            if (token !== _pageLoadToken) return;
+            const visibleIdxs = [];
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              const idx = Number(entry.target.getAttribute('data-page-idx'));
+              if (!Number.isNaN(idx) && !started.has(idx)) {
+                visibleIdxs.push(idx);
+              }
+            });
+            if (visibleIdxs.length > 0) {
+              visibleIdxs.sort((a, b) => b - a).forEach((idx) => {
+                const pos = pendingQueue.indexOf(idx);
+                if (pos !== -1) pendingQueue.splice(pos, 1);
+                pendingQueue.unshift(idx);
+              });
+              pumpQueue();
+            }
+          }, { root: imgStage, rootMargin: '900px 0px' });
+
+          pagesBox.querySelectorAll('.bht-comic-page-frame').forEach((frame) => {
+            _pageObserver.observe(frame);
+          });
+        }
+
+        pumpQueue();
+      }
     }
 
     if (_readerState.mode === 'paged') {
@@ -706,7 +890,6 @@ export function openComicChapterReader(chapter, seriesChapters = [], seriesObj =
   _readerState.pageIndex = 0;
 
   renderUnifiedReaderContent();
-  renderComicsView();
 }
 
 export function openMemberComicChapter(chapterId) {
