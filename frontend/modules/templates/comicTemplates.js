@@ -38,14 +38,19 @@ export function resolveComicCoverUrls(series, seriesChapters = []) {
 
   if (firstChap.source_type === 'images' && Array.isArray(firstChap.pages) && firstChap.pages.length > 0) {
     const p0 = firstChap.pages[0];
-    const fid = p0?.file_id || extractDriveFileId(p0?.url || '');
+    const rawUrl = String(p0?.url || '').trim();
+    if (rawUrl && !/drive\.google\.com|googleusercontent\.com/i.test(rawUrl) && /^(https?:\/\/|\.\/|\/)/i.test(rawUrl)) {
+      const safe = sanitizeUrl(rawUrl);
+      return { primary: safe || '', fallback: '' };
+    }
+    const fid = p0?.file_id || extractDriveFileId(rawUrl);
     if (fid) {
       return {
         primary: resolveDriveImageUrl(fid, 480),
         fallback: resolveDriveThumbnailUrl(fid, 480)
       };
     }
-    const safe = sanitizeUrl(p0?.url || '');
+    const safe = sanitizeUrl(rawUrl);
     return { primary: safe || '', fallback: '' };
   }
 

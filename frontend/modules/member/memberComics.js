@@ -295,16 +295,21 @@ function getEffectiveReaderDark() {
 }
 
 function getPageUrls(page) {
+  const rawUrl = String(page?.url || '').trim();
+  if (rawUrl && !/drive\.google\.com|googleusercontent\.com/i.test(rawUrl) && /^(https?:\/\/|\.\/|\/)/i.test(rawUrl)) {
+    const safe = sanitizeUrl(rawUrl) || '';
+    return { primary: safe, fallback: '' };
+  }
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
   const width = isMobile ? 900 : 1400;
-  const fid = page?.file_id || extractDriveFileId(page?.url || '');
+  const fid = page?.file_id || extractDriveFileId(rawUrl);
   if (fid) {
     return {
       primary: resolveDriveImageUrl(fid, width),
       fallback: resolveDriveThumbnailUrl(fid, width)
     };
   }
-  const safe = sanitizeUrl(page?.url || '') || '';
+  const safe = sanitizeUrl(rawUrl) || '';
   return { primary: safe, fallback: '' };
 }
 

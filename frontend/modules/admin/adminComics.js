@@ -176,7 +176,7 @@ function updateScannedPagesPreview(pages = []) {
       : 'Chưa có danh sách trang ảnh. Bấm "Quét ảnh từ Drive" hoặc dán mỗi dòng 1 link/ID ảnh bên dưới.';
   }
   if (manualTextarea && _scannedPages.length > 0) {
-    manualTextarea.value = _scannedPages.map(p => p.file_id || p.url).filter(Boolean).join('\n');
+    manualTextarea.value = _scannedPages.map(p => p.url || p.file_id).filter(Boolean).join('\n');
   }
 }
 
@@ -259,12 +259,14 @@ function parseManualPages(rawText) {
     .map(l => l.trim())
     .filter(Boolean);
   return lines.map((line, idx) => {
-    const existing = _scannedPages.find(p => p.file_id === line || p.url === line);
+    const existing = _scannedPages.find(p => p.url === line || (p.file_id && p.file_id === line));
     if (existing) return existing;
-    const fid = extractDriveId(line);
+    const isHttp = /^https?:\/\//i.test(line);
+    const isDrive = /drive\.google\.com|googleusercontent\.com/i.test(line);
+    const fid = (!isHttp || isDrive) ? extractDriveId(line) : '';
     return {
-      file_id: fid || (!/^https?:\/\//i.test(line) ? line : ''),
-      url: /^https?:\/\//i.test(line) ? line : '',
+      file_id: fid || (!isHttp ? line : ''),
+      url: isHttp ? line : '',
       name: `Trang_${String(idx + 1).padStart(2, '0')}`,
       size_kb: 0
     };
