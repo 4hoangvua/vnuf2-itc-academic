@@ -58,6 +58,13 @@ function mergeManifestIntoCatalog(seriesList, chaptersList, manifest) {
   const firstPageBySeriesId = new Map();
   (chaptersList || []).forEach((chap) => {
     if (!chap) return;
+    // Nếu tập đã có ảnh từ Cloudflare R2 / CDN ngoài (không phải Google Drive), giữ nguyên không ghi đè bằng manifest cũ
+    const firstExistingUrl = String((Array.isArray(chap.pages) && chap.pages[0]?.url) || '').trim();
+    const hasCustomR2OrCdn = chap.source_type === 'images'
+      && /^https?:\/\//i.test(firstExistingUrl)
+      && !/drive\.google\.com|googleusercontent\.com/i.test(firstExistingUrl);
+    if (hasCustomR2OrCdn) return;
+
     const slug = slugBySeriesId.get(String(chap.series_id));
     if (!slug) return;
     const key = `${slug}#${Number(chap.chapter_number) || 1}`;

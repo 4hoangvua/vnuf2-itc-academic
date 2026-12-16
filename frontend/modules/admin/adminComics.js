@@ -216,6 +216,7 @@ export function adminOpenChapterModal(chapterId = null, seriesId = null) {
 
   adminSwitchChapterSourceType(chap ? chap.source_type : 'pdf');
   updateScannedPagesPreview(chap && chap.source_type === 'images' ? (chap.pages || []) : []);
+  setR2ProgressUi(false, 0, '');
 
   modal.classList.remove('hidden');
 }
@@ -268,6 +269,107 @@ function parseManualPages(rawText) {
       size_kb: 0
     };
   });
+}
+
+function getChapterSeriesSlugAndNumber() {
+  const seriesIdVal = document.getElementById('comic-chapter-series-id')?.value || '';
+  const series = _seriesList.find(s => isIdEqual(s.id, seriesIdVal));
+  const seriesSlug = (series && series.slug)
+    ? String(series.slug).trim()
+    : (series && series.title ? buildComicSlug(series.title) : `series-${seriesIdVal || '1'}`);
+  const chapterNumber = Math.max(1, Number(document.getElementById('comic-chapter-number')?.value || 1));
+  return { seriesSlug, chapterNumber };
+}
+
+function setR2ProgressUi(visible, pct = 0, text = '') {
+  const box = document.getElementById('comic-r2-progress-box');
+  const bar = document.getElementById('comic-r2-progress-bar');
+  const status = document.getElementById('comic-r2-status');
+  if (box) box.classList.toggle('hidden', !visible);
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, Number(pct) || 0))}%`;
+  if (status) status.textContent = text || '';
+}
+
+function applyR2UploadedPages(uploadedPages) {
+  adminSwitchChapterSourceType('images');
+  updateScannedPagesPreview(uploadedPages);
+  const manualTextarea = document.getElementById('comic-chapter-pages-manual');
+  if (manualTextarea && uploadedPages.length > 0) {
+    manualTextarea.value = uploadedPages.map(p => p.url).filter(Boolean).join('\n');
+  }
+  showToast(`Đã đẩy ${uploadedPages.length} trang WebP lên R2! Bấm "Lưu Tập truyện" để hoàn tất.`, 'success');
+}
+
+export function adminPickComicR2Files() {
+  const input = document.getElementById('comic-r2-local-files');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+export async function adminHandleComicR2FilesChange(inputEl) {
+  const files = inputEl?.files;
+  if (!files || files.length === 0) return;
+
+  const pickBtn = document.getElementById('btn-comic-pick-r2');
+  const driveBtn = document.getElementById('btn-comic-drive-to-r2');
+  setButtonLoading(pickBtn, true, 'Đang xử lý...');
+  if (driveBtn) driveBtn.disabled = true;
+  setR2ProgressUi(true, 2, 'Đang chuẩn bị...');
+
+  try {
+    const { seriesSlug, chapterNumber } = getChapterSeriesSlugAndNumber();
+    const { uploadLocalFilesToR2 } = await import('./adminComicR2Uploader.js');
+    const uploadedPages = await uploadLocalFilesToR2({
+      files,
+      seriesSlug,
+      chapterNumber,
+      onProgress: (pct, msg) => setR2ProgressUi(true, pct, msg)
+    });
+    applyR2UploadedPages(uploadedPages);
+  } catch (err) {
+    setR2ProgressUi(true, 0, 'Lỗi: ' + (err?.message || err));
+    showToast(err?.message || 'Lỗi tối ưu & tải lên R2.', 'error');
+  } finally {
+    setButtonLoading(pickBtn, false);
+    if (driveBtn) driveBtn.disabled = false;
+  }
+}
+
+export async function adminOptimizeDriveToR2() {
+  const pickBtn = document.getElementById('btn-comic-pick-r2');
+  const driveBtn = document.getElementById('btn-comic-drive-to-r2');
+  const sourceType = document.getElementById('comic-chapter-source-type')?.value || 'pdf';
+  const pdfUrl = document.getElementById('comic-chapter-pdf-url')?.value || '';
+  const manualRaw = document.getElementById('comic-chapter-pages-manual')?.value || '';
+  const pages = sourceType === 'images'
+    ? (manualRaw.trim() ? parseManualPages(manualRaw) : _scannedPages)
+    : [];
+
+  setButtonLoading(driveBtn, true, 'Đang kéo về...');
+  if (pickBtn) pickBtn.disabled = true;
+  setR2ProgressUi(true, 2, 'Đang kết nối Google Drive...');
+
+  try {
+    const { seriesSlug, chapterNumber } = getChapterSeriesSlugAndNumber();
+    const { optimizeDriveToR2 } = await import('./adminComicR2Uploader.js');
+    const uploadedPages = await optimizeDriveToR2({
+      sourceType,
+      pdfUrl,
+      pages,
+      seriesSlug,
+      chapterNumber,
+      onProgress: (pct, msg) => setR2ProgressUi(true, pct, msg)
+    });
+    applyR2UploadedPages(uploadedPages);
+  } catch (err) {
+    setR2ProgressUi(true, 0, 'Lỗi: ' + (err?.message || err));
+    showToast(err?.message || 'Lỗi kéo từ Drive sang R2.', 'error');
+  } finally {
+    setButtonLoading(driveBtn, false);
+    if (pickBtn) pickBtn.disabled = false;
+  }
 }
 
 export async function handleSaveComicChapter(ev) {

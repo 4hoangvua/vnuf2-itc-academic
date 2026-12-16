@@ -148,7 +148,13 @@ export const ADMIN_ACTIONS = {
   'admin-open-root-sync-modal': () => getAdminComics().then(m => m.adminOpenRootSyncModal()),
   'admin-close-root-sync-modal': () => getAdminComics().then(m => m.adminCloseRootSyncModal()),
   'admin-scan-comic-root': () => getAdminComics().then(m => m.adminScanComicRoot()),
-  'admin-toggle-comic-stats': () => getAdminComics().then(m => m.adminToggleComicStats())
+  'admin-toggle-comic-stats': () => getAdminComics().then(m => m.adminToggleComicStats()),
+  'admin-comic-pick-r2-files': () => getAdminComics().then(m => m.adminPickComicR2Files()),
+  'admin-comic-optimize-drive-r2': () => getAdminComics().then(m => m.adminOptimizeDriveToR2())
+};
+
+export const ADMIN_CHANGE_ACTIONS = {
+  'admin-comic-r2-files-change': (el) => getAdminComics().then(m => m.adminHandleComicR2FilesChange(el))
 };
 
 export const ADMIN_FORM_ACTIONS = {
