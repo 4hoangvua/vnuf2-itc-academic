@@ -102,7 +102,13 @@ export async function handleAttendanceSupabase(action, payload, client) {
       .order('session_date', { ascending: false });
 
     const pinsPromise = (isAdminUser && typeof client.rpc === 'function')
-      ? client.rpc('get_admin_session_pins').catch(() => ({ data: null, error: true }))
+      ? (async () => {
+          try {
+            return await client.rpc('get_admin_session_pins');
+          } catch (_) {
+            return { data: null, error: true };
+          }
+        })()
       : Promise.resolve({ data: null, error: null });
 
     const [{ data, error }, pinRpcRes] = await Promise.all([sessionsPromise, pinsPromise]);
