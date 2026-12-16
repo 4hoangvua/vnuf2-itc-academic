@@ -1946,14 +1946,43 @@
         </div>
       </div>
 
+      <!-- TỐI ƯU WEBP & LƯU TRỰC TIẾP LÊN CLOUDFLARE R2 (KHUYÊN DÙNG) -->
+      <div class="p-3.5 rounded-xl border border-accent/30 bg-accent-soft/20 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-bold text-ink flex items-center gap-1.5">
+            <i class="fa-solid fa-bolt text-accent"></i>
+            <span>Tối ưu WebP &amp; Lưu Cloudflare R2 (Nhanh nhất)</span>
+          </p>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent text-white">Khuyên dùng</span>
+        </div>
+        <p class="text-[11px] text-ink-muted">
+          Áp dụng được cho cả <strong>tập mới</strong> và <strong>tập đã có sẵn</strong>: chọn 1 file PDF hoặc nhiều ảnh trên máy (hoặc kéo từ link Drive bên dưới), hệ thống tự nén WebP và đẩy lên R2.
+        </p>
+        <input type="file" id="comic-r2-local-files" accept=".pdf,image/*" multiple class="hidden">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-comic-pick-r2" data-action="admin-comic-pick-r2-files" class="bht-btn bht-btn-primary bht-btn-xs">
+            <i class="fa-solid fa-upload mr-1"></i><span>Chọn PDF / Ảnh từ máy → R2</span>
+          </button>
+          <button type="button" id="btn-comic-drive-to-r2" data-action="admin-comic-optimize-drive-r2" class="bht-btn bht-btn-secondary bht-btn-xs">
+            <i class="fa-brands fa-google-drive mr-1"></i><span>Kéo từ Drive bên dưới → R2</span>
+          </button>
+        </div>
+        <div id="comic-r2-progress-box" class="hidden space-y-1 pt-1">
+          <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden">
+            <div id="comic-r2-progress-bar" class="h-full bg-accent rounded-full transition-all" style="width:0%"></div>
+          </div>
+          <p id="comic-r2-status" class="text-[11px] font-mono text-ink-muted"></p>
+        </div>
+      </div>
+
       <div>
-        <label class="bht-label">Định dạng nguồn truyện</label>
+        <label class="bht-label">Hoặc chọn nguồn Google Drive / Danh sách URL thủ công</label>
         <div class="flex items-center gap-2">
           <button type="button" id="btn-comic-src-pdf" data-action="admin-switch-comic-source" data-source-type="pdf" class="bht-btn bht-btn-xs bht-btn-primary flex-1 justify-center">
             <i class="fa-solid fa-file-pdf mr-1.5"></i><span>Link PDF Google Drive</span>
           </button>
           <button type="button" id="btn-comic-src-images" data-action="admin-switch-comic-source" data-source-type="images" class="bht-btn bht-btn-xs bht-btn-secondary flex-1 justify-center">
-            <i class="fa-solid fa-images mr-1.5"></i><span>Thư mục Ảnh Drive</span>
+            <i class="fa-solid fa-images mr-1.5"></i><span>Ảnh từng trang (R2 / Drive)</span>
           </button>
         </div>
       </div>
@@ -1975,35 +2004,7 @@
         <p id="comic-scan-status" class="text-[11px] text-ink-muted">Chưa có danh sách trang ảnh.</p>
         <div>
           <label class="bht-label">Danh sách File ID / Link ảnh từng trang (mỗi dòng 1 trang)</label>
-          <textarea id="comic-chapter-pages-manual" rows="4" placeholder="1ABC... (tự động điền sau khi Quét ảnh, hoặc dán thủ công từng link ảnh Drive)" class="bht-input text-[11px] font-mono"></textarea>
-        </div>
-      </div>
-
-      <!-- TỐI ƯU WEBP & LƯU TRỰC TIẾP LÊN CLOUDFLARE R2 -->
-      <div class="p-3 rounded-xl border border-accent/25 bg-accent-soft/20 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs font-bold text-ink flex items-center gap-1.5">
-            <i class="fa-solid fa-bolt text-accent"></i>
-            <span>Tối ưu WebP & Lưu Cloudflare R2 (Tải siêu tốc)</span>
-          </p>
-        </div>
-        <p class="text-[11px] text-ink-muted">
-          Tự động nén PDF hoặc ảnh sang WebP (1100px) ngay trên trình duyệt và đẩy lên Cloudflare R2, giúp sinh viên đọc mượt trên mạng yếu.
-        </p>
-        <input type="file" id="comic-r2-local-files" data-action="admin-comic-r2-files-change" accept=".pdf,image/*" multiple class="hidden">
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btn-comic-pick-r2" data-action="admin-comic-pick-r2-files" class="bht-btn bht-btn-primary bht-btn-xs">
-            <i class="fa-solid fa-upload mr-1"></i><span>Chọn PDF / Ảnh từ máy → R2</span>
-          </button>
-          <button type="button" id="btn-comic-drive-to-r2" data-action="admin-comic-optimize-drive-r2" class="bht-btn bht-btn-secondary bht-btn-xs">
-            <i class="fa-brands fa-google-drive mr-1"></i><span>Kéo từ Drive → WebP R2</span>
-          </button>
-        </div>
-        <div id="comic-r2-progress-box" class="hidden space-y-1 pt-1">
-          <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden">
-            <div id="comic-r2-progress-bar" class="h-full bg-accent rounded-full transition-all" style="width:0%"></div>
-          </div>
-          <p id="comic-r2-status" class="text-[11px] font-mono text-ink-muted"></p>
+          <textarea id="comic-chapter-pages-manual" rows="3" placeholder="Tự động điền sau khi đẩy lên R2 hoặc Quét ảnh từ Drive" class="bht-input text-[11px] font-mono"></textarea>
         </div>
       </div>
 
