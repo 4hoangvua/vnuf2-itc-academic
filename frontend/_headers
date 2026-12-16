@@ -23,22 +23,22 @@
   Cache-Control: public, max-age=3600
 
 /*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /modules/*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /modules/**/*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /services/*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /services/**/*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /utils/*.js
-  Cache-Control: public, max-age=60, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /css/*.css
   Cache-Control: public, max-age=31536000, immutable

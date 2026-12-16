@@ -214,8 +214,7 @@ export function adminOpenChapterModal(chapterId = null, seriesId = null) {
     }).join('');
   }
 
-  bindR2FileInputListener();
-  adminSwitchChapterSourceType(chap ? chap.source_type : 'pdf');
+  adminSwitchChapterSourceType(chap ? chap.source_type : 'images');
   updateScannedPagesPreview(chap && chap.source_type === 'images' ? (chap.pages || []) : []);
   setR2ProgressUi(false, 0, '');
 
@@ -303,16 +302,17 @@ function applyR2UploadedPages(uploadedPages) {
   showToast(`Đã đẩy ${uploadedPages.length} trang WebP lên R2! Bấm "Lưu Tập truyện" để lưu.`, 'success');
 }
 
-function bindR2FileInputListener() {
-  const input = document.getElementById('comic-r2-local-files');
-  if (input && input.dataset.boundR2Change !== '1') {
-    input.dataset.boundR2Change = '1';
-    input.addEventListener('change', () => adminHandleComicR2FilesChange(input));
-  }
+if (typeof document !== 'undefined' && !window._bhtComicR2GlobalChangeBound) {
+  window._bhtComicR2GlobalChangeBound = true;
+  document.addEventListener('change', (ev) => {
+    const target = ev && ev.target;
+    if (target && target.id === 'comic-r2-local-files') {
+      adminHandleComicR2FilesChange(target);
+    }
+  });
 }
 
 export function adminPickComicR2Files() {
-  bindR2FileInputListener();
   const input = document.getElementById('comic-r2-local-files');
   if (input) {
     input.value = '';
