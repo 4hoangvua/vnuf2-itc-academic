@@ -2,15 +2,19 @@
 // SÂN KHẤU BÁNH KEM 3D & CHỮ HẠT PHÁT SÁNG HAPPY BIRTHDAY 25/12 (THREE.JS)
 // Dành riêng cho Màn Chiếu MC (Admin Projector) — Ban Học Thuật VNUF2-ITC
 // ====================================================================
-// Thiết kế chuẩn Production:
+// Kiến trúc Không gian Rừng Cây Đêm VNUF2 360°:
 // - Lazy-load Three.js r128 cục bộ từ assets/vendor/three.min.js (0 phụ thuộc CDN)
-// - Lớp DOM persistent (detach/attachTo khi shell re-render, giữ 1 WebGL context duy nhất)
-// - ResizeObserver tự khớp khung khi MC bấm "Thu gọn cột thư"
-// - Tự động fallback về SVG 2D nếu trình duyệt không hỗ trợ WebGL hoặc mất context
-// - Hỗ trợ pause/resume khi Cinema Reel toàn màn hình chạy, dispose() sạch VRAM khi đóng
+// - Vòng rừng cây thật VNUF2 360° (MirroredRepeatWrapping, hòa sương mượt) + mặt sân 3D
+// - 6 dây đèn treo vòng cung quanh hàng cây sáng ấm dần khi thắp nến
+// - 160 đom đóm bay lượn 3D trong rừng cây xa + 4 đốm sáng truyền giữa hai bên
+// - Chữ hạt 3D thanh mảnh (size=0.115, renderOrder=20, fog=false) trên trời đêm
+// - Bánh kem 3D nguyên khối PBR ngay từ Chặng 1 + lửa nến shader + tuyết bokeh
+// - Lớp DOM persistent (detach/attachTo), ResizeObserver, dispose() sạch VRAM
 // ====================================================================
 
 const THREE_VENDOR_SRC = 'assets/vendor/three.min.js';
+const VNUF2_BACKDROP_SRC = 'assets/images/birthday2512/vnuf2-forest-night.jpg';
+const MOON_TEXTURE_SRC = 'assets/images/birthday2512/moon-full.png';
 
 const CANDLE_PALETTE_MAP = {
   amber:   { hex: 0xF59E0B, css: '#F59E0B' },
@@ -29,11 +33,11 @@ const CANDLE_PALETTE_LIST = [
 ];
 
 const CORE_COUNT = 5600;
-const SNOW_FAR_COUNT = 600;
-const SNOW_NEAR_COUNT = 250;
-const WARM_SPARK_COUNT = 140;
+const FIREFLY_IDLE_COUNT = 70;
+const SNOW_FAR_COUNT = 420;
+const SNOW_NEAR_COUNT = 180;
+const WARM_SPARK_COUNT = 160;
 const MAX_CANDLES = 36;
-const SCENE_REVEAL_GOAL = 10;
 
 let threeLoadPromise = null;
 
@@ -90,6 +94,10 @@ function resolvePalette(colorId, fallbackIdx = 0) {
   return CANDLE_PALETTE_LIST[fallbackIdx % CANDLE_PALETTE_LIST.length];
 }
 
+// ====================================================================
+// PROCEDURAL TEXTURES & IBL
+// ====================================================================
+
 function createCrispDotTexture(THREE) {
   const s = 64;
   const c = document.createElement('canvas');
@@ -101,6 +109,26 @@ function createCrispDotTexture(THREE) {
   g.addColorStop(0.45, 'rgba(255,255,255,0.96)');
   g.addColorStop(0.75, 'rgba(255,248,220,0.45)');
   g.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createBokehSnowTexture(THREE) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, cx);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.82)');
+  g.addColorStop(0.42, 'rgba(241,245,249,0.44)');
+  g.addColorStop(0.70, 'rgba(226,232,240,0.26)');
+  g.addColorStop(0.84, 'rgba(255,255,255,0.40)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, s, s);
   const tex = new THREE.CanvasTexture(c);
@@ -142,25 +170,338 @@ function createSmokeTexture(THREE) {
   return tex;
 }
 
+function createContactShadowTexture(THREE) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
+  g.addColorStop(0.0, 'rgba(2, 6, 15, 0.80)');
+  g.addColorStop(0.45, 'rgba(2, 6, 15, 0.42)');
+  g.addColorStop(0.8, 'rgba(2, 6, 15, 0.12)');
+  g.addColorStop(1.0, 'rgba(2, 6, 15, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createCakePlaqueTexture(THREE) {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = 200;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1C060E';
+  const bgGrad = ctx.createLinearGradient(0, 0, 640, 200);
+  bgGrad.addColorStop(0, '#1C070F');
+  bgGrad.addColorStop(0.5, '#2A0B16');
+  bgGrad.addColorStop(1, '#14040A');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, 640, 200);
   ctx.strokeStyle = '#F59E0B';
-  ctx.lineWidth = 12;
+  ctx.lineWidth = 10;
   ctx.strokeRect(10, 10, 620, 180);
+  ctx.strokeStyle = 'rgba(254, 243, 199, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(22, 22, 596, 156);
   ctx.fillStyle = '#FEF3C7';
-  ctx.font = '700 68px ui-monospace, "JetBrains Mono", Menlo, monospace';
+  ctx.font = '700 66px ui-monospace, "JetBrains Mono", Menlo, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('VNUF2 · 25/12', 320, 104);
   const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
   tex.needsUpdate = true;
   return tex;
 }
+
+function createNightCampusEnvMap(THREE, renderer) {
+  const w = 256;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0.0, '#050C1A');
+  g.addColorStop(0.40, '#0D1C33');
+  g.addColorStop(0.55, '#091614');
+  g.addColorStop(0.72, '#131D2B');
+  g.addColorStop(1.0, '#090E17');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  const warmSpot = ctx.createRadialGradient(w * 0.5, h * 0.62, 4, w * 0.5, h * 0.62, w * 0.30);
+  warmSpot.addColorStop(0.0, 'rgba(254, 240, 138, 0.62)');
+  warmSpot.addColorStop(0.45, 'rgba(245, 158, 11, 0.24)');
+  warmSpot.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = warmSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  const moonSpot = ctx.createRadialGradient(w * 0.28, h * 0.22, 2, w * 0.28, h * 0.22, 34);
+  moonSpot.addColorStop(0.0, 'rgba(186, 230, 253, 0.52)');
+  moonSpot.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = moonSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  const equirectTex = new THREE.CanvasTexture(c);
+  equirectTex.mapping = THREE.EquirectangularReflectionMapping;
+  equirectTex.encoding = THREE.sRGBEncoding;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromEquirectangular(equirectTex);
+  equirectTex.dispose();
+  pmrem.dispose();
+  return rt;
+}
+
+function createGroundTextures(THREE) {
+  const s = 512;
+  const diffC = document.createElement('canvas');
+  diffC.width = s;
+  diffC.height = s;
+  const dCtx = diffC.getContext('2d');
+
+  const bumpC = document.createElement('canvas');
+  bumpC.width = s;
+  bumpC.height = s;
+  const bCtx = bumpC.getContext('2d');
+
+  dCtx.fillStyle = '#0D1E18';
+  dCtx.fillRect(0, 0, s, s);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, s, s);
+
+  const pathLeft = s * 0.36;
+  const pathWidth = s * 0.28;
+  dCtx.fillStyle = '#18212E';
+  dCtx.fillRect(pathLeft, 0, pathWidth, s);
+
+  const tileSize = 14;
+  for (let y = 0; y < s; y += tileSize) {
+    for (let x = Math.floor(pathLeft); x < Math.ceil(pathLeft + pathWidth); x += tileSize) {
+      const tone = 24 + Math.floor(Math.random() * 10);
+      dCtx.fillStyle = `rgb(${tone + 4}, ${tone + 9}, ${tone + 16})`;
+      dCtx.fillRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+      bCtx.fillStyle = 'rgb(155,155,155)';
+      bCtx.fillRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+    }
+  }
+
+  dCtx.fillStyle = '#0B281B';
+  dCtx.fillRect(pathLeft - 8, 0, 8, s);
+  dCtx.fillRect(pathLeft + pathWidth, 0, 8, s);
+
+  for (let i = 0; i < 6000; i++) {
+    const px = Math.random() * s;
+    const py = Math.random() * s;
+    const onPath = px >= pathLeft && px <= pathLeft + pathWidth;
+    dCtx.fillStyle = onPath
+      ? `rgba(148, 163, 184, ${0.04 + Math.random() * 0.06})`
+      : `rgba(34, 90, 56, ${0.10 + Math.random() * 0.14})`;
+    dCtx.fillRect(px, py, 2, 2);
+  }
+
+  const groundTex = new THREE.CanvasTexture(diffC);
+  groundTex.encoding = THREE.sRGBEncoding;
+
+  const groundBumpTex = new THREE.CanvasTexture(bumpC);
+  groundBumpTex.wrapS = groundBumpTex.wrapT = THREE.RepeatWrapping;
+  groundBumpTex.repeat.set(6, 6);
+
+  return { groundTex, groundBumpTex };
+}
+
+function createFrostingBumpTexture(THREE) {
+  const w = 256;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
+
+  for (let y = 0; y < h; y += 3) {
+    const shade = 114 + Math.floor(Math.sin(y * 0.45) * 14 + Math.random() * 12);
+    ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y + (Math.random() - 0.5) * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 650; i++) {
+    const v = 100 + Math.floor(Math.random() * 65);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.28)`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 1.5);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createMoonTexture(THREE) {
+  const s = 512;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+  const r = s * 0.44;
+
+  // Đĩa trăng tròn sáng trắng bạc rạng rỡ với limb darkening tự nhiên
+  const baseGrad = ctx.createRadialGradient(cx - r * 0.15, cx - r * 0.15, r * 0.08, cx, cx, r);
+  baseGrad.addColorStop(0.0, 'rgba(255, 255, 252, 1.0)');
+  baseGrad.addColorStop(0.68, 'rgba(244, 249, 255, 0.98)');
+  baseGrad.addColorStop(0.92, 'rgba(226, 238, 252, 0.92)');
+  baseGrad.addColorStop(1.0, 'rgba(186, 214, 244, 0.0)');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cx, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cắt mask tròn bên trong để vẽ các vùng biển trăng & miệng hố mờ
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cx, r * 0.95, 0, Math.PI * 2);
+  ctx.clip();
+
+  const maria = [
+    { x: -0.22, y: -0.18, rx: 0.34, ry: 0.26, a: 0.20 },
+    { x:  0.18, y: -0.22, rx: 0.28, ry: 0.22, a: 0.17 },
+    { x: -0.10, y:  0.18, rx: 0.38, ry: 0.24, a: 0.15 },
+    { x:  0.26, y:  0.12, rx: 0.22, ry: 0.20, a: 0.16 }
+  ];
+  maria.forEach((m) => {
+    const mx = cx + m.x * r;
+    const my = cx + m.y * r;
+    const mg = ctx.createRadialGradient(mx, my, r * 0.02, mx, my, m.rx * r);
+    mg.addColorStop(0.0, `rgba(115, 134, 158, ${m.a})`);
+    mg.addColorStop(1.0, 'rgba(115, 134, 158, 0.0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, m.rx * r, m.ry * r, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Miệng hố nhỏ mờ nhẹ
+  for (let i = 0; i < 28; i++) {
+    const ang = (i * 2.399) % (Math.PI * 2);
+    const dist = Math.sqrt((i + 1) / 30) * r * 0.78;
+    const hx = cx + Math.cos(ang) * dist;
+    const hy = cx + Math.sin(ang) * dist;
+    const hr = (0.03 + (i % 4) * 0.018) * r;
+    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
+    hg.addColorStop(0.0, 'rgba(120, 140, 165, 0.14)');
+    hg.addColorStop(0.75, 'rgba(200, 215, 232, 0.05)');
+    hg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createMistTexture(THREE) {
+  const w = 256;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  // Dải sương ngang nhiều thùy mềm mại mờ hoàn toàn ra 4 biên
+  const lobes = [
+    { x: 0.28, y: 0.54, r: 0.34, a: 0.42 },
+    { x: 0.50, y: 0.48, r: 0.42, a: 0.55 },
+    { x: 0.72, y: 0.55, r: 0.34, a: 0.40 }
+  ];
+  lobes.forEach((lb) => {
+    const lx = lb.x * w;
+    const ly = lb.y * h;
+    const lr = lb.r * w;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.scale(1.0, 0.44);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, lr);
+    g.addColorStop(0.0, `rgba(203, 213, 225, ${lb.a})`);
+    g.addColorStop(0.55, `rgba(148, 163, 184, ${lb.a * 0.42})`);
+    g.addColorStop(1.0, 'rgba(148, 163, 184, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, lr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createFlameShaderMaterial(THREE, phaseOffset = 0) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 0 },
+      uPhase: { value: phaseOffset }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      uniform float uWind;
+      uniform float uPhase;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        float h = clamp(uv.y, 0.0, 1.0);
+        float pinch = mix(1.0, 0.18, pow(h, 1.5));
+        pos.x *= pinch;
+        pos.z *= pinch;
+        float flicker = sin(uTime * 14.0 + uPhase + h * 5.0) * 0.018 * h;
+        pos.x += flicker + uWind * 0.14 * h * h;
+        pos.z += cos(uTime * 11.0 + uPhase) * 0.012 * h;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float h = clamp(vUv.y, 0.0, 1.0);
+        vec3 blueBase = vec3(0.22, 0.55, 1.0);
+        vec3 whiteCore = vec3(1.0, 0.98, 0.88);
+        vec3 amberTip = vec3(1.0, 0.52, 0.08);
+        vec3 col = mix(blueBase, whiteCore, smoothstep(0.05, 0.35, h));
+        col = mix(col, amberTip, smoothstep(0.45, 0.95, h));
+        float alpha = smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.68, 1.0, h));
+        gl_FragColor = vec4(col, alpha * 0.82);
+      }
+    `
+  });
+}
+
+// ====================================================================
+// STAGE CONTROLLER FACTORY
+// ====================================================================
 
 /**
  * Tạo controller Sân Khấu 3D Bánh Kem & Chữ Hạt Phát Sáng cho Màn Chiếu MC
@@ -185,10 +526,20 @@ export function createBirthdayStage3D(options = {}) {
   let renderer = null;
   let clock = null;
 
+  // Textures & RenderTargets
   let crispDotTex = null;
+  let bokehSnowTex = null;
   let softGlowTex = null;
   let smokeTex = null;
   let plaqueTex = null;
+  let backdropTex = null;
+  let envMapRT = null;
+  let groundTex = null;
+  let groundBumpTex = null;
+  let frostingBumpTex = null;
+  let contactShadowTex = null;
+  let moonTex = null;
+  let mistTex = null;
 
   let corePoints = null;
   let corePosAttr = null;
@@ -199,26 +550,29 @@ export function createBirthdayStage3D(options = {}) {
   let snowNearPosAttr = null;
   let warmSparkPoints = null;
   let warmSparkPosAttr = null;
-  const forestTrees = [];
-  const treeBulbMats = [];
-  const mainTreeLights = [];
-  const rearHorizonGlows = [];
+  let warmSparkMat = null;
+
+  const stringLightBulbs = [];
+  const forestSideLights = [];
   const treeTravelOrbs = [];
+  const mistLayers = [];
+  let starMat = null;
   let rearGlowPulse = 0;
 
   let skyMat = null;
-  let floorMat = null;
+  let backdropMat = null;
+  let warmPoolMat = null;
   let textBackdropGlow = null;
   let cakeGroup = null;
   let cakeWarmLight = null;
   let cakeTopLight = null;
   let ambientLight = null;
+  let keyLight = null;
   let passFlameLine = null;
   let passFlameSpark = null;
 
-  const tierMeshes = [];
-  const wireframeMeshes = [];
   const candleSlots = [];
+  const flameShaderMats = [];
   const activeRipples = [];
   const activeMeteors = [];
   let frameTick = 0;
@@ -236,9 +590,10 @@ export function createBirthdayStage3D(options = {}) {
   const coreRowCeleb = new Uint8Array(CORE_COUNT);
   const coreSeed = new Float32Array(CORE_COUNT * 2);
 
-  const snowFarSeed = new Float32Array(SNOW_FAR_COUNT * 3);   // [phase, fallSpeed, swayAmp]
-  const snowNearSeed = new Float32Array(SNOW_NEAR_COUNT * 3); // [phase, fallSpeed, swayAmp]
-  const warmSparkSeed = new Float32Array(WARM_SPARK_COUNT * 3); // [phase, speed, baseY]
+  const snowFarSeed = new Float32Array(SNOW_FAR_COUNT * 3);
+  const snowNearSeed = new Float32Array(SNOW_NEAR_COUNT * 3);
+  const warmSparkBase = new Float32Array(WARM_SPARK_COUNT * 3);
+  const warmSparkSeed = new Float32Array(WARM_SPARK_COUNT * 3); // [phase, speed, radius]
 
   const stageState = {
     roomStatus: 'open_wishes',
@@ -253,13 +608,13 @@ export function createBirthdayStage3D(options = {}) {
 
   const camOrbit = {
     targetTheta: 0,
-    targetPhi: 0.14,
-    targetRadius: 10.2,
-    targetLookY: 1.75,
+    targetPhi: 0.13,
+    targetRadius: 11.8,
+    targetLookY: 2.05,
     theta: 0,
-    phi: 0.14,
-    radius: 10.2,
-    lookY: 1.75,
+    phi: 0.13,
+    radius: 11.8,
+    lookY: 2.05,
     isDragging: false,
     lastX: 0,
     lastY: 0
@@ -269,7 +624,6 @@ export function createBirthdayStage3D(options = {}) {
     && window.matchMedia
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Event handlers lưu tham chiếu để tháo sạch khi dispose
   let boundMouseDown = null;
   let boundMouseMove = null;
   let boundMouseUp = null;
@@ -286,7 +640,7 @@ export function createBirthdayStage3D(options = {}) {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const textZ = -3.4;
+    const textZ = -4.2;
 
     const extractRow = (drawFn, stepX, stepY, rowId) => {
       ctx.fillStyle = '#000000';
@@ -302,8 +656,8 @@ export function createBirthdayStage3D(options = {}) {
         for (let x = 0; x < W; x += stepX) {
           if (data[(y * W + x) * 4] > 125) {
             pts.push({
-              x: (x - W / 2) * 0.0112,
-              y: (H / 2 - y) * 0.0108 + 3.70,
+              x: (x - W / 2) * 0.0082,
+              y: (H / 2 - y) * 0.0085 + 3.85,
               row: rowId
             });
           }
@@ -351,7 +705,7 @@ export function createBirthdayStage3D(options = {}) {
       const merged = [];
       const pickUniform = (pts, quota, fallbackRow) => {
         if (!pts.length) {
-          for (let k = 0; k < quota; k++) merged.push({ x: 0, y: 3.70, row: fallbackRow });
+          for (let k = 0; k < quota; k++) merged.push({ x: 0, y: 3.85, row: fallbackRow });
           return;
         }
         for (let k = 0; k < quota; k++) {
@@ -365,12 +719,12 @@ export function createBirthdayStage3D(options = {}) {
 
       for (let i = 0; i < CORE_COUNT; i++) {
         const i3 = i * 3;
-        const pt = merged[i] || { x: 0, y: 3.70, row: 1 };
+        const pt = merged[i] || { x: 0, y: 3.85, row: 1 };
         const isBackExtrude = i % 6 === 5;
         targetRow[i] = pt.row;
-        targetPos[i3]     = pt.x + (Math.random() - 0.5) * 0.008 + (isBackExtrude ? 0.06 : 0);
-        targetPos[i3 + 1] = pt.y + (Math.random() - 0.5) * 0.008 - (isBackExtrude ? 0.06 : 0);
-        targetPos[i3 + 2] = textZ + (isBackExtrude ? -0.28 : (Math.random() - 0.5) * 0.03);
+        targetPos[i3]     = pt.x + (Math.random() - 0.5) * 0.006 + (isBackExtrude ? 0.04 : 0);
+        targetPos[i3 + 1] = pt.y + (Math.random() - 0.5) * 0.006 - (isBackExtrude ? 0.04 : 0);
+        targetPos[i3 + 2] = textZ + (isBackExtrude ? -0.20 : (Math.random() - 0.5) * 0.02);
       }
     };
 
@@ -383,17 +737,17 @@ export function createBirthdayStage3D(options = {}) {
       const isBackExtrude = i % 6 === 5;
       coreLayer[i] = isBackExtrude ? 1 : 0;
 
-      const r = 3.8 + Math.random() * 6.8;
+      const r = 3.2 + Math.random() * 5.8;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      coreDrift[i3]     = r * Math.sin(phi) * Math.cos(theta) * 1.25;
-      coreDrift[i3 + 1] = 0.8 + Math.random() * 4.8;
-      coreDrift[i3 + 2] = textZ + r * Math.sin(phi) * Math.sin(theta) * 0.6;
+      coreDrift[i3]     = r * Math.sin(phi) * Math.cos(theta) * 1.1;
+      coreDrift[i3 + 1] = 1.6 + Math.random() * 3.8;
+      coreDrift[i3 + 2] = textZ + r * Math.sin(phi) * Math.sin(theta) * 0.45;
 
-      const br = 5.2 + Math.random() * 6.0;
-      coreBurst[i3]     = br * Math.sin(phi) * Math.cos(theta) * 1.3;
-      coreBurst[i3 + 1] = 3.1 + br * Math.cos(phi) * 0.85;
-      coreBurst[i3 + 2] = textZ + br * Math.sin(phi) * Math.sin(theta) * 0.7;
+      const br = 4.8 + Math.random() * 5.6;
+      coreBurst[i3]     = br * Math.sin(phi) * Math.cos(theta) * 1.25;
+      coreBurst[i3 + 1] = 3.4 + br * Math.cos(phi) * 0.85;
+      coreBurst[i3 + 2] = textZ + br * Math.sin(phi) * Math.sin(theta) * 0.65;
 
       coreSeed[i * 2]     = Math.random() * Math.PI * 2;
       coreSeed[i * 2 + 1] = 0.8 + Math.random() * 1.4;
@@ -403,38 +757,11 @@ export function createBirthdayStage3D(options = {}) {
   function buildDynamicLitEnvironment() {
     const floorY = -1.65;
 
-    const skyGeo = new THREE.SphereGeometry(68, 40, 24);
+    // 1. Sky Dome sao & mây đêm 360°
+    const skyGeo = new THREE.SphereGeometry(72, 40, 24);
     skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: { uLitRatio: { value: 0.1 } },
-      vertexShader: `
-        varying vec3 vWorldPos;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform float uLitRatio;
-        varying vec3 vWorldPos;
-        void main() {
-          float h = clamp((vWorldPos.y + 2.0) / 34.0, 0.0, 1.0);
-          vec3 darkHorizon = vec3(0.026, 0.048, 0.088);
-          vec3 darkZenith  = vec3(0.008, 0.014, 0.028);
-          vec3 litHorizon  = vec3(0.15, 0.18, 0.28);
-          vec3 litZenith   = vec3(0.038, 0.068, 0.125);
-          vec3 horizonCol = mix(darkHorizon, litHorizon, uLitRatio);
-          vec3 zenithCol  = mix(darkZenith, litZenith, uLitRatio);
-          vec3 col = mix(horizonCol, zenithCol, smoothstep(0.0, 0.85, h));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `
-    });
-    scene.add(new THREE.Mesh(skyGeo, skyMat));
-
-    floorMat = new THREE.ShaderMaterial({
       uniforms: {
         uLitRatio: { value: 0.1 },
         uTime: { value: 0.0 }
@@ -451,79 +778,544 @@ export function createBirthdayStage3D(options = {}) {
         uniform float uLitRatio;
         uniform float uTime;
         varying vec3 vWorldPos;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
         void main() {
-          float dist = length(vWorldPos.xz - vec2(0.0, 1.25));
-          float spread = mix(2.6, 7.6, uLitRatio);
-          float radial = exp(-pow(dist / spread, 1.75));
-          float snowMist = exp(-pow(dist / 24.0, 1.6)) * (0.14 + uLitRatio * 0.16);
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp((dir.y + 0.05) * 1.4, 0.0, 1.0);
+          vec3 darkHorizon = vec3(0.022, 0.044, 0.086);
+          vec3 darkZenith  = vec3(0.005, 0.012, 0.028);
+          vec3 litHorizon  = vec3(0.058, 0.098, 0.175);
+          vec3 litZenith   = vec3(0.015, 0.034, 0.074);
 
-          vec3 baseDark   = vec3(0.036, 0.058, 0.096);
-          vec3 snowCool   = vec3(0.075, 0.118, 0.175);
-          vec3 warmGold   = vec3(0.32, 0.20, 0.075) * (0.10 + uLitRatio * 0.44);
+          vec3 col = mix(mix(darkHorizon, litHorizon, uLitRatio), mix(darkZenith, litZenith, uLitRatio), smoothstep(0.0, 0.85, h));
 
-          float wave = sin(dist * 2.0 - uTime * 1.2) * 0.012 * uLitRatio;
-          vec3 col = clamp(baseDark + snowCool * snowMist + warmGold * (radial + wave), 0.0, 0.52);
+          // Dải ngân hà mờ tinh tế nghiêng chéo trên vòm trời
+          vec2 bandUv = vec2(dir.x * 2.2 + dir.y * 1.1, dir.z * 2.0 - dir.x * 0.7);
+          float bandMask = exp(-pow((dir.y - 0.36 + dir.x * 0.18) * 3.4, 2.0)) * smoothstep(0.08, 0.38, dir.y);
+          float mw = noise2(bandUv * 3.5) * 0.65 + noise2(bandUv * 7.2 + 2.1) * 0.35;
+          col += vec3(0.032, 0.052, 0.095) * smoothstep(0.35, 0.88, mw) * bandMask;
+
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(65, 64), floorMat);
-    floor.rotation.x = -Math.PI / 2;
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.renderOrder = -20;
+    scene.add(skyMesh);
+
+    // 2. Vòng rừng cây thật VNUF2 360° không viền (rõ nét, chiều sâu tự nhiên)
+    const ringGeo = new THREE.CylinderGeometry(34, 34, 20, 64, 1, true);
+    backdropMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.BackSide,
+      uniforms: {
+        uMap: { value: null },
+        uHasMap: { value: 0.0 },
+        uLitRatio: { value: 0.1 },
+        uPulse: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uHasMap;
+        uniform float uLitRatio;
+        uniform float uPulse;
+        varying vec2 vUv;
+
+        void main() {
+          if (uHasMap < 0.5) discard;
+          vec2 uv = vec2(vUv.x * 3.0, vUv.y);
+          vec3 texCol = texture2D(uMap, uv).rgb;
+
+          float fadeBottom = smoothstep(0.0, 0.12, vUv.y);
+          float fadeTop = 1.0 - smoothstep(0.72, 0.98, vUv.y);
+          float alpha = fadeBottom * fadeTop;
+
+          float brightness = mix(0.62, 1.02, uLitRatio) + uPulse * 0.14;
+          vec3 fogTint = vec3(0.025, 0.048, 0.088);
+          vec3 finalCol = mix(texCol * brightness, fogTint, 0.15);
+
+          gl_FragColor = vec4(finalCol, alpha * 0.95);
+        }
+      `
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, backdropMat);
+    ringMesh.position.set(0, floorY + 7.8, 0);
+    ringMesh.renderOrder = -10;
+    scene.add(ringMesh);
+
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      VNUF2_BACKDROP_SRC,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = THREE.MirroredRepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        backdropTex = tex;
+        if (backdropMat) {
+          backdropMat.uniforms.uMap.value = tex;
+          backdropMat.uniforms.uHasMap.value = 1.0;
+        }
+      },
+      undefined,
+      () => {}
+    );
+
+    // 3. Mặt sân 3D thật liền mạch trải kín tới chân trời
+    const groundTextures = createGroundTextures(THREE);
+    groundTex = groundTextures.groundTex;
+    groundBumpTex = groundTextures.groundBumpTex;
+
+    const floorGeo = new THREE.PlaneGeometry(96, 96, 32, 32);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: groundTex,
+      bumpMap: groundBumpTex,
+      bumpScale: 0.04,
+      roughness: 0.92,
+      metalness: 0.03
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.position.y = floorY;
+    floor.receiveShadow = true;
+    floor.renderOrder = -5;
     scene.add(floor);
 
-    [3.15, 4.45, 5.9].forEach((r, i) => {
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(r, r + 0.024, 72),
-        new THREE.MeshBasicMaterial({
-          color: i === 0 ? 0xfbbf24 : 0x34d399,
-          transparent: true,
-          opacity: 0.36 - i * 0.07,
-          side: THREE.DoubleSide
-        })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(0, floorY + 0.008, 1.25);
-      scene.add(ring);
+    warmPoolMat = new THREE.MeshBasicMaterial({
+      map: softGlowTex,
+      color: 0xF59E0B,
+      transparent: true,
+      opacity: 0.12,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     });
+    const warmPool = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), warmPoolMat);
+    warmPool.rotation.x = -Math.PI / 2;
+    warmPool.position.set(0, floorY + 0.012, 1.25);
+    warmPool.renderOrder = -4;
+    scene.add(warmPool);
+
+    const cakeContactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 6.4),
+      new THREE.MeshBasicMaterial({
+        map: contactShadowTex,
+        transparent: true,
+        opacity: 0.80,
+        depthWrite: false
+      })
+    );
+    cakeContactShadow.rotation.x = -Math.PI / 2;
+    cakeContactShadow.position.set(0, floorY + 0.015, 1.25);
+    cakeContactShadow.renderOrder = -3;
+    scene.add(cakeContactShadow);
 
     textBackdropGlow = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: softGlowTex,
-        color: 0xf59e0b,
+        color: 0xF59E0B,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.0,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
-    textBackdropGlow.scale.set(13.5, 5.2, 1);
-    textBackdropGlow.position.set(0, 3.70, -3.9);
+    textBackdropGlow.scale.set(11.5, 4.2, 1);
+    textBackdropGlow.position.set(0, 3.85, -4.5);
+    textBackdropGlow.renderOrder = 6;
     scene.add(textBackdropGlow);
+  }
 
-    // Hào quang rộng phía sau rừng thông (sáng hai bên rừng thông, giữ nền giữa gọn sạch cho chữ)
-    const rearSpecs = [
-      { color: 0xf59e0b, x: 0, y: 2.3, z: -12.8, sx: 32, sy: 12, baseOpacity: 0.15 },
-      { color: 0x38bdf8, x: 0, y: 4.8, z: -13.6, sx: 40, sy: 14, baseOpacity: 0.14 },
-      { color: 0xfde68a, x: -7.5, y: 1.8, z: -12.4, sx: 18, sy: 9, baseOpacity: 0.24 },
-      { color: 0xfde68a, x:  7.5, y: 1.8, z: -12.4, sx: 18, sy: 9, baseOpacity: 0.24 }
+  function buildStarfieldAndMoon(dpr) {
+    // 1. Trường sao 3D thật 1.800 ngôi sao siêu nét (tâm sáng mịn bằng smoothstep)
+    const starCount = 1800;
+    const starPos = new Float32Array(starCount * 3);
+    const starCol = new Float32Array(starCount * 3);
+    const starSize = new Float32Array(starCount);
+    const starPhase = new Float32Array(starCount);
+    const palette = [
+      new THREE.Color(0xFFFFFF),
+      new THREE.Color(0xBAE6FD),
+      new THREE.Color(0xFEF3C7)
     ];
-    rearSpecs.forEach((rs) => {
+
+    for (let i = 0; i < starCount; i++) {
+      const i3 = i * 3;
+      const r = 60 + Math.random() * 6;
+      const theta = Math.random() * Math.PI * 2;
+      // Tập trung nửa cầu trời phía trên (y > 4.0)
+      const sinPhi = 0.08 + Math.random() * 0.90;
+      const cosPhi = Math.sqrt(Math.max(0, 1 - sinPhi * sinPhi));
+
+      starPos[i3]     = r * cosPhi * Math.cos(theta);
+      starPos[i3 + 1] = Math.max(4.0, r * sinPhi);
+      starPos[i3 + 2] = r * cosPhi * Math.sin(theta);
+
+      const cPick = palette[i % 5 === 0 ? 1 : (i % 7 === 0 ? 2 : 0)];
+      const bright = 0.65 + Math.random() * 0.35;
+      starCol[i3]     = cPick.r * bright;
+      starCol[i3 + 1] = cPick.g * bright;
+      starCol[i3 + 2] = cPick.b * bright;
+
+      starSize[i] = i % 18 === 0 ? (2.6 + Math.random() * 1.4) : (0.9 + Math.random() * 1.5);
+      starPhase[i] = Math.random() * Math.PI * 2;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+    starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
+
+    starMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      vertexShader: `
+        attribute float aSize;
+        attribute float aPhase;
+        attribute vec3 color;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = color;
+          vAlpha = 0.65 + 0.35 * sin(uTime * 1.8 + aPhase);
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * uPixelRatio * (110.0 / max(1.0, -mvPosition.z));
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float core = 1.0 - smoothstep(0.0, 0.22, d);
+          float glow = (1.0 - smoothstep(0.0, 0.5, d)) * 0.55;
+          float strength = clamp(core + glow, 0.0, 1.0);
+          gl_FragColor = vec4(vColor, strength * vAlpha);
+        }
+      `
+    });
+    const starPoints = new THREE.Points(starGeo, starMat);
+    starPoints.renderOrder = -15;
+    scene.add(starPoints);
+
+    // 2. Mặt trăng tròn thật & 2 lớp quầng sáng bạc dịch sang trái vào khoảng trời mở sâu phía sau
+    moonTex = createMoonTexture(THREE);
+    const moonPos = new THREE.Vector3(-2.2, 21.2, -54.0);
+
+    const moonHaloOuter = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: softGlowTex,
+        color: 0x93C5FD,
+        transparent: true,
+        opacity: 0.18,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    moonHaloOuter.position.copy(moonPos);
+    moonHaloOuter.scale.set(15.0, 15.0, 1);
+    moonHaloOuter.renderOrder = -12;
+    scene.add(moonHaloOuter);
+
+    const moonHaloInner = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: softGlowTex,
+        color: 0xE0F2FE,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    moonHaloInner.position.copy(moonPos);
+    moonHaloInner.scale.set(7.8, 7.8, 1);
+    moonHaloInner.renderOrder = -12;
+    scene.add(moonHaloInner);
+
+    const moonSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: moonTex,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    moonSprite.position.copy(moonPos);
+    moonSprite.scale.set(3.8, 3.8, 1);
+    moonSprite.renderOrder = -11;
+    scene.add(moonSprite);
+
+    const moonLoader = new THREE.TextureLoader();
+    moonLoader.load(
+      MOON_TEXTURE_SRC,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        const oldFallback = moonTex;
+        moonTex = tex;
+        if (moonSprite && moonSprite.material) {
+          moonSprite.material.map = tex;
+          moonSprite.material.needsUpdate = true;
+        }
+        if (oldFallback && typeof oldFallback.dispose === 'function') {
+          oldFallback.dispose();
+        }
+      },
+      undefined,
+      () => {}
+    );
+  }
+
+  function buildForestMistLayers() {
+    mistTex = createMistTexture(THREE);
+    for (let i = 0; i < 16; i++) {
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: softGlowTex,
-          color: rs.color,
+          map: mistTex,
+          color: i % 2 === 0 ? 0xCBD5E1 : 0x94A3B8,
           transparent: true,
-          opacity: 0.02,
+          opacity: 0.06 + Math.random() * 0.07,
+          depthWrite: false
+        })
+      );
+      const sx = 10 + Math.random() * 10;
+      const sy = 2.0 + Math.random() * 1.4;
+      sp.scale.set(sx, sy, 1);
+      sp.position.set(
+        -22 + Math.random() * 44,
+        -0.6 + Math.random() * 1.5,
+        -24 + Math.random() * 14
+      );
+      sp.renderOrder = -2;
+      scene.add(sp);
+      mistLayers.push({
+        sprite: sp,
+        speed: (0.12 + Math.random() * 0.16) * (i % 2 === 0 ? 1 : -1)
+      });
+    }
+  }
+
+  function buildForestStringLightsAndFireflies() {
+    // 1. 6 dây đèn treo vòng cung quanh hàng cây hai bên & phía sau (bật sáng ấm khi thắp nến)
+    const wireMat = new THREE.LineBasicMaterial({
+      color: 0x1E293B,
+      transparent: true,
+      opacity: 0.65
+    });
+    const bulbGeo = new THREE.SphereGeometry(0.055, 8, 8);
+    const bulbPalette = [0xFEF08A, 0xFCD34D, 0xFFFBEB, 0xF59E0B];
+
+    const stringSpecs = [
+      // Bên trái
+      { p0: [-12.5, 2.7, -4.5], p1: [-8.6, 1.75, -6.2], p2: [-4.8, 2.5, -7.8], count: 10 },
+      { p0: [-13.8, 2.9, -8.5], p1: [-9.8, 1.95, -10.5], p2: [-5.6, 2.7, -12.0], count: 10 },
+      // Bên phải
+      { p0: [4.8, 2.5, -7.8], p1: [8.6, 1.75, -6.2], p2: [12.5, 2.7, -4.5], count: 10 },
+      { p0: [5.6, 2.7, -12.0], p1: [9.8, 1.95, -10.5], p2: [13.8, 2.9, -8.5], count: 10 },
+      // Vòng cung phía sau nối hai bên rừng cây
+      { p0: [-7.5, 2.5, -13.5], p1: [0.0, 1.55, -15.2], p2: [7.5, 2.5, -13.5], count: 11 },
+      { p0: [-11.0, 3.1, -11.5], p1: [0.0, 2.05, -16.8], p2: [11.0, 3.1, -11.5], count: 11 }
+    ];
+
+    stringSpecs.forEach((spec, sIdx) => {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(...spec.p0),
+        new THREE.Vector3(...spec.p1),
+        new THREE.Vector3(...spec.p2)
+      );
+      const wireGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+      scene.add(new THREE.Line(wireGeo, wireMat));
+
+      for (let i = 1; i <= spec.count; i++) {
+        const u = i / (spec.count + 1);
+        const pt = curve.getPoint(u);
+        const hex = bulbPalette[(i + sIdx) % bulbPalette.length];
+
+        const bMat = new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 0.05,
+          roughness: 0.25,
+          metalness: 0.1
+        });
+        const bulb = new THREE.Mesh(bulbGeo, bMat);
+        bulb.position.copy(pt);
+        scene.add(bulb);
+
+        const haloSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: softGlowTex,
+            color: hex,
+            transparent: true,
+            opacity: 0.02,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false
+          })
+        );
+        haloSprite.position.copy(pt);
+        haloSprite.scale.set(0.55, 0.55, 1);
+        haloSprite.renderOrder = 9;
+        scene.add(haloSprite);
+
+        stringLightBulbs.push({
+          mat: bMat,
+          haloSprite,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1.5 + Math.random() * 1.4,
+          threshold: (i - 1) / spec.count
+        });
+      }
+    });
+
+    // 2 PointLight vàng ấm hai bên hắt sáng nhẹ khi dây đèn bật
+    [-7.5, 7.5].forEach((lx) => {
+      const lt = new THREE.PointLight(0xFBBF24, 0.12, 14);
+      lt.position.set(lx, 2.2, -7.5);
+      scene.add(lt);
+      forestSideLights.push(lt);
+    });
+
+    // 2. 4 đốm sáng vàng ấm bay truyền phía xa trong rừng cây
+    const orbCurves = [
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-10.5, 1.6, -7.5),
+        new THREE.Vector3(-6.2, 2.4, -11.5),
+        new THREE.Vector3(0.0, 1.4, -15.0),
+        new THREE.Vector3(6.2, 2.4, -11.5),
+        new THREE.Vector3(10.5, 1.6, -7.5),
+        new THREE.Vector3(0.0, 2.6, -12.5)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(11.0, 2.2, -9.5),
+        new THREE.Vector3(5.5, 1.2, -13.8),
+        new THREE.Vector3(-5.5, 1.2, -13.8),
+        new THREE.Vector3(-11.0, 2.2, -9.5),
+        new THREE.Vector3(0.0, 1.8, -11.0)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8.5, 2.8, -6.5),
+        new THREE.Vector3(-12.0, 1.5, -10.5),
+        new THREE.Vector3(0.0, 2.2, -16.5),
+        new THREE.Vector3(12.0, 1.5, -10.5),
+        new THREE.Vector3(8.5, 2.8, -6.5)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(7.0, 1.5, -8.5),
+        new THREE.Vector3(12.5, 2.5, -12.5),
+        new THREE.Vector3(-12.5, 2.5, -12.5),
+        new THREE.Vector3(-7.0, 1.5, -8.5),
+        new THREE.Vector3(0.0, 1.2, -14.2)
+      ], true)
+    ];
+
+    const orbSpeeds = [0.036, 0.032, 0.042, 0.035];
+    const orbOffsets = [0.0, 0.25, 0.5, 0.75];
+    const trailScales = [0.22, 0.15, 0.10];
+
+    orbCurves.forEach((curve, idx) => {
+      const coreSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: 0xFFFBEB,
+          transparent: true,
+          opacity: 0,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         })
       );
-      sp.position.set(rs.x, rs.y, rs.z);
-      sp.scale.set(rs.sx, rs.sy, 1);
-      sp.userData.baseOpacity = rs.baseOpacity;
-      scene.add(sp);
-      rearHorizonGlows.push(sp);
+      coreSprite.scale.set(0.36, 0.36, 1);
+      coreSprite.renderOrder = 14;
+      scene.add(coreSprite);
+
+      const auraSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softGlowTex,
+          color: 0xFBBF24,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      auraSprite.scale.set(1.05, 1.05, 1);
+      auraSprite.renderOrder = 13;
+      scene.add(auraSprite);
+
+      const trailSprites = trailScales.map((sc) => {
+        const ts = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: softGlowTex,
+            color: 0xFDE68A,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        ts.scale.set(sc, sc, 1);
+        ts.renderOrder = 13;
+        scene.add(ts);
+        return ts;
+      });
+
+      treeTravelOrbs.push({
+        curve,
+        speed: orbSpeeds[idx],
+        offset: orbOffsets[idx],
+        coreSprite,
+        auraSprite,
+        trailSprites
+      });
     });
   }
 
@@ -541,346 +1333,22 @@ export function createBirthdayStage3D(options = {}) {
     coreGeo.setAttribute('color', coreColAttr);
 
     const coreMat = new THREE.PointsMaterial({
-      size: 0.15,
+      size: 0.115,
       map: crispDotTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      depthWrite: false,
+      depthTest: false,
+      fog: false
     });
     corePoints = new THREE.Points(coreGeo, coreMat);
+    corePoints.renderOrder = 20;
     scene.add(corePoints);
   }
 
-  function buildChristmasBackdropSystem() {
-    const floorY = -1.62;
-
-    // 1. Gò tuyết nhấp nhô tự nhiên quanh gốc cây và rìa rừng thông (ăn khớp sàn tuyết đêm, không lóe)
-    const snowMoundMat = new THREE.MeshStandardMaterial({
-      color: 0x3A516B,
-      roughness: 0.94,
-      metalness: 0.02
-    });
-    const moundGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const moundSpecs = [
-      { x: -5.4, z: -1.5, sx: 2.5, sy: 0.46, sz: 2.1 },
-      { x:  5.5, z: -1.7, sx: 2.4, sy: 0.42, sz: 2.0 },
-      { x: -8.4, z: -4.6, sx: 3.1, sy: 0.58, sz: 2.5 },
-      { x:  8.5, z: -4.8, sx: 3.0, sy: 0.55, sz: 2.4 },
-      { x: -11.5, z: -7.2, sx: 4.0, sy: 0.72, sz: 3.2 },
-      { x:  11.6, z: -7.5, sx: 3.8, sy: 0.68, sz: 3.0 },
-      { x: -5.8, z: -9.4, sx: 3.6, sy: 0.62, sz: 2.8 },
-      { x:  6.0, z: -9.6, sx: 3.5, sy: 0.60, sz: 2.8 },
-      { x:  0.0, z: -11.2, sx: 5.2, sy: 0.54, sz: 2.9 }
-    ];
-    moundSpecs.forEach((m) => {
-      const mound = new THREE.Mesh(moundGeo, snowMoundMat);
-      mound.position.set(m.x, floorY - 0.03, m.z);
-      mound.scale.set(m.sx, m.sy, m.sz);
-      scene.add(mound);
-    });
-
-    // 2. Vật liệu dùng chung cho rừng thông khối 3D thật (màu xanh thẫm mờ, có thân gỗ, phủ tuyết mép lá)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3D2618, roughness: 0.92, metalness: 0.02 });
-    const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x0E3A2C, roughness: 0.88, metalness: 0.03 });
-    const leafMidMat  = new THREE.MeshStandardMaterial({ color: 0x154F3B, roughness: 0.86, metalness: 0.03 });
-    const leafFarMat  = new THREE.MeshStandardMaterial({ color: 0x0B2C24, roughness: 0.92, metalness: 0.02 });
-    const snowCapMat  = new THREE.MeshStandardMaterial({ color: 0xB8CADE, roughness: 0.90, metalness: 0.02 });
-    const starMat     = new THREE.MeshStandardMaterial({
-      color: 0xEAB308,
-      emissive: 0xB45309,
-      emissiveIntensity: 0.15,
-      metalness: 0.68,
-      roughness: 0.26
-    });
-    const bulbGeo = new THREE.SphereGeometry(0.068, 8, 8);
-    const bulbPalette = [0xFCD34D, 0xFEF3C7, 0xFB7185, 0x34D399];
-
-    // 16 cây thông: 2 cây chính hai bên bánh + 2 cây phụ so le phía sau + 12 cây rừng thông nhỏ xung quanh
-    const treeSpecs = [
-      // 2 cây chính nổi bật (tách xa hai bên bánh, không che chữ 3D)
-      { x: -5.35, z: -1.55, h: 4.25, r: 1.48, tiers: 5, bulbs: 22, hasStar: true,  isFar: false, revealAt: 1 },
-      { x:  5.45, z: -1.70, h: 4.00, r: 1.40, tiers: 5, bulbs: 20, hasStar: true,  isFar: false, revealAt: 2 },
-      // 2 cây trung bình đứng xa phía sau so le ra ngoài (không chồng lên 2 cây chính)
-      { x: -8.35, z: -4.55, h: 3.45, r: 1.22, tiers: 4, bulbs: 12, hasStar: false, isFar: false, revealAt: 3 },
-      { x:  8.45, z: -4.70, h: 3.30, r: 1.18, tiers: 4, bulbs: 12, hasStar: false, isFar: false, revealAt: 4 },
-      // Rừng thông nhỏ bao quanh phía xa & hai bên rìa sân khấu (đều có bóng đèn bật sáng)
-      { x: -11.4, z: -3.20, h: 2.75, r: 1.00, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 5 },
-      { x:  11.5, z: -3.40, h: 2.65, r: 0.96, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 5 },
-      { x: -10.8, z: -7.40, h: 3.10, r: 1.12, tiers: 4, bulbs: 5,  hasStar: false, isFar: true,  revealAt: 6 },
-      { x:  10.9, z: -7.60, h: 2.95, r: 1.08, tiers: 4, bulbs: 5,  hasStar: false, isFar: true,  revealAt: 6 },
-      { x: -6.80, z: -8.80, h: 2.60, r: 0.95, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 7 },
-      { x:  6.95, z: -8.95, h: 2.55, r: 0.92, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 7 },
-      { x: -4.10, z: -10.4, h: 2.15, r: 0.80, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 8 },
-      { x:  4.25, z: -10.6, h: 2.10, r: 0.78, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 8 },
-      { x: -1.65, z: -11.6, h: 1.85, r: 0.72, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 9 },
-      { x:  1.80, z: -11.8, h: 1.90, r: 0.74, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 9 },
-      { x: -13.4, z: -6.10, h: 2.40, r: 0.88, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 10 },
-      { x:  13.5, z: -6.30, h: 2.35, r: 0.86, tiers: 3, bulbs: 4,  hasStar: false, isFar: true,  revealAt: 10 }
-    ];
-
-    treeSpecs.forEach((spec, tIdx) => {
-      const group = new THREE.Group();
-      group.position.set(spec.x, floorY, spec.z);
-
-      // Thân gỗ
-      const trunkH = spec.h * 0.22;
-      const trunkR = spec.r * 0.14;
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(trunkR * 0.78, trunkR, trunkH, 8),
-        trunkMat
-      );
-      trunk.position.y = trunkH * 0.5;
-      group.add(trunk);
-
-      // Các tầng lá hình nón xanh thẫm + lớp tuyết phủ nhẹ trên mép tầng
-      const foliageStart = trunkH * 0.75;
-      const foliageSpan = spec.h - foliageStart;
-      for (let tier = 0; tier < spec.tiers; tier++) {
-        const frac = tier / Math.max(1, spec.tiers);
-        const coneH = (foliageSpan / spec.tiers) * 1.48;
-        const coneR = spec.r * (1 - frac * 0.72);
-        const yCenter = foliageStart + frac * (foliageSpan * 0.86) + coneH * 0.42;
-
-        const mat = spec.isFar ? leafFarMat : (tier % 2 === 0 ? leafDarkMat : leafMidMat);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(coneR, coneH, 9), mat);
-        cone.position.y = yCenter;
-        cone.rotation.y = tier * 0.45 + tIdx * 0.3;
-        group.add(cone);
-
-        // Lớp tuyết mỏng phủ chóp & mép trên của từng tầng lá
-        const snowCone = new THREE.Mesh(
-          new THREE.ConeGeometry(coneR * 0.74, coneH * 0.42, 9),
-          snowCapMat
-        );
-        snowCone.position.y = yCenter + coneH * 0.30;
-        snowCone.rotation.y = cone.rotation.y;
-        group.add(snowCone);
-      }
-
-      // Ngôi sao kim loại vàng nhỏ gọn trên đỉnh 2 cây chính + PointLight hắt sáng & Halo dịu
-      let starMesh = null;
-      let starHalo = null;
-      let tipHalo = null;
-      if (spec.hasStar) {
-        starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), starMat.clone());
-        starMesh.scale.set(1, 1.25, 0.42);
-        starMesh.position.y = spec.h + 0.14;
-        group.add(starMesh);
-
-        starHalo = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: softGlowTex,
-            color: 0xFEF08A,
-            transparent: true,
-            opacity: 0,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        starHalo.position.y = spec.h + 0.16;
-        starHalo.scale.set(1.15, 1.15, 1);
-        group.add(starHalo);
-
-        const treeLight = new THREE.PointLight(0xFBBF24, 0, 8.0);
-        treeLight.position.set(spec.x * 0.92, floorY + spec.h * 0.62, spec.z + 1.55);
-        scene.add(treeLight);
-        mainTreeLights.push(treeLight);
-      } else {
-        tipHalo = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: softGlowTex,
-            color: 0xFDE68A,
-            transparent: true,
-            opacity: 0,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        tipHalo.position.y = spec.h + 0.06;
-        tipHalo.scale.set(0.45, 0.45, 1);
-        group.add(tipHalo);
-      }
-
-      // Đèn bóng nhỏ màu ấm rải xoắn ốc nổi ra mép tán lá (tắt ở Chặng 1, bật dịu khi thắp nến)
-      const bulbs = [];
-      for (let b = 0; b < spec.bulbs; b++) {
-        const u = (b + 0.5) / spec.bulbs;
-        const angle = u * Math.PI * 2 * 3.8 + tIdx * 1.1;
-        const rad = spec.r * (1 - u * 0.72) * 1.04;
-        const by = foliageStart + 0.18 + u * (foliageSpan * 0.84);
-        const hex = bulbPalette[(b + tIdx) % bulbPalette.length];
-
-        const bMat = new THREE.MeshStandardMaterial({
-          color: hex,
-          emissive: hex,
-          emissiveIntensity: 0.0,
-          roughness: 0.35,
-          metalness: 0.1
-        });
-        const bulb = new THREE.Mesh(bulbGeo, bMat);
-        bulb.position.set(Math.cos(angle) * rad, by, Math.sin(angle) * rad);
-        group.add(bulb);
-
-        let haloSprite = null;
-        if (!spec.isFar) {
-          haloSprite = new THREE.Sprite(
-            new THREE.SpriteMaterial({
-              map: softGlowTex,
-              color: hex,
-              transparent: true,
-              opacity: 0,
-              blending: THREE.AdditiveBlending,
-              depthWrite: false
-            })
-          );
-          haloSprite.position.copy(bulb.position);
-          haloSprite.scale.set(0.36, 0.36, 1);
-          group.add(haloSprite);
-        }
-
-        const bulbEntry = {
-          mat: bMat,
-          haloSprite,
-          phase: Math.random() * Math.PI * 2,
-          speed: 1.8 + Math.random() * 1.4,
-          threshold: b / Math.max(1, spec.bulbs)
-        };
-        bulbs.push(bulbEntry);
-        treeBulbMats.push(bulbEntry);
-      }
-
-      group.scale.setScalar(0.001);
-      group.visible = false;
-      scene.add(group);
-      forestTrees.push({
-        group,
-        revealAt: spec.revealAt,
-        currentScale: 0.001,
-        topWorldPos: new THREE.Vector3(spec.x, floorY + spec.h + 0.15, spec.z),
-        starMesh,
-        starHalo,
-        tipHalo,
-        bulbs
-      });
-    });
-
-    // 3. Tạo 5 đốm sáng vàng ấm bay truyền liên tục giữa các cây trong rừng thông
-    const orbCurves = [
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-5.35, floorY + 4.4, -1.55),
-        new THREE.Vector3(-8.35, floorY + 3.6, -4.55),
-        new THREE.Vector3(-10.8, floorY + 3.2, -7.40),
-        new THREE.Vector3(-6.80, floorY + 2.7, -8.80),
-        new THREE.Vector3(-1.65, floorY + 2.0, -11.6),
-        new THREE.Vector3(1.80, floorY + 2.1, -11.8),
-        new THREE.Vector3(6.95, floorY + 2.7, -8.95),
-        new THREE.Vector3(10.9, floorY + 3.1, -7.60),
-        new THREE.Vector3(8.45, floorY + 3.5, -4.70),
-        new THREE.Vector3(5.45, floorY + 4.15, -1.70),
-        new THREE.Vector3(0.0, floorY + 5.2, -4.2)
-      ], true),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(5.45, floorY + 3.6, -1.70),
-        new THREE.Vector3(11.5, floorY + 2.8, -3.40),
-        new THREE.Vector3(13.5, floorY + 2.5, -6.30),
-        new THREE.Vector3(4.25, floorY + 2.3, -10.6),
-        new THREE.Vector3(-4.10, floorY + 2.3, -10.4),
-        new THREE.Vector3(-13.4, floorY + 2.6, -6.10),
-        new THREE.Vector3(-11.4, floorY + 2.9, -3.20),
-        new THREE.Vector3(-5.35, floorY + 3.8, -1.55),
-        new THREE.Vector3(0.0, floorY + 4.4, -3.5)
-      ], true),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-8.35, floorY + 3.5, -4.55),
-        new THREE.Vector3(-5.35, floorY + 2.9, -1.55),
-        new THREE.Vector3(-1.65, floorY + 2.1, -11.6),
-        new THREE.Vector3(8.45, floorY + 3.4, -4.70),
-        new THREE.Vector3(5.45, floorY + 2.8, -1.70),
-        new THREE.Vector3(6.95, floorY + 2.8, -8.95),
-        new THREE.Vector3(-6.80, floorY + 2.8, -8.80)
-      ], true),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-11.4, floorY + 2.8, -3.20),
-        new THREE.Vector3(-6.80, floorY + 2.6, -8.80),
-        new THREE.Vector3(0.0, floorY + 2.4, -10.2),
-        new THREE.Vector3(6.95, floorY + 2.6, -8.95),
-        new THREE.Vector3(11.5, floorY + 2.7, -3.40),
-        new THREE.Vector3(5.45, floorY + 4.2, -1.70),
-        new THREE.Vector3(-5.35, floorY + 4.3, -1.55)
-      ], true),
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(13.5, floorY + 2.6, -6.30),
-        new THREE.Vector3(8.45, floorY + 3.4, -4.70),
-        new THREE.Vector3(1.80, floorY + 2.2, -11.8),
-        new THREE.Vector3(-4.10, floorY + 2.4, -10.4),
-        new THREE.Vector3(-10.8, floorY + 3.1, -7.40),
-        new THREE.Vector3(-5.35, floorY + 3.5, -1.55),
-        new THREE.Vector3(5.45, floorY + 3.4, -1.70)
-      ], true)
-    ];
-
-    const orbSpeeds = [0.042, 0.036, 0.048, 0.039, 0.045];
-    const orbOffsets = [0.0, 0.2, 0.4, 0.6, 0.8];
-    const trailScales = [0.24, 0.17, 0.11];
-
-    orbCurves.forEach((curve, idx) => {
-      const coreSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: softGlowTex,
-          color: 0xFFFBEB,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      coreSprite.scale.set(0.42, 0.42, 1);
-      scene.add(coreSprite);
-
-      const auraSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: softGlowTex,
-          color: 0xFBBF24,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      auraSprite.scale.set(1.25, 1.25, 1);
-      scene.add(auraSprite);
-
-      const trailSprites = trailScales.map((sc) => {
-        const ts = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: softGlowTex,
-            color: 0xFDE68A,
-            transparent: true,
-            opacity: 0,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        ts.scale.set(sc, sc, 1);
-        scene.add(ts);
-        return ts;
-      });
-
-      treeTravelOrbs.push({
-        curve,
-        speed: orbSpeeds[idx],
-        offset: orbOffsets[idx],
-        coreSprite,
-        auraSprite,
-        trailSprites
-      });
-    });
-  }
-
   function buildSnowfallSystem() {
-    // Lớp 1: 600 bông tuyết trắng mịn ở nền xa
     const farGeo = new THREE.BufferGeometry();
     const farPos = new Float32Array(SNOW_FAR_COUNT * 3);
     for (let i = 0; i < SNOW_FAR_COUNT; i++) {
@@ -895,17 +1363,17 @@ export function createBirthdayStage3D(options = {}) {
     snowFarPosAttr = new THREE.BufferAttribute(farPos, 3);
     farGeo.setAttribute('position', snowFarPosAttr);
     snowFarPoints = new THREE.Points(farGeo, new THREE.PointsMaterial({
-      size: 0.12,
+      size: 0.11,
       map: crispDotTex,
       color: 0xF8FAFC,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.46,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     }));
+    snowFarPoints.renderOrder = 15;
     scene.add(snowFarPoints);
 
-    // Lớp 2: 250 bông tuyết trắng lớn hơn nhẹ ở lớp gần tạo chiều sâu 3D
     const nearGeo = new THREE.BufferGeometry();
     const nearPos = new Float32Array(SNOW_NEAR_COUNT * 3);
     for (let i = 0; i < SNOW_NEAR_COUNT; i++) {
@@ -920,40 +1388,49 @@ export function createBirthdayStage3D(options = {}) {
     snowNearPosAttr = new THREE.BufferAttribute(nearPos, 3);
     nearGeo.setAttribute('position', snowNearPosAttr);
     snowNearPoints = new THREE.Points(nearGeo, new THREE.PointsMaterial({
-      size: 0.21,
-      map: crispDotTex,
+      size: 0.25,
+      map: bokehSnowTex,
       color: 0xFFFFFF,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.48,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     }));
+    snowNearPoints.renderOrder = 25;
     scene.add(snowNearPoints);
 
-    // Lớp 3: 140 điểm sao vàng ấm lơ lửng phía sau và quanh rừng thông (chỉ sáng khi thắp nến)
+    // 160 đốm sáng đom đóm bay lượn 3D trong rừng cây phía xa
     const sparkGeo = new THREE.BufferGeometry();
     const sparkPos = new Float32Array(WARM_SPARK_COUNT * 3);
     for (let i = 0; i < WARM_SPARK_COUNT; i++) {
       const i3 = i * 3;
-      const by = 0.2 + Math.random() * 7.0;
-      sparkPos[i3]     = (Math.random() - 0.5) * 26;
+      const bx = (Math.random() - 0.5) * 36;
+      const by = 0.2 + Math.random() * 5.3;
+      const bz = -18.0 + Math.random() * 13.0;
+      sparkPos[i3]     = bx;
       sparkPos[i3 + 1] = by;
-      sparkPos[i3 + 2] = -12.0 + Math.random() * 10.0;
+      sparkPos[i3 + 2] = bz;
+      warmSparkBase[i3]     = bx;
+      warmSparkBase[i3 + 1] = by;
+      warmSparkBase[i3 + 2] = bz;
       warmSparkSeed[i3]     = Math.random() * Math.PI * 2;
-      warmSparkSeed[i3 + 1] = 0.6 + Math.random() * 1.1;
-      warmSparkSeed[i3 + 2] = by;
+      warmSparkSeed[i3 + 1] = 0.45 + Math.random() * 0.85;
+      warmSparkSeed[i3 + 2] = 0.28 + Math.random() * 0.52;
     }
     warmSparkPosAttr = new THREE.BufferAttribute(sparkPos, 3);
     sparkGeo.setAttribute('position', warmSparkPosAttr);
-    warmSparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-      size: 0.16,
+    warmSparkMat = new THREE.PointsMaterial({
+      size: 0.20,
       map: softGlowTex,
       color: 0xFDE68A,
       transparent: true,
-      opacity: 0,
+      opacity: 0.22,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
-    }));
+      blending: THREE.AdditiveBlending,
+      fog: false
+    });
+    warmSparkPoints = new THREE.Points(sparkGeo, warmSparkMat);
+    warmSparkPoints.renderOrder = 12;
     scene.add(warmSparkPoints);
   }
 
@@ -962,17 +1439,19 @@ export function createBirthdayStage3D(options = {}) {
     cakeGroup.position.set(0, -1.62, 1.25);
     scene.add(cakeGroup);
 
-    const daisMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.22, metalness: 0.7 });
+    const daisMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.28, metalness: 0.68 });
     const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.85, 0.16, 64), daisMat);
     dais.position.y = 0.08;
+    dais.castShadow = true;
+    dais.receiveShadow = true;
     cakeGroup.add(dais);
 
     const goldRimMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0x92400e,
-      emissiveIntensity: 0.45,
+      color: 0xF59E0B,
+      emissive: 0x78350F,
+      emissiveIntensity: 0.24,
       metalness: 0.88,
-      roughness: 0.18
+      roughness: 0.20
     });
     const daisRing = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.042, 14, 64), goldRimMat);
     daisRing.rotation.x = Math.PI / 2;
@@ -981,66 +1460,108 @@ export function createBirthdayStage3D(options = {}) {
 
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.02, 0.12, 56), goldRimMat);
     plate.position.y = 0.22;
+    plate.castShadow = true;
+    plate.receiveShadow = true;
     cakeGroup.add(plate);
 
     const tierSpecs = [
-      { radius: 1.92, height: 0.78, y: 0.67, color: 0x881337, frosting: 0xFFFBEB },
-      { radius: 1.38, height: 0.72, y: 1.42, color: 0xFDE68A, frosting: 0x9F1239 },
-      { radius: 0.88, height: 0.66, y: 2.11, color: 0xFFFBEB, frosting: 0xD97706 }
+      { radius: 1.92, height: 0.78, y: 0.67, color: 0x6B0F2B, frosting: 0xFAF3E0 },
+      { radius: 1.38, height: 0.72, y: 1.42, color: 0xF3D9A4, frosting: 0x7F1D3A },
+      { radius: 0.88, height: 0.66, y: 2.11, color: 0xFAF3E0, frosting: 0xB45309 }
     ];
 
-    const dripGeo = new THREE.SphereGeometry(0.075, 10, 10);
+    const dripStemGeo = new THREE.CylinderGeometry(0.036, 0.032, 1, 8);
+    const dripDropGeo = new THREE.SphereGeometry(0.045, 10, 10);
+    const rosetteGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    const pearlGeo = new THREE.SphereGeometry(0.034, 8, 8);
+    const berryGeo = new THREE.SphereGeometry(0.062, 10, 10);
+
+    const pearlMat = new THREE.MeshStandardMaterial({ color: 0xFEF3C7, metalness: 0.62, roughness: 0.22 });
+    const strawberryMat = new THREE.MeshStandardMaterial({ color: 0xB91C1C, roughness: 0.34, metalness: 0.04 });
+    const blueberryMat = new THREE.MeshStandardMaterial({ color: 0x1E3A8A, roughness: 0.28, metalness: 0.08 });
 
     tierSpecs.forEach((spec, tIdx) => {
       const solidMat = new THREE.MeshStandardMaterial({
         color: spec.color,
-        roughness: 0.38,
-        metalness: 0.06,
-        transparent: true,
-        opacity: 1
+        bumpMap: frostingBumpTex,
+        bumpScale: 0.024,
+        roughnessMap: frostingBumpTex,
+        roughness: 0.62,
+        metalness: 0.03
       });
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius, spec.radius * 1.015, spec.height, 56), solidMat);
       cyl.position.y = spec.y;
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
       cakeGroup.add(cyl);
 
       const frostMat = new THREE.MeshStandardMaterial({
         color: spec.frosting,
-        roughness: 0.25,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 1
+        roughness: 0.22,
+        metalness: 0.05
       });
-      const topRim = new THREE.Mesh(new THREE.TorusGeometry(spec.radius * 0.985, 0.065, 14, 56), frostMat);
-      topRim.rotation.x = Math.PI / 2;
-      topRim.position.y = spec.y + spec.height / 2 - 0.02;
-      cakeGroup.add(topRim);
+      const topY = spec.y + spec.height / 2;
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius * 1.006, spec.radius * 1.006, 0.065, 56), frostMat);
+      topCap.position.y = topY - 0.015;
+      topCap.receiveShadow = true;
+      cakeGroup.add(topCap);
 
-      const dripCount = 16 + (2 - tIdx) * 8;
+      const dripCount = 18 + (2 - tIdx) * 8;
       for (let d = 0; d < dripCount; d++) {
-        const ang = (d / dripCount) * Math.PI * 2;
-        const drip = new THREE.Mesh(dripGeo, frostMat);
-        const dropLen = 0.07 + (d % 3) * 0.05;
-        drip.scale.set(0.85, 1.3 + (d % 3) * 0.55, 0.85);
-        drip.position.set(
-          Math.cos(ang) * (spec.radius + 0.01),
-          spec.y + spec.height / 2 - 0.06 - dropLen * 0.45,
-          Math.sin(ang) * (spec.radius + 0.01)
-        );
-        cakeGroup.add(drip);
+        const ang = (d / dripCount) * Math.PI * 2 + (d % 2) * 0.04;
+        const dropLen = 0.09 + ((d * 7) % 5) * 0.042;
+        const dx = Math.cos(ang) * (spec.radius + 0.008);
+        const dz = Math.sin(ang) * (spec.radius + 0.008);
+
+        const stem = new THREE.Mesh(dripStemGeo, frostMat);
+        stem.scale.set(1, dropLen, 1);
+        stem.position.set(dx, topY - 0.02 - dropLen * 0.5, dz);
+        cakeGroup.add(stem);
+
+        const drop = new THREE.Mesh(dripDropGeo, frostMat);
+        drop.position.set(dx, topY - 0.02 - dropLen, dz);
+        cakeGroup.add(drop);
       }
 
-      const wireMat = new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        wireframe: true,
-        transparent: true,
-        opacity: 0
-      });
-      const wire = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius + 0.025, spec.radius + 0.025, spec.height + 0.02, 20, 2), wireMat);
-      wire.position.y = spec.y;
-      cakeGroup.add(wire);
+      const rosetteCount = Math.round(spec.radius * 18);
+      for (let r = 0; r < rosetteCount; r++) {
+        const ang = (r / rosetteCount) * Math.PI * 2;
+        const ros = new THREE.Mesh(rosetteGeo, frostMat);
+        ros.scale.set(1, 0.72, 1);
+        ros.position.set(
+          Math.cos(ang) * (spec.radius + 0.025),
+          spec.y - spec.height / 2 + 0.042,
+          Math.sin(ang) * (spec.radius + 0.025)
+        );
+        cakeGroup.add(ros);
 
-      tierMeshes.push({ solidMat, frostMat });
-      wireframeMeshes.push(wireMat);
+        if (r % 2 === 0) {
+          const pearl = new THREE.Mesh(pearlGeo, pearlMat);
+          pearl.position.set(
+            Math.cos(ang) * (spec.radius + 0.024),
+            topY + 0.018,
+            Math.sin(ang) * (spec.radius + 0.024)
+          );
+          cakeGroup.add(pearl);
+        }
+      }
+
+      if (tIdx >= 1) {
+        const fruitCount = tIdx === 2 ? 6 : 8;
+        const fruitR = spec.radius * 0.84;
+        for (let f = 0; f < fruitCount; f++) {
+          const ang = (f / fruitCount) * Math.PI * 2 + tIdx * 0.5;
+          const isStraw = f % 2 === 0;
+          const berry = new THREE.Mesh(berryGeo, isStraw ? strawberryMat : blueberryMat);
+          berry.scale.set(isStraw ? 0.95 : 0.72, isStraw ? 1.25 : 0.72, isStraw ? 0.95 : 0.72);
+          berry.position.set(
+            Math.cos(ang) * fruitR,
+            topY + (isStraw ? 0.055 : 0.03),
+            Math.sin(ang) * fruitR
+          );
+          cakeGroup.add(berry);
+        }
+      }
     });
 
     plaqueTex = createCakePlaqueTexture(THREE);
@@ -1048,26 +1569,26 @@ export function createBirthdayStage3D(options = {}) {
       new THREE.BoxGeometry(1.22, 0.38, 0.05),
       new THREE.MeshStandardMaterial({
         map: plaqueTex,
-        roughness: 0.65,
-        metalness: 0.1
+        roughness: 0.48,
+        metalness: 0.14
       })
     );
     plaque.position.set(0, 0.64, 1.94);
+    plaque.castShadow = true;
     cakeGroup.add(plaque);
 
     const candleOrder = [
-      { count: 8,  radius: 0.62, topY: 2.44 },
-      { count: 12, radius: 1.15, topY: 1.78 },
-      { count: 16, radius: 1.68, topY: 1.06 }
+      { count: 8,  radius: 0.62, topY: 2.45 },
+      { count: 12, radius: 1.15, topY: 1.79 },
+      { count: 16, radius: 1.68, topY: 1.07 }
     ];
 
-    const waxGeo = new THREE.CylinderGeometry(0.052, 0.056, 0.44, 12);
+    const waxGeo = new THREE.CylinderGeometry(0.050, 0.054, 0.44, 12);
     const wickGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.07, 6);
-    const wickMat = new THREE.MeshBasicMaterial({ color: 0x18181b });
-    const outerBulbGeo = new THREE.SphereGeometry(0.088, 12, 12);
-    const outerBulbMat = new THREE.MeshBasicMaterial({ color: 0xF59E0B });
-    const innerCoreGeo = new THREE.SphereGeometry(0.052, 10, 10);
-    const innerCoreMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+    const wickMat = new THREE.MeshBasicMaterial({ color: 0x18181B });
+    const flameGeo = new THREE.SphereGeometry(0.082, 12, 14);
+    flameGeo.scale(0.85, 2.25, 0.85);
+    flameGeo.translate(0, 0.14, 0);
 
     let globalIdx = 0;
     candleOrder.forEach((ring) => {
@@ -1081,9 +1602,10 @@ export function createBirthdayStage3D(options = {}) {
         group.position.set(cx, ring.topY, cz);
         group.visible = false;
 
-        const waxMat = new THREE.MeshStandardMaterial({ color: palette.hex, roughness: 0.3 });
+        const waxMat = new THREE.MeshStandardMaterial({ color: palette.hex, roughness: 0.36, metalness: 0.04 });
         const wax = new THREE.Mesh(waxGeo, waxMat);
         wax.position.y = 0.22;
+        wax.castShadow = true;
         group.add(wax);
 
         const wick = new THREE.Mesh(wickGeo, wickMat);
@@ -1094,28 +1616,23 @@ export function createBirthdayStage3D(options = {}) {
         flamePivot.position.y = 0.48;
         flamePivot.visible = false;
 
-        const outerBulb = new THREE.Mesh(outerBulbGeo, outerBulbMat);
-        outerBulb.scale.set(0.85, 1.95, 0.85);
-        outerBulb.position.y = 0.14;
-        flamePivot.add(outerBulb);
-
-        const innerCore = new THREE.Mesh(innerCoreGeo, innerCoreMat);
-        innerCore.scale.set(0.8, 1.85, 0.8);
-        innerCore.position.y = 0.11;
-        flamePivot.add(innerCore);
+        const flameMat = createFlameShaderMaterial(THREE, globalIdx * 0.73);
+        flameShaderMats.push(flameMat);
+        const flameMesh = new THREE.Mesh(flameGeo, flameMat);
+        flamePivot.add(flameMesh);
 
         const innerHalo = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: softGlowTex,
             color: 0xFEF08A,
             transparent: true,
-            opacity: 0.98,
+            opacity: 0.40,
             blending: THREE.AdditiveBlending,
             depthWrite: false
           })
         );
-        innerHalo.scale.set(0.88, 0.96, 1);
-        innerHalo.position.y = 0.15;
+        innerHalo.scale.set(0.48, 0.54, 1);
+        innerHalo.position.y = 0.16;
         flamePivot.add(innerHalo);
 
         const outerHalo = new THREE.Sprite(
@@ -1123,13 +1640,13 @@ export function createBirthdayStage3D(options = {}) {
             map: softGlowTex,
             color: palette.hex,
             transparent: true,
-            opacity: 0.82,
+            opacity: 0.24,
             blending: THREE.AdditiveBlending,
             depthWrite: false
           })
         );
-        outerHalo.scale.set(1.55, 1.55, 1);
-        outerHalo.position.y = 0.15;
+        outerHalo.scale.set(0.85, 0.85, 1);
+        outerHalo.position.y = 0.16;
         flamePivot.add(outerHalo);
 
         group.add(flamePivot);
@@ -1137,7 +1654,7 @@ export function createBirthdayStage3D(options = {}) {
         const smokeSprite = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: smokeTex,
-            color: 0xe2e8f0,
+            color: 0xE2E8F0,
             transparent: true,
             opacity: 0.62,
             depthWrite: false
@@ -1216,8 +1733,8 @@ export function createBirthdayStage3D(options = {}) {
       const dy = y - camOrbit.lastY;
       camOrbit.lastX = x;
       camOrbit.lastY = y;
-      camOrbit.targetTheta -= dx * 0.007;
-      camOrbit.targetPhi = Math.max(0.02, Math.min(0.65, camOrbit.targetPhi + dy * 0.005));
+      camOrbit.targetTheta = Math.max(-0.55, Math.min(0.55, camOrbit.targetTheta - dx * 0.0055));
+      camOrbit.targetPhi = Math.max(0.06, Math.min(0.36, camOrbit.targetPhi + dy * 0.0045));
     };
     const onUp = () => {
       camOrbit.isDragging = false;
@@ -1287,32 +1804,25 @@ export function createBirthdayStage3D(options = {}) {
     scene.add(meteor);
     activeMeteors.push({ sprite: meteor, mat: meteorMat, curve, t: 0 });
 
-    // Phóng thêm 1 tia sáng vàng từ ngọn nến vừa thắp bay sang rừng thông làm bừng nhẹ vùng phía sau
-    const visibleTrees = forestTrees.filter((tr) => tr.group && tr.group.visible && tr.topWorldPos);
-    const pool = visibleTrees.length ? visibleTrees : forestTrees;
-    if (pool.length) {
-      const targetTree = pool[clampedIdx % pool.length];
-      if (targetTree && targetTree.topWorldPos) {
-        const tStart = end.clone();
-        const tEnd = targetTree.topWorldPos.clone();
-        const tMid = new THREE.Vector3().addVectors(tStart, tEnd).multiplyScalar(0.5);
-        tMid.y += 1.65;
-        const tCurve = new THREE.QuadraticBezierCurve3(tStart, tMid, tEnd);
-        const tMat = new THREE.SpriteMaterial({
-          map: softGlowTex,
-          color: 0xFDE68A,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        const tSprite = new THREE.Sprite(tMat);
-        tSprite.scale.set(0.85, 0.85, 1);
-        scene.add(tSprite);
-        activeMeteors.push({ sprite: tSprite, mat: tMat, curve: tCurve, t: 0 });
-      }
-    }
-    rearGlowPulse = Math.min(1, rearGlowPulse + 0.65);
+    const sideSign = clampedIdx % 2 === 0 ? -1 : 1;
+    const tStart = end.clone();
+    const tEnd = new THREE.Vector3(sideSign * 8.0, 2.2, -8.5);
+    const tMid = new THREE.Vector3().addVectors(tStart, tEnd).multiplyScalar(0.5);
+    tMid.y += 1.45;
+    const tCurve = new THREE.QuadraticBezierCurve3(tStart, tMid, tEnd);
+    const tMat = new THREE.SpriteMaterial({
+      map: softGlowTex,
+      color: 0xFDE68A,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const tSprite = new THREE.Sprite(tMat);
+    tSprite.scale.set(0.75, 0.75, 1);
+    scene.add(tSprite);
+    activeMeteors.push({ sprite: tSprite, mat: tMat, curve: tCurve, t: 0 });
 
+    rearGlowPulse = Math.min(1, rearGlowPulse + 0.65);
     spawnFloorRipple(palette.hex);
   }
 
@@ -1325,20 +1835,20 @@ export function createBirthdayStage3D(options = {}) {
   function setCameraPreset(preset = 'full') {
     stageState.cameraPreset = preset;
     if (preset === 'text') {
-      camOrbit.targetTheta = 0.06;
-      camOrbit.targetPhi = 0.05;
-      camOrbit.targetRadius = 9.4;
-      camOrbit.targetLookY = 2.85;
+      camOrbit.targetTheta = 0;
+      camOrbit.targetPhi = 0.06;
+      camOrbit.targetRadius = 9.8;
+      camOrbit.targetLookY = 3.15;
     } else if (preset === 'cake') {
-      camOrbit.targetTheta = -0.14;
-      camOrbit.targetPhi = 0.30;
-      camOrbit.targetRadius = 6.4;
-      camOrbit.targetLookY = 0.55;
+      camOrbit.targetTheta = -0.10;
+      camOrbit.targetPhi = 0.24;
+      camOrbit.targetRadius = 6.6;
+      camOrbit.targetLookY = 0.65;
     } else {
       camOrbit.targetTheta = 0;
-      camOrbit.targetPhi = 0.14;
-      camOrbit.targetRadius = 10.6;
-      camOrbit.targetLookY = 1.55;
+      camOrbit.targetPhi = 0.13;
+      camOrbit.targetRadius = 11.8;
+      camOrbit.targetLookY = 2.05;
     }
   }
 
@@ -1367,32 +1877,17 @@ export function createBirthdayStage3D(options = {}) {
     const litRatio = Math.min(1, lit / goal);
     const isFull = roomStatus === 'celebration' || litRatio >= 1;
     const extinguished = roomStatus === 'celebration';
-    const isPlanting = roomStatus === 'open_wishes' || roomStatus === 'closed';
-    const plantRatio = Math.min(1, n / 16);
+    const isIdleStage = roomStatus === 'open_wishes' || roomStatus === 'closed';
 
-    // 1. Giữ không khí đêm tuyết: chỉ sáng nhẹ bầu trời & mở rộng vệt sáng ấm dưới chân bánh có giới hạn trần
-    const sceneBrightness = isFull ? 1.0 : (lit === 0 ? 0.06 : (0.14 + litRatio * 0.86));
+    // 1. Ánh sáng tổng thể & rừng xa
+    const sceneBrightness = isFull ? 1.0 : (lit === 0 ? 0.08 : (0.16 + litRatio * 0.84));
     skyMat.uniforms.uLitRatio.value = sceneBrightness;
-    floorMat.uniforms.uLitRatio.value = sceneBrightness;
-    ambientLight.intensity = 0.62 + sceneBrightness * 0.52;
-    textBackdropGlow.material.opacity = isFull ? 0.08 : (0.03 + litRatio * 0.07);
+    if (backdropMat) backdropMat.uniforms.uLitRatio.value = sceneBrightness;
+    if (warmPoolMat) warmPoolMat.opacity = 0.10 + sceneBrightness * 0.34;
+    ambientLight.intensity = 0.44 + sceneBrightness * 0.34;
+    textBackdropGlow.material.opacity = isIdleStage ? 0.0 : (0.05 + litRatio * 0.09);
 
-    // 2. Bánh kem 3 tầng: Blueprint -> Hiện rõ
-    const opacities = isPlanting
-      ? [
-          n === 0 ? 0.14 : Math.min(1, 0.45 + plantRatio * 0.7),
-          n === 0 ? 0.10 : (n < 3 ? 0.35 : Math.min(1, 0.40 + plantRatio * 0.7)),
-          n === 0 ? 0.08 : (n < 6 ? 0.25 : Math.min(1, 0.35 + plantRatio * 0.8))
-        ]
-      : [1, 1, 1];
-
-    tierMeshes.forEach((tm, idx) => {
-      tm.solidMat.opacity = opacities[idx];
-      tm.frostMat.opacity = opacities[idx];
-      wireframeMeshes[idx].opacity = isPlanting && n < 4 ? 0.48 : 0;
-    });
-
-    // 3. Cập nhật 36 cây nến theo đúng màu & trạng thái is_lit thực tế từ DB
+    // 2. Cập nhật 36 cây nến theo đúng màu & trạng thái is_lit thực tế từ DB
     const litSlotIndices = [];
     candleSlots.forEach((slot, idx) => {
       const wish = wishes[idx] || null;
@@ -1417,65 +1912,62 @@ export function createBirthdayStage3D(options = {}) {
       }
     });
 
-    // 4. Tô màu 5.600 Hạt Lõi Chữ theo từng chặng (Chặng 2 vàng-xanh Noel -> Chặng 3 trắng-xanh băng -> Chặng 4 trắng-vàng rực)
+    // 3. Tô màu 5.600 Hạt Lõi Chữ: Chặng 1 chỉ hiện ~70 đom đóm mờ dịu, Chặng 2-4 hiện chữ sắc nét
     const cArr = coreColAttr.array;
-    const activeCore = isFull
-      ? CORE_COUNT
-      : Math.floor(CORE_COUNT * (lit === 0 ? 0.14 : (0.24 + litRatio * 0.76)));
-
     const activeRows = roomStatus === 'blow_countdown'
       ? coreRowBlow
       : (roomStatus === 'celebration' ? coreRowCeleb : coreRowLight);
 
     const cFrontMain = new THREE.Color(
-      roomStatus === 'blow_countdown' ? 0xFFFFFF : (roomStatus === 'celebration' ? 0xFFFFFF : 0xFEF08A)
+      roomStatus === 'blow_countdown' ? 0xFFFBEB : (roomStatus === 'celebration' ? 0xFFFBEB : 0xFEF08A)
     );
-    const cFrontSub  = new THREE.Color(
-      roomStatus === 'blow_countdown' ? 0xBAE6FD : (roomStatus === 'celebration' ? 0xFEF08A : 0xFBBF24)
+    const cFrontSub = new THREE.Color(
+      roomStatus === 'blow_countdown' ? 0xBAE6FD : (roomStatus === 'celebration' ? 0xFDE68A : 0xF59E0B)
     );
     const cBackDepth = new THREE.Color(
-      roomStatus === 'blow_countdown' ? 0x38BDF8 : (roomStatus === 'celebration' ? 0x1E3A5F : 0x10B981)
+      roomStatus === 'blow_countdown' ? 0x38BDF8 : (roomStatus === 'celebration' ? 0x38BDF8 : 0x10B981)
     );
-    const cDimSleep  = new THREE.Color(0x233248);
+    const cIdleFirefly = new THREE.Color(0xD97706);
+
+    const activeCore = isIdleStage
+      ? FIREFLY_IDLE_COUNT
+      : (isFull ? CORE_COUNT : Math.floor(CORE_COUNT * (0.45 + litRatio * 0.55)));
 
     for (let i = 0; i < CORE_COUNT; i++) {
       const i3 = i * 3;
-      if (i < activeCore && (lit > 0 || isFull)) {
+      if (isIdleStage) {
+        if (i < FIREFLY_IDLE_COUNT) {
+          cArr[i3]     = cIdleFirefly.r;
+          cArr[i3 + 1] = cIdleFirefly.g;
+          cArr[i3 + 2] = cIdleFirefly.b;
+        } else {
+          cArr[i3] = 0;
+          cArr[i3 + 1] = 0;
+          cArr[i3 + 2] = 0;
+        }
+      } else if (i < activeCore || isFull) {
         if (coreLayer[i] === 1) {
-          cArr[i3]     = cBackDepth.r;
-          cArr[i3 + 1] = cBackDepth.g;
-          cArr[i3 + 2] = cBackDepth.b;
+          cArr[i3]     = cBackDepth.r * 0.65;
+          cArr[i3 + 1] = cBackDepth.g * 0.65;
+          cArr[i3 + 2] = cBackDepth.b * 0.65;
         } else {
           const cPick = activeRows[i] === 1 ? cFrontMain : cFrontSub;
-          cArr[i3]     = cPick.r;
-          cArr[i3 + 1] = cPick.g;
-          cArr[i3 + 2] = cPick.b;
+          cArr[i3]     = cPick.r * 0.92;
+          cArr[i3 + 1] = cPick.g * 0.92;
+          cArr[i3 + 2] = cPick.b * 0.92;
         }
       } else {
-        cArr[i3]     = cDimSleep.r;
-        cArr[i3 + 1] = cDimSleep.g;
-        cArr[i3 + 2] = cDimSleep.b;
+        cArr[i3] = 0;
+        cArr[i3 + 1] = 0;
+        cArr[i3 + 2] = 0;
       }
     }
     coreColAttr.needsUpdate = true;
 
-    // 4b. Cập nhật 2 PointLight cây chính, ngôi sao đỉnh & halo các cây khi thắp nến
-    const isLitStage = roomStatus === 'lighting' || roomStatus === 'blow_countdown' || roomStatus === 'celebration';
-    mainTreeLights.forEach((lt) => {
-      lt.intensity = isLitStage ? (isFull ? 1.45 : (0.25 + litRatio * 1.2)) : 0;
-    });
-    forestTrees.forEach((tr) => {
-      if (tr.starMesh && tr.starMesh.material) {
-        tr.starMesh.material.emissiveIntensity = isLitStage
-          ? (isFull ? 0.85 : (0.25 + litRatio * 0.6))
-          : 0.08;
-      }
-      if (tr.starHalo && tr.starHalo.material) {
-        tr.starHalo.material.opacity = isLitStage ? (0.18 + litRatio * 0.58) : 0;
-      }
-      if (tr.tipHalo && tr.tipHalo.material) {
-        tr.tipHalo.material.opacity = isLitStage ? (0.12 + litRatio * 0.36) : 0;
-      }
+    // 4. Đèn hắt sáng hai bên rừng cây khi dây đèn treo bật sáng
+    const isLitStage = !isIdleStage;
+    forestSideLights.forEach((lt) => {
+      lt.intensity = isLitStage ? (isFull ? 1.35 : (0.35 + litRatio * 1.0)) : 0.12;
     });
 
     // 5. Tia truyền lửa nối 2 ngọn nến thắp gần nhất ở Chặng 2
@@ -1497,9 +1989,9 @@ export function createBirthdayStage3D(options = {}) {
       passFlameSpark.visible = false;
     }
 
-    cakeWarmLight.intensity = extinguished ? 1.0 : (1.0 + litRatio * 2.1);
+    cakeWarmLight.intensity = extinguished ? 0.75 : (0.75 + litRatio * 0.85);
     cakeWarmLight.distance = 14 + litRatio * 8;
-    cakeTopLight.intensity = extinguished ? 0.65 : (0.75 + litRatio * 1.8);
+    cakeTopLight.intensity = extinguished ? 0.40 : (0.45 + litRatio * 0.65);
   }
 
   function animate() {
@@ -1511,21 +2003,36 @@ export function createBirthdayStage3D(options = {}) {
     const dt = Math.min(0.05, rawDt);
     if (!lowPowerMode) {
       slowFrameStreak = rawDt > 0.045 ? (slowFrameStreak + 1) : 0;
-      if (slowFrameStreak >= 12) lowPowerMode = true;
+      if (slowFrameStreak >= 12) {
+        lowPowerMode = true;
+        if (renderer && renderer.shadowMap) {
+          renderer.shadowMap.enabled = false;
+        }
+      }
     }
     frameTick += 1;
     const runParticleCpuUpdate = !lowPowerMode || (frameTick % 2 === 0);
     const t = clock.elapsedTime;
     const wind = stageState.roomStatus === 'blow_countdown' ? stageState.windTilt : 0;
     const isCeleb = stageState.roomStatus === 'celebration';
+    const isIdleStage = stageState.roomStatus === 'open_wishes' || stageState.roomStatus === 'closed';
     const litRatio = Math.min(1, stageState.litCount / stageState.goal);
     const motionScale = reducedMotion ? 0.2 : 1.0;
 
-    floorMat.uniforms.uTime.value = t;
+    if (skyMat) skyMat.uniforms.uTime.value = t;
+    if (starMat) starMat.uniforms.uTime.value = t * motionScale;
+    if (backdropMat) backdropMat.uniforms.uPulse.value = rearGlowPulse;
 
-    // 1. Camera lướt mượt
+    for (let i = 0; i < mistLayers.length; i++) {
+      const ml = mistLayers[i];
+      ml.sprite.position.x += ml.speed * dt * motionScale;
+      if (ml.sprite.position.x > 24) ml.sprite.position.x = -24;
+      else if (ml.sprite.position.x < -24) ml.sprite.position.x = 24;
+    }
+
+    // 1. Camera lướt mượt 360°
     if (!camOrbit.isDragging) {
-      const sway = Math.sin(t * 0.16) * 0.11 * motionScale;
+      const sway = Math.sin(t * 0.16) * 0.07 * motionScale;
       camOrbit.theta += (camOrbit.targetTheta + sway - camOrbit.theta) * 0.04;
     } else {
       camOrbit.theta += (camOrbit.targetTheta - camOrbit.theta) * 0.12;
@@ -1535,11 +2042,11 @@ export function createBirthdayStage3D(options = {}) {
     camOrbit.lookY += (camOrbit.targetLookY - camOrbit.lookY) * 0.06;
 
     camera.position.x = Math.sin(camOrbit.theta) * Math.cos(camOrbit.phi) * camOrbit.radius;
-    camera.position.y = 0.72 + Math.sin(camOrbit.phi) * camOrbit.radius * 0.72;
+    camera.position.y = 0.78 + Math.sin(camOrbit.phi) * camOrbit.radius * 0.72;
     camera.position.z = Math.cos(camOrbit.theta) * Math.cos(camOrbit.phi) * camOrbit.radius;
     camera.lookAt(0, camOrbit.lookY, -1.0);
 
-    // 2. Giảm dần xung pháo hoa đầu Chặng 4 & xung sáng vùng hậu cảnh rừng thông
+    // 2. Giảm dần xung pháo hoa & xung sáng hậu cảnh
     if (stageState.burstPulse > 0.004) {
       stageState.burstPulse *= 0.935;
     } else {
@@ -1551,20 +2058,19 @@ export function createBirthdayStage3D(options = {}) {
       rearGlowPulse = 0;
     }
 
-    // 3. Mức độ tụ chữ (Chặng 2 tụ dần 22% -> 100%, Chặng 4 tụ 100%)
-    const formFactor = isCeleb
-      ? 1.0
-      : (stageState.roomStatus === 'open_wishes' || stageState.roomStatus === 'closed'
-          ? 0.0
-          : Math.min(1.0, 0.22 + litRatio * 0.78));
+    // 3. Mức độ tụ chữ
+    const formFactor = isIdleStage
+      ? 0.0
+      : (isCeleb ? 1.0 : Math.min(1.0, 0.85 + litRatio * 0.15));
 
-    // 4. Cập nhật 5.600 Hạt Lõi Chữ morphing theo chặng (MERRY CHRISTMAS -> MAKE A WISH -> HAPPY BIRTHDAY)
+    // 4. Cập nhật 5.600 Hạt Lõi Chữ morphing theo chặng
     if (runParticleCpuUpdate) {
       const cPos = corePosAttr.array;
       const activeText = stageState.roomStatus === 'blow_countdown'
         ? coreTextBlow
         : (stageState.roomStatus === 'celebration' ? coreTextCeleb : coreTextLight);
-      for (let i = 0; i < CORE_COUNT; i++) {
+      const loopLimit = isIdleStage ? FIREFLY_IDLE_COUNT : CORE_COUNT;
+      for (let i = 0; i < loopLimit; i++) {
         const i3 = i * 3;
         const phase = coreSeed[i * 2];
         const spd = coreSeed[i * 2 + 1];
@@ -1573,24 +2079,13 @@ export function createBirthdayStage3D(options = {}) {
         let ty = coreDrift[i3 + 1] * (1 - formFactor) + activeText[i3 + 1] * formFactor;
         let tz = coreDrift[i3 + 2] * (1 - formFactor) + activeText[i3 + 2] * formFactor;
 
-        if (formFactor > 0.02 && formFactor < 0.98) {
-          const swirl = (1 - formFactor) * 1.3;
-          const relZ = tz + 3.4;
-          const cosS = Math.cos(swirl);
-          const sinS = Math.sin(swirl);
-          const rx = tx * cosS - relZ * sinS;
-          const rz = tx * sinS + relZ * cosS - 3.4;
-          tx = rx;
-          tz = rz;
-        }
-
         if (stageState.burstPulse > 0.01) {
           tx = tx * (1 - stageState.burstPulse) + coreBurst[i3] * stageState.burstPulse;
           ty = ty * (1 - stageState.burstPulse) + coreBurst[i3 + 1] * stageState.burstPulse;
           tz = tz * (1 - stageState.burstPulse) + coreBurst[i3 + 2] * stageState.burstPulse;
         }
 
-        const amp = (0.012 + (1 - formFactor) * 0.22) * motionScale;
+        const amp = (0.006 + (1 - formFactor) * 0.18) * motionScale;
         tx += Math.sin(t * spd + phase) * amp;
         ty += Math.cos(t * spd * 0.9 + phase) * amp;
 
@@ -1599,54 +2094,31 @@ export function createBirthdayStage3D(options = {}) {
           ty += wind * Math.sin(t * 5 + tx * 0.8) * 0.2;
         }
 
-        cPos[i3]     += (tx - cPos[i3]) * 0.095;
-        cPos[i3 + 1] += (ty - cPos[i3 + 1]) * 0.095;
-        cPos[i3 + 2] += (tz - cPos[i3 + 2]) * 0.095;
+        cPos[i3]     += (tx - cPos[i3]) * 0.12;
+        cPos[i3 + 1] += (ty - cPos[i3 + 1]) * 0.12;
+        cPos[i3 + 2] += (tz - cPos[i3 + 2]) * 0.12;
       }
       corePosAttr.needsUpdate = true;
     }
 
-    // 4a. Mọc dần 16 cây thông khối 3D từ tuyết lên (0 -> 10 người cắm) & nhấp nháy đèn bóng dịu khi thắp nến
-    const participantCount = isCeleb
-      ? SCENE_REVEAL_GOAL
-      : Math.max(stageState.plantedCount, stageState.litCount);
-    const isLitStage = stageState.roomStatus === 'lighting' || stageState.roomStatus === 'blow_countdown' || isCeleb;
-    const activeBulbRatio = isLitStage ? (isCeleb ? 1 : Math.min(1, 0.18 + litRatio * 0.82)) : 0;
-
-    forestTrees.forEach((tr) => {
-      const targetScale = participantCount >= tr.revealAt ? 1 : 0.001;
-      tr.currentScale += (targetScale - tr.currentScale) * 0.085;
-      if (tr.currentScale <= 0.015) {
-        tr.group.visible = false;
+    // 4a. Dây đèn treo quanh hàng cây bật sáng ấm dần khi thắp nến
+    const isLitStage = !isIdleStage;
+    const bulbActiveRatio = isLitStage ? (isCeleb ? 1.0 : Math.min(1, 0.28 + litRatio * 0.72)) : 0.0;
+    stringLightBulbs.forEach((b) => {
+      const twinkle = 0.65 + 0.35 * Math.sin(t * b.speed * motionScale + b.phase);
+      if (!isLitStage) {
+        b.mat.emissiveIntensity = 0.04;
+        b.haloSprite.material.opacity = 0.015;
+      } else if (b.threshold > bulbActiveRatio) {
+        b.mat.emissiveIntensity = 0.12;
+        b.haloSprite.material.opacity = 0.06;
       } else {
-        tr.group.visible = true;
-        tr.group.scale.setScalar(tr.currentScale);
-        if (tr.starMesh) {
-          tr.starMesh.rotation.y = t * 0.55 * motionScale;
-        }
+        b.mat.emissiveIntensity = twinkle * (1.0 + litRatio * 0.95);
+        b.haloSprite.material.opacity = twinkle * (0.38 + litRatio * 0.48);
       }
     });
 
-    treeBulbMats.forEach((b) => {
-      if (!isLitStage || b.threshold > activeBulbRatio) {
-        b.mat.emissiveIntensity = 0.0;
-        if (b.haloSprite) b.haloSprite.material.opacity = 0;
-      } else {
-        const twinkle = 0.55 + 0.35 * Math.sin(t * b.speed * motionScale + b.phase);
-        b.mat.emissiveIntensity = twinkle * (0.75 + litRatio * 0.65);
-        if (b.haloSprite) {
-          b.haloSprite.material.opacity = twinkle * (0.28 + litRatio * 0.34);
-        }
-      }
-    });
-
-    // Cập nhật ánh sáng nền phía sau rừng thông, 140 sao vàng ấm & 5 đốm sáng vàng bay truyền giữa các cây
-    rearHorizonGlows.forEach((sp) => {
-      sp.material.opacity = isLitStage
-        ? (sp.userData.baseOpacity * (0.35 + litRatio * 0.65) + rearGlowPulse * 0.18)
-        : 0.02;
-    });
-
+    // 4b. 160 đom đóm bay lượn 3D trong rừng cây phía xa
     if (warmSparkPoints && warmSparkPosAttr) {
       if (runParticleCpuUpdate) {
         const spArr = warmSparkPosAttr.array;
@@ -1654,17 +2126,20 @@ export function createBirthdayStage3D(options = {}) {
           const i3 = i * 3;
           const phase = warmSparkSeed[i3];
           const spd = warmSparkSeed[i3 + 1];
-          const baseY = warmSparkSeed[i3 + 2];
-          spArr[i3 + 1] = baseY + Math.sin(t * spd * motionScale + phase) * 0.18;
+          const rad = warmSparkSeed[i3 + 2];
+          spArr[i3]     = warmSparkBase[i3]     + Math.sin(t * spd * motionScale + phase) * rad;
+          spArr[i3 + 1] = warmSparkBase[i3 + 1] + Math.cos(t * spd * 0.85 * motionScale + phase * 1.3) * (rad * 0.65);
+          spArr[i3 + 2] = warmSparkBase[i3 + 2] + Math.sin(t * spd * 0.7 * motionScale + phase * 0.7) * rad;
         }
         warmSparkPosAttr.needsUpdate = true;
       }
-      warmSparkPoints.material.opacity = isLitStage
-        ? (0.25 + litRatio * 0.57)
-        : 0;
+      if (warmSparkMat) {
+        const pulse = 0.85 + 0.15 * Math.sin(t * 1.8);
+        warmSparkMat.opacity = (isLitStage ? (0.45 + litRatio * 0.40) : 0.22) * pulse;
+      }
     }
 
-    const showOrbs = isLitStage && participantCount >= 1;
+    const showOrbs = isLitStage && (stageState.plantedCount >= 1 || stageState.litCount >= 1 || isCeleb);
     const orbAlpha = showOrbs ? Math.min(1, 0.35 + litRatio * 0.65) : 0;
     treeTravelOrbs.forEach((orb) => {
       if (!showOrbs) {
@@ -1677,16 +2152,16 @@ export function createBirthdayStage3D(options = {}) {
       const pt = orb.curve.getPointAt(u);
       orb.coreSprite.position.copy(pt);
       orb.auraSprite.position.copy(pt);
-      orb.coreSprite.material.opacity = 0.92 * orbAlpha;
-      orb.auraSprite.material.opacity = 0.44 * orbAlpha;
+      orb.coreSprite.material.opacity = 0.88 * orbAlpha;
+      orb.auraSprite.material.opacity = 0.42 * orbAlpha;
       orb.trailSprites.forEach((ts, k) => {
         const tu = (u - 0.014 * (k + 1) + 1) % 1;
         ts.position.copy(orb.curve.getPointAt(tu));
-        ts.material.opacity = (0.52 - k * 0.14) * orbAlpha;
+        ts.material.opacity = (0.48 - k * 0.14) * orbAlpha;
       });
     });
 
-    // 4b. Tuyết rơi trắng 2 lớp (xa & gần) có chiều sâu & bay tạt ngang theo lực thổi cộng đồng
+    // 4c. Tuyết rơi trắng 2 lớp (xa & bokeh gần)
     if (runParticleCpuUpdate) {
       const snowDt = lowPowerMode ? dt * 2 : dt;
       const updateSnowLayer = (posAttr, seedArr, count, halfW) => {
@@ -1718,7 +2193,7 @@ export function createBirthdayStage3D(options = {}) {
       updateSnowLayer(snowNearPosAttr, snowNearSeed, SNOW_NEAR_COUNT, 12);
     }
 
-    // 5. Sao băng & sóng ánh sáng trên sàn (dispose sạch sau khi xong)
+    // 5. Sao băng & sóng ánh sáng trên sàn
     for (let i = activeMeteors.length - 1; i >= 0; i--) {
       const m = activeMeteors[i];
       m.t += dt * 2.6;
@@ -1746,15 +2221,18 @@ export function createBirthdayStage3D(options = {}) {
       }
     }
 
-    // 7. Ngọn lửa nến rung & nghiêng theo gió
+    // 6. Ngọn lửa nến shader rung & nghiêng theo gió
+    for (let i = 0; i < flameShaderMats.length; i++) {
+      flameShaderMats[i].uniforms.uTime.value = t * motionScale;
+      flameShaderMats[i].uniforms.uWind.value = wind;
+    }
+
+    const crowdFactor = 1.0 - litRatio * 0.32;
     candleSlots.forEach((slot, idx) => {
       if (!slot.group.visible) return;
       if (slot.flamePivot.visible) {
-        const fl = 0.92 + Math.sin(t * 15 + idx * 1.9) * 0.16 * motionScale;
-        slot.flamePivot.scale.set(1, fl, 1);
-        slot.flamePivot.rotation.z = -wind * 0.9 + Math.sin(t * 9 + idx) * 0.06 * motionScale;
-        slot.innerHalo.material.opacity = 0.85 + Math.sin(t * 12 + idx) * 0.15;
-        slot.outerHalo.material.opacity = 0.65 + Math.cos(t * 9 + idx) * 0.18;
+        slot.innerHalo.material.opacity = (0.38 + Math.sin(t * 12 + idx) * 0.08) * crowdFactor;
+        slot.outerHalo.material.opacity = (0.22 + Math.cos(t * 9 + idx) * 0.06) * crowdFactor;
       }
       if (slot.smokeSprite.visible) {
         const cyc = (t * 0.56 + idx * 0.19) % 1;
@@ -1792,17 +2270,19 @@ export function createBirthdayStage3D(options = {}) {
       wrapperEl.className = 'bday-3d-canvas-wrap';
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x060b14);
-      scene.fog = new THREE.FogExp2(0x070d18, 0.011);
+      scene.background = new THREE.Color(0x060D1A);
+      scene.fog = new THREE.FogExp2(0x060D1A, 0.014);
 
       camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 140);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(w, h, false);
       renderer.setPixelRatio(dpr);
+      renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
-      renderer.shadowMap.enabled = false; // Tắt shadowMap nặng để giữ 60fps ổn định trên laptop máy chiếu
+      renderer.toneMappingExposure = 0.98;
+      renderer.shadowMap.enabled = !lowPowerMode;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
       boundContextLost = (ev) => {
         ev.preventDefault();
@@ -1814,32 +2294,51 @@ export function createBirthdayStage3D(options = {}) {
       hostEl.replaceChildren();
       hostEl.appendChild(wrapperEl);
 
+      envMapRT = createNightCampusEnvMap(THREE, renderer);
+      scene.environment = envMapRT.texture;
+
       crispDotTex = createCrispDotTexture(THREE);
+      bokehSnowTex = createBokehSnowTexture(THREE);
       softGlowTex = createSoftGlowTexture(THREE);
       smokeTex = createSmokeTexture(THREE);
+      contactShadowTex = createContactShadowTexture(THREE);
+      frostingBumpTex = createFrostingBumpTexture(THREE);
 
-      ambientLight = new THREE.AmbientLight(0x64748b, 0.9);
+      ambientLight = new THREE.AmbientLight(0x64748B, 0.44);
       scene.add(ambientLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
-      keyLight.position.set(4.5, 11, 8.5);
+      keyLight = new THREE.DirectionalLight(0xFFFBEB, 0.85);
+      keyLight.position.set(4.5, 11.5, 8.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = lowPowerMode ? 512 : 1024;
+      keyLight.shadow.mapSize.height = lowPowerMode ? 512 : 1024;
+      keyLight.shadow.camera.near = 2;
+      keyLight.shadow.camera.far = 26;
+      keyLight.shadow.camera.left = -7.5;
+      keyLight.shadow.camera.right = 7.5;
+      keyLight.shadow.camera.top = 7.5;
+      keyLight.shadow.camera.bottom = -7.5;
+      keyLight.shadow.bias = -0.0006;
+      keyLight.shadow.radius = 2.8;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.6);
-      rimLight.position.set(-6, 9, -8);
+      const rimLight = new THREE.DirectionalLight(0xBAE6FD, 0.52);
+      rimLight.position.set(-4, 15, -20);
       scene.add(rimLight);
 
-      cakeWarmLight = new THREE.PointLight(0xf59e0b, 2.0, 16);
+      cakeWarmLight = new THREE.PointLight(0xF59E0B, 1.5, 16);
       cakeWarmLight.position.set(0, 1.8, 2.2);
       scene.add(cakeWarmLight);
 
-      cakeTopLight = new THREE.PointLight(0xfef08a, 1.6, 10);
+      cakeTopLight = new THREE.PointLight(0xFEF08A, 1.2, 10);
       cakeTopLight.position.set(0, 2.2, 1.25);
       scene.add(cakeTopLight);
 
       buildDynamicLitEnvironment();
+      buildStarfieldAndMoon(dpr);
+      buildForestMistLayers();
+      buildForestStringLightsAndFireflies();
       buildParticleTypographySystem();
-      buildChristmasBackdropSystem();
       buildSnowfallSystem();
       buildStudio3DCake();
       buildPassFlameArc();
@@ -1860,9 +2359,6 @@ export function createBirthdayStage3D(options = {}) {
     }
   }
 
-  /**
-   * Tạm tách wrapper chứa WebGL canvas trước khi shell HTML re-render (giữ nguyên 1 WebGL context)
-   */
   function detach() {
     if (!initialized || !wrapperEl) return;
     if (resizeObserver && hostEl) {
@@ -1874,9 +2370,6 @@ export function createBirthdayStage3D(options = {}) {
     hostEl = null;
   }
 
-  /**
-   * Gắn lại wrapper WebGL canvas vào container mới sau khi shell re-render
-   */
   function attachTo(containerEl) {
     if (!initialized || disposed || !wrapperEl || !containerEl) return;
     if (hostEl === containerEl && wrapperEl.parentNode === containerEl) {
@@ -1896,7 +2389,7 @@ export function createBirthdayStage3D(options = {}) {
   function setPaused(nextPaused) {
     paused = Boolean(nextPaused);
     if (!paused && clock) {
-      clock.getDelta(); // Reset delta để tránh bước nhảy lớn khi resume
+      clock.getDelta();
     }
   }
 
@@ -1928,7 +2421,6 @@ export function createBirthdayStage3D(options = {}) {
       renderer.domElement.removeEventListener('webglcontextlost', boundContextLost);
     }
 
-    // Dọn sạch scene geometries, materials, textures
     if (scene) {
       scene.traverse((obj) => {
         if (obj.geometry && typeof obj.geometry.dispose === 'function') {
@@ -1943,8 +2435,22 @@ export function createBirthdayStage3D(options = {}) {
         }
       });
     }
-    [crispDotTex, softGlowTex, smokeTex, plaqueTex].forEach((tex) => {
-      if (tex && typeof tex.dispose === 'function') tex.dispose();
+    [
+      crispDotTex,
+      bokehSnowTex,
+      softGlowTex,
+      smokeTex,
+      plaqueTex,
+      backdropTex,
+      envMapRT,
+      groundTex,
+      groundBumpTex,
+      frostingBumpTex,
+      contactShadowTex,
+      moonTex,
+      mistTex
+    ].forEach((res) => {
+      if (res && typeof res.dispose === 'function') res.dispose();
     });
     if (renderer) {
       try { renderer.dispose(); } catch (_) {}
@@ -1952,14 +2458,12 @@ export function createBirthdayStage3D(options = {}) {
 
     activeMeteors.length = 0;
     activeRipples.length = 0;
-    forestTrees.length = 0;
-    treeBulbMats.length = 0;
-    mainTreeLights.length = 0;
-    rearHorizonGlows.length = 0;
+    stringLightBulbs.length = 0;
+    forestSideLights.length = 0;
     treeTravelOrbs.length = 0;
+    mistLayers.length = 0;
     candleSlots.length = 0;
-    tierMeshes.length = 0;
-    wireframeMeshes.length = 0;
+    flameShaderMats.length = 0;
     scene = null;
     camera = null;
     renderer = null;

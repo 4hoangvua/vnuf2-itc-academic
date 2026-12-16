@@ -2,7 +2,7 @@
 // SERVICE WORKER NHẸ (PWA OFFLINE SHELL & STALE-WHILE-REVALIDATE)
 // Ban Học Thuật - CLB Tin Học VNUF2
 // ====================================================================
-const APP_VERSION = '20261216_v341';
+const APP_VERSION = '20261217_v352';
 const CACHE_NAME = `bht-vnuf2-static-${APP_VERSION}`;
 
 if (typeof self !== 'undefined') {
