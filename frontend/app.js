@@ -244,8 +244,15 @@ async function bootstrapApp() {
     } catch (_) {}
   };
 
+  const syncCornerFlowerIfNeeded = (campaign) => {
+    const cid = String((campaign && (campaign.campaign_id || campaign.id)) || '').trim().toUpperCase();
+    const hasFlower = Boolean(document.getElementById('bht-corner-flower'));
+    if (!cid && !hasFlower) return Promise.resolve();
+    return getGift().then(g => g.syncCornerFlower()).catch(() => {});
+  };
+
   store.subscribe('activeCampaign', (campaign) => {
-    getGift().then(g => g.syncCornerFlower()).catch(() => {});
+    syncCornerFlowerIfNeeded(campaign);
     syncBirthdayLiveStateOnce(campaign);
   });
 
@@ -258,12 +265,13 @@ async function bootstrapApp() {
           store.setState({ activeCampaign: activeCamp });
           const cid = activeCamp ? String(activeCamp.campaign_id || activeCamp.id || 'NONE').trim().toUpperCase() : 'NONE';
           try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
+          return syncCornerFlowerIfNeeded(activeCamp);
         }
-        return getGift().then(g => g.syncCornerFlower());
+        return null;
       })
       .catch(() => {});
   } else {
-    getGift().then(g => g.syncCornerFlower()).catch(() => {});
+    syncCornerFlowerIfNeeded(store.getState('activeCampaign'));
     syncBirthdayLiveStateOnce(store.getState('activeCampaign'));
   }
 

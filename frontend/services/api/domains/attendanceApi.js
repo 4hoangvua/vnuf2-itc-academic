@@ -13,7 +13,9 @@ import {
   safeStorage,
   getApiUrl,
   isMockMode,
-  getToken
+  getToken,
+  getSupabaseJwt,
+  ensureValidSupabaseSession
 } from '../apiHelpers.js';
 
 /**
@@ -93,21 +95,24 @@ const SESSION_SAFE_COLUMNS = 'id, title, is_open, session_date, description, dri
 export async function handleAttendanceSupabase(action, payload, client) {
   // 1.1 Lấy danh sách các buổi sinh hoạt
   if (action === 'getAttendanceSessions') {
-    const { data, error } = await client
+    const isAdminUser = String(safeStorage.getItem('bht_role') || '').trim().toLowerCase() === 'admin';
+    const sessionsPromise = client
       .from('attendance_sessions')
-      .select(`${SESSION_SAFE_COLUMNS}, session_attendees(*), tasks(*)`)
+      .select(`${SESSION_SAFE_COLUMNS}, session_attendees(session_id, mssv, checkin_at, method, note)`)
       .order('session_date', { ascending: false });
+
+    const pinsPromise = (isAdminUser && typeof client.rpc === 'function')
+      ? client.rpc('get_admin_session_pins').catch(() => ({ data: null, error: true }))
+      : Promise.resolve({ data: null, error: null });
+
+    const [{ data, error }, pinRpcRes] = await Promise.all([sessionsPromise, pinsPromise]);
     if (error) throw error;
 
     const pinMap = new Map();
-    const isAdminUser = String(safeStorage.getItem('bht_role') || '').trim().toLowerCase() === 'admin';
     if (isAdminUser && Array.isArray(data) && data.length > 0) {
       try {
-        if (typeof client.rpc === 'function') {
-          const { data: pinRows, error: pinErr } = await client.rpc('get_admin_session_pins');
-          if (!pinErr && Array.isArray(pinRows)) {
-            pinRows.forEach(p => pinMap.set(Number(p.id), p.pin_code || ''));
-          }
+        if (pinRpcRes && !pinRpcRes.error && Array.isArray(pinRpcRes.data)) {
+          pinRpcRes.data.forEach(p => pinMap.set(Number(p.id), p.pin_code || ''));
         }
         if (pinMap.size === 0) {
           const { data: legacyPins, error: legacyErr } = await client
@@ -236,41 +241,51 @@ export async function handleAttendanceSupabase(action, payload, client) {
     let slideFolderUrl = buildDriveFolderUrl(link);
     let taskFolderId = '';
     let taskFolderUrl = '';
+    let driveWarning = '';
 
     // B3: Gọi Google Apps Script tạo cây thư mục Google Drive ngay khi tạo buổi học
     // Cấu trúc thư mục: Root Folder -> [YYYYMMDD_B0{id}]_[Ten_Buoi_Hoc] -> Slide + BaiTap
     const apiUrl = getApiUrl();
-    if (!isMockMode() && apiUrl) {
+    if (!link && !isMockMode() && apiUrl) {
       try {
-        const token = getToken() || 'DEV_TOKEN_ADMIN_2251120001';
-        const gasReq = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'createAttendanceSessionDriveFolders',
-            token: token,
-            payload: {
-              sessionId: data.id,
-              sessionCode: sessionCode,
-              title: cleanTitle,
-              tenBuoiHop: cleanTitle
-            }
-          })
-        });
+        try { await ensureValidSupabaseSession(); } catch (_) {}
+        const token = getSupabaseJwt() || getToken();
+        if (!token) {
+          driveWarning = 'Chưa có phiên JWT hợp lệ để tạo thư mục Google Drive.';
+        } else {
+          const gasReq = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'createAttendanceSessionDriveFolders',
+              token: token,
+              payload: {
+                sessionId: data.id,
+                sessionCode: sessionCode,
+                title: cleanTitle,
+                tenBuoiHop: cleanTitle
+              }
+            })
+          });
 
-        if (gasReq.ok) {
-          const gasRes = await gasReq.json();
-          if (gasRes && gasRes.success) {
-            slideFolderUrl = gasRes.slideFolderUrl || gasRes.linkTaiLieu || slideFolderUrl;
-            slideFolderId = gasRes.slideFolderId || extractDriveId(slideFolderUrl);
-            taskFolderId = gasRes.taskFolderId || '';
-            taskFolderUrl = gasRes.taskFolderUrl || '';
+          if (gasReq.ok) {
+            const gasRes = await gasReq.json();
+            if (gasRes && gasRes.success) {
+              slideFolderUrl = gasRes.slideFolderUrl || gasRes.linkTaiLieu || slideFolderUrl;
+              slideFolderId = gasRes.slideFolderId || extractDriveId(slideFolderUrl);
+              taskFolderId = gasRes.taskFolderId || '';
+              taskFolderUrl = gasRes.taskFolderUrl || '';
+            } else {
+              console.warn('[GAS createAttendanceSessionDriveFolders] Phản hồi không thành công:', gasRes);
+              driveWarning = (gasRes && (gasRes.message || gasRes.errorCode)) || 'GAS từ chối tạo thư mục Drive.';
+            }
           } else {
-            console.warn('[GAS createAttendanceSessionDriveFolders] Phản hồi không thành công:', gasRes);
+            driveWarning = `GAS HTTP ${gasReq.status}`;
           }
         }
       } catch (gasErr) {
         console.warn('[GAS createAttendanceSessionDriveFolders] Không thể kết nối tới Google Drive:', gasErr);
+        driveWarning = (gasErr && gasErr.message) || 'Không thể kết nối Google Apps Script.';
       }
     }
 
@@ -307,6 +322,7 @@ export async function handleAttendanceSupabase(action, payload, client) {
       slide_folder_id: slideFolderId,
       task_folder_id: taskFolderId,
       task_folder_url: taskFolderUrl,
+      drive_warning: driveWarning,
       data: {
         ...record,
         session_code: sessionCode,

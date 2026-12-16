@@ -401,14 +401,31 @@ export async function loadMemberData(silent = true, skipCache = false) {
           callApi('getBirthdayLiveState', {}, { skipCache: true }).then((liveRes) => {
             if (liveRes && liveRes.success && liveRes.data) {
               appState.birthdayLiveState = liveRes.data;
-              renderMemberDashboard();
+              const bannerEl = document.getElementById('member-oct20-banner-container');
+              if (bannerEl) {
+                getGift().then(g => {
+                  if (typeof g.renderGift2010Banner === 'function') {
+                    bannerEl.innerHTML = g.renderGift2010Banner(user);
+                  }
+                }).catch(() => {});
+              }
             }
           }).catch(() => {});
         }
-        needDashboardRefresh = true;
+        const bannerEl = document.getElementById('member-oct20-banner-container');
+        if (bannerEl) {
+          if (appState.activeCampaign) {
+            getGift().then(g => {
+              if (typeof g.renderGift2010Banner === 'function') {
+                bannerEl.innerHTML = g.renderGift2010Banner(user);
+              }
+            }).catch(() => {});
+          } else {
+            bannerEl.innerHTML = '';
+          }
+        }
       }
       renderMemberNotificationsUI();
-      if (needDashboardRefresh) renderMemberDashboard();
     }).catch(() => {});
 
     // Nếu đang mở xem chi tiết một buổi học và KHÔNG trong phòng thi trắc nghiệm, cập nhật lại chi tiết

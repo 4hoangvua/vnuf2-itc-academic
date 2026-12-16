@@ -490,7 +490,11 @@ export async function handleCreateAttendanceSession(e) {
       appState.adminAttendanceSearchQuery = '';
       resetPagination('admin-attendance');
       renderAdminAttendanceGrid();
-      showToast('Đã tạo buổi học! Bạn có thể thiết lập mã PIN và bài tập ngay.', 'success');
+      if (res.drive_warning) {
+        showToast(`Đã tạo buổi học nhưng chưa tạo được thư mục Drive: ${res.drive_warning}`, 'warning');
+      } else {
+        showToast('Đã tạo buổi học! Bạn có thể thiết lập mã PIN và bài tập ngay.', 'success');
+      }
 
       // Tự động mở modal chi tiết buổi học vừa tạo
       openAdminSessionDetailModal(newSession.id);
