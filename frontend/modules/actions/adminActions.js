@@ -153,10 +153,6 @@ export const ADMIN_ACTIONS = {
   'admin-comic-optimize-drive-r2': () => getAdminComics().then(m => m.adminOptimizeDriveToR2())
 };
 
-export const ADMIN_CHANGE_ACTIONS = {
-  'admin-comic-r2-files-change': (el) => getAdminComics().then(m => m.adminHandleComicR2FilesChange(el))
-};
-
 export const ADMIN_FORM_ACTIONS = {
   'create-attendance-session': (form, ev) => getAdmin().then(a => a.handleCreateAttendanceSession(ev)),
   'update-attendance-session': (form, ev) => getAdmin().then(a => a.handleUpdateAttendanceSession(ev)),

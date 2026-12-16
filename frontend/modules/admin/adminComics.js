@@ -214,6 +214,7 @@ export function adminOpenChapterModal(chapterId = null, seriesId = null) {
     }).join('');
   }
 
+  bindR2FileInputListener();
   adminSwitchChapterSourceType(chap ? chap.source_type : 'pdf');
   updateScannedPagesPreview(chap && chap.source_type === 'images' ? (chap.pages || []) : []);
   setR2ProgressUi(false, 0, '');
@@ -297,10 +298,21 @@ function applyR2UploadedPages(uploadedPages) {
   if (manualTextarea && uploadedPages.length > 0) {
     manualTextarea.value = uploadedPages.map(p => p.url).filter(Boolean).join('\n');
   }
-  showToast(`Đã đẩy ${uploadedPages.length} trang WebP lên R2! Bấm "Lưu Tập truyện" để hoàn tất.`, 'success');
+  const totalKb = uploadedPages.reduce((sum, p) => sum + (Number(p.size_kb) || 0), 0);
+  setR2ProgressUi(true, 100, `Đã đẩy ${uploadedPages.length} trang WebP lên R2 (~${totalKb} KB). Hãy bấm "Lưu Tập truyện" để hoàn tất!`);
+  showToast(`Đã đẩy ${uploadedPages.length} trang WebP lên R2! Bấm "Lưu Tập truyện" để lưu.`, 'success');
+}
+
+function bindR2FileInputListener() {
+  const input = document.getElementById('comic-r2-local-files');
+  if (input && input.dataset.boundR2Change !== '1') {
+    input.dataset.boundR2Change = '1';
+    input.addEventListener('change', () => adminHandleComicR2FilesChange(input));
+  }
 }
 
 export function adminPickComicR2Files() {
+  bindR2FileInputListener();
   const input = document.getElementById('comic-r2-local-files');
   if (input) {
     input.value = '';
@@ -311,6 +323,13 @@ export function adminPickComicR2Files() {
 export async function adminHandleComicR2FilesChange(inputEl) {
   const files = inputEl?.files;
   if (!files || files.length === 0) return;
+
+  // Tự điền tên tập nếu đang để trống
+  const titleInput = document.getElementById('comic-chapter-title');
+  if (titleInput && !titleInput.value.trim()) {
+    const rawName = String(files[0].name || '').replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    if (rawName) titleInput.value = rawName;
+  }
 
   const pickBtn = document.getElementById('btn-comic-pick-r2');
   const driveBtn = document.getElementById('btn-comic-drive-to-r2');
