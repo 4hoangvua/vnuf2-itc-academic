@@ -44,22 +44,32 @@ async function verifyAdminJwt(request, env) {
 
   const user = await userRes.json();
   const metaRole = String(user?.app_metadata?.role || user?.user_metadata?.role || '').trim().toLowerCase();
-  if (metaRole === 'admin') {
+  if (metaRole === 'admin' || user?.app_metadata?.is_admin === true) {
     return { ok: true, user };
   }
 
-  // Fallback: kiểm tra bảng members bằng chính JWT của người gọi
+  // Fallback: kiểm tra bảng members theo mssv (ưu tiên app_metadata.mssv hoặc prefix email shadow) rồi mới tới email
+  let cleanMssv = String(user?.app_metadata?.mssv || user?.user_metadata?.mssv || '').trim().toUpperCase();
   const email = String(user?.email || '').trim();
+  if (!cleanMssv && email) {
+    cleanMssv = email.split('@')[0].trim().toUpperCase();
+  }
+
+  const queries = [];
+  if (cleanMssv) {
+    queries.push(`${supaUrl}/rest/v1/members?select=role,is_active&mssv=eq.${encodeURIComponent(cleanMssv)}&limit=1`);
+  }
   if (email) {
-    const memRes = await fetch(
-      `${supaUrl}/rest/v1/members?select=role,is_active&email=eq.${encodeURIComponent(email)}&limit=1`,
-      {
-        headers: {
-          apikey: supaAnon,
-          Authorization: `Bearer ${jwt}`
-        }
+    queries.push(`${supaUrl}/rest/v1/members?select=role,is_active&email=eq.${encodeURIComponent(email)}&limit=1`);
+  }
+
+  for (const qUrl of queries) {
+    const memRes = await fetch(qUrl, {
+      headers: {
+        apikey: supaAnon,
+        Authorization: `Bearer ${jwt}`
       }
-    );
+    });
     if (memRes.ok) {
       const rows = await memRes.json();
       const row = Array.isArray(rows) ? rows[0] : null;
