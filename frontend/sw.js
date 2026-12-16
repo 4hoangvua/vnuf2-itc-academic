@@ -2,7 +2,7 @@
 // SERVICE WORKER NHẸ (PWA OFFLINE SHELL & STALE-WHILE-REVALIDATE)
 // Ban Học Thuật - CLB Tin Học VNUF2
 // ====================================================================
-const APP_VERSION = '20261214_v332';
+const APP_VERSION = '20261216_v335';
 const CACHE_NAME = `bht-vnuf2-static-${APP_VERSION}`;
 
 if (typeof self !== 'undefined') {
@@ -14,8 +14,10 @@ if (typeof self !== 'undefined') {
 
   const isCodeAsset = (url) => /\.(?:js|css)$/i.test(url.pathname);
 
+  const isFontAsset = (url) => /\.(?:woff2?|ttf|otf)$/i.test(url.pathname);
+
   const isMediaAsset = (url) => (
-    /\.(?:png|jpg|jpeg|svg|ico|webp|mp3|json|woff2?)$/i.test(url.pathname)
+    /\.(?:png|jpg|jpeg|svg|ico|webp|mp3|json)$/i.test(url.pathname)
   );
 
   self.addEventListener('install', (event) => {
@@ -75,7 +77,25 @@ if (typeof self !== 'undefined') {
       return;
     }
 
-    // 3. Stale-While-Revalidate cho ảnh tĩnh, audio, font, json
+    // 3. Cache-First cho Font tự chứa (0ms trên GitHub Pages ở các lần mở sau)
+    if (isFontAsset(url)) {
+      event.respondWith(
+        caches.open(CACHE_NAME).then((cache) =>
+          cache.match(request).then((cached) => {
+            if (cached) return cached;
+            return fetch(request).then((res) => {
+              if (res && res.ok) {
+                cache.put(request, res.clone()).catch(() => {});
+              }
+              return res;
+            });
+          })
+        )
+      );
+      return;
+    }
+
+    // 4. Stale-While-Revalidate cho ảnh tĩnh, audio, json
     if (isMediaAsset(url)) {
       event.respondWith(
         caches.open(CACHE_NAME).then((cache) =>

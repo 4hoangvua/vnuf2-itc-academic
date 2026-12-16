@@ -260,24 +260,26 @@ export async function checkAuthSession() {
   const cachedRole = String(localStorage.getItem('bht_role') || '').trim().toLowerCase();
   const currentToken = getToken();
 
-  // 1. Optimistic Shell: Hiển thị ngay khung giao diện tĩnh 0ms trước khi fetch API (fetchApi = false để tránh gọi 5-7 request rời rạc)
-  if (cachedRole === 'admin') {
-    if (sessionStorage.getItem('bht_viewing_as_member')) {
+  // 1. Optimistic Shell: Nạp song song khung giao diện tĩnh với bước xác thực Supabase để phá thác nước (waterfall)
+  const shellPromise = (async () => {
+    if (cachedRole === 'admin') {
+      if (sessionStorage.getItem('bht_viewing_as_member')) {
+        await ensureViewLoaded('member');
+        const { initMemberView } = await loadMemberModule();
+        initMemberView(true, false);
+      } else {
+        await ensureViewLoaded('admin');
+        const { initAdminView } = await loadAdminModule();
+        initAdminView(true, false);
+      }
+    } else if (cachedRole === 'member') {
       await ensureViewLoaded('member');
       const { initMemberView } = await loadMemberModule();
       initMemberView(true, false);
     } else {
-      await ensureViewLoaded('admin');
-      const { initAdminView } = await loadAdminModule();
-      initAdminView(true, false);
+      showGlobalLoading('Đang kiểm tra quyền truy cập...');
     }
-  } else if (cachedRole === 'member') {
-    await ensureViewLoaded('member');
-    const { initMemberView } = await loadMemberModule();
-    initMemberView(true, false);
-  } else {
-    showGlobalLoading('Đang kiểm tra quyền truy cập...');
-  }
+  })();
 
   // Ràng buộc mặt nạ chỉ nhập số cho ô MSSV và tự động xác thực khi nhập đủ 6 số OTP
   if (!window._authInputsBound && typeof document !== 'undefined') {
@@ -310,6 +312,7 @@ export async function checkAuthSession() {
         const devRes = await fetchDevMemberProfile(cachedMssv);
         hideGlobalLoading();
         if (devRes.success && devRes.user) {
+          await shellPromise;
           if (devRes.user.is_active === false) {
             await ensureViewLoaded('auth');
             const descEl = document.getElementById('unauth-desc');
@@ -327,6 +330,7 @@ export async function checkAuthSession() {
         }
       }
 
+      await shellPromise;
       await ensureViewLoaded('auth');
       hideGlobalLoading();
       appState.authMode = 'LOGIN_MSSV';
@@ -359,6 +363,7 @@ export async function checkAuthSession() {
             .maybeSingle();
 
           if (!memErr && freshMem) {
+            await shellPromise;
             hideGlobalLoading();
             if (freshMem.is_active === false) {
               await ensureViewLoaded('auth');
@@ -376,6 +381,8 @@ export async function checkAuthSession() {
 
     // 0ms UNAUTHENTICATED FAST PATH: Chưa có phiên/token -> hiển thị ngay màn nhập MSSV, không gọi GAS getAuthStatus
     if (!isMockMode() && !currentToken && !getSupabaseJwt() && !getSupabaseRefreshToken()) {
+      await shellPromise;
+      await shellPromise;
       await ensureViewLoaded('auth');
       hideGlobalLoading();
       appState.authMode = 'LOGIN_MSSV';
@@ -398,6 +405,7 @@ export async function checkAuthSession() {
       cachedMssv: cachedMssv,
       includeBootstrap: true
     });
+    await shellPromise;
     hideGlobalLoading();
 
     if (!res) {
@@ -458,6 +466,7 @@ export async function checkAuthSession() {
     showView('view-unauthenticated');
 
   } catch (err) {
+    await shellPromise.catch(() => {});
     hideGlobalLoading();
     console.error('Lỗi khi kiểm tra đăng nhập:', err);
     await ensureViewLoaded('auth');

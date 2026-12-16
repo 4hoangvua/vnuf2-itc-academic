@@ -205,22 +205,52 @@ export async function loadAdminData(silent = true, skipCache = false) {
   if (!silent) showGlobalLoading('Đang tải dữ liệu ban điều hành...');
 
   try {
-    // Nhịp 1: Dữ liệu cốt lõi Dashboard & Điểm danh
-    const [membersRes, tasksRes, subsRes, attRes] = await Promise.all([
-      callApi('getAllMembers', {}, { skipCache }),
-      callApi('getAllTasks', {}, { skipCache }),
-      callApi('getAllSubmissions', {}, { skipCache }),
-      callApi('getAttendanceSessions', {}, { skipCache })
-    ]);
+    // Nhịp 1: Render cuốn chiếu (API nào về trước vẽ ngay bảng/thống kê đó, không bắt người dùng chờ API chậm nhất)
+    const membersP = callApi('getAllMembers', {}, { skipCache }).then((membersRes) => {
+      if (membersRes && membersRes.success) {
+        appState.members = membersRes.data || [];
+        updateAdminStats();
+        renderAdminMembersTable();
+      }
+      return membersRes;
+    });
+
+    const tasksP = callApi('getAllTasks', {}, { skipCache }).then((tasksRes) => {
+      if (tasksRes && tasksRes.success) {
+        appState.tasks = tasksRes.data || [];
+        const taskSelect = document.getElementById('admin-filter-task');
+        if (taskSelect) {
+          taskSelect.innerHTML = '<option value="ALL">Tất cả bài tập / buổi học</option>' +
+            appState.tasks.map(t => `<option value="${escapeHtml(t.id)}">[${escapeHtml(t.id)}] ${escapeHtml(t.title)}</option>`).join('');
+        }
+        updateAdminStats();
+        if (Array.isArray(appState.submissions) && appState.submissions.length > 0) renderAdminSubmissionsTable();
+        if (Array.isArray(appState.attendance) && appState.attendance.length > 0) renderAdminAttendanceGrid();
+      }
+      return tasksRes;
+    });
+
+    const subsP = callApi('getAllSubmissions', {}, { skipCache }).then((subsRes) => {
+      if (subsRes && subsRes.success) {
+        appState.submissions = subsRes.data || [];
+        updateAdminStats();
+        renderAdminSubmissionsTable();
+      }
+      hideGlobalLoading();
+      return subsRes;
+    });
+
+    const attP = callApi('getAttendanceSessions', {}, { skipCache }).then((attRes) => {
+      if (attRes && attRes.success) {
+        appState.attendance = attRes.data || [];
+        renderAdminAttendanceGrid();
+      }
+      return attRes;
+    });
+
+    await Promise.all([membersP, tasksP, subsP, attP]);
 
     hideGlobalLoading();
-
-    if (membersRes && membersRes.success) appState.members = membersRes.data || [];
-    if (tasksRes && tasksRes.success) appState.tasks = tasksRes.data || [];
-    if (subsRes && subsRes.success) appState.submissions = subsRes.data || [];
-    if (attRes && attRes.success) appState.attendance = attRes.data || [];
-
-    renderAdminDashboard();
     markDataSynced();
     callApi('getActiveCampaign', {}, { skipCache })
       .then((campRes) => {
@@ -231,7 +261,10 @@ export async function loadAdminData(silent = true, skipCache = false) {
             : 'NONE';
           try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
         }
-        return import('./gift2010.js').then(g => g.syncCornerFlower());
+        if (appState.activeCampaign || document.getElementById('bht-corner-flower')) {
+          return import('./gift2010.js').then(g => g.syncCornerFlower());
+        }
+        return null;
       })
       .catch(() => {});
 
