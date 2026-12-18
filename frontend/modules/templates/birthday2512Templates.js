@@ -138,23 +138,27 @@ export function renderMemberCakePanelHtml({
   litCount = 0,
   roomStatus = 'open_wishes',
   windTilt = 0,
-  revealImageUrl = ''
+  revealImageUrl = '',
+  cakeViewMode = '2d'
 }) {
   const totalPlanted = visibleWishes.length;
   const extinguished = roomStatus === 'celebration';
-  const cakeSvg = renderBirthdayCakeSvg(visibleWishes, {
-    maxCandles: 36,
-    extinguished,
-    compact: false,
-    roomStatus,
-    goal: X2_CANDLE_THRESHOLD,
-    windTilt,
-    revealImageUrl
-  });
+  const is3d = cakeViewMode === '3d';
+  const cakeSvg = is3d
+    ? ''
+    : renderBirthdayCakeSvg(visibleWishes, {
+        maxCandles: 36,
+        extinguished,
+        compact: false,
+        roomStatus,
+        goal: X2_CANDLE_THRESHOLD,
+        windTilt,
+        revealImageUrl
+      });
 
   return `
     <div class="bht-card p-4 sm:p-5 bg-surface border border-hairline relative overflow-hidden space-y-3">
-      ${extinguished ? renderFireworksLayerHtml() : ''}
+      ${extinguished && !is3d ? renderFireworksLayerHtml() : ''}
       <div class="flex flex-wrap items-center justify-between gap-2 relative z-10">
         <div class="flex items-center gap-2">
           <span class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-sm">
@@ -165,7 +169,7 @@ export function renderMemberCakePanelHtml({
             <p class="text-[11px] text-ink-muted">Đồng bộ trực tiếp từng ngọn nến của thành viên</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 text-xs font-mono">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
           <span class="bht-badge bg-subtle text-ink border border-hairline px-2.5 py-1">
             <i class="fa-solid fa-cake-candles text-amber-500 mr-1"></i>
             <strong id="bday-live-planted-count">${totalPlanted}</strong> đã cắm
@@ -174,13 +178,28 @@ export function renderMemberCakePanelHtml({
             <i class="fa-solid fa-fire-flame-curved text-orange-500 mr-1"></i>
             <strong id="bday-live-lit-count">${litCount}</strong> đã thắp
           </span>
+          <div class="inline-flex items-center rounded-lg bg-subtle p-0.5 border border-hairline font-sans" role="group" aria-label="Chế độ hiển thị bánh">
+            <button type="button" data-action="birthday-set-cake-mode" data-mode="2d"
+              class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${!is3d ? 'bg-surface text-ink shadow-sm border border-hairline/70' : 'text-ink-muted hover:text-ink'}">
+              2D
+            </button>
+            <button type="button" data-action="birthday-set-cake-mode" data-mode="3d"
+              class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${is3d ? 'bg-amber-500 text-[#0E1110] shadow-sm' : 'text-ink-muted hover:text-ink'}">
+              3D
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="bday-cake-stage relative z-10 flex items-center justify-center py-2">
-        <div class="w-full max-w-[440px] mx-auto">
-          ${cakeSvg}
-        </div>
+        ${is3d
+          ? `<div id="bday-live-3d-stage" class="bday-live-3d-stage rounded-xl bg-[#060D1A] border border-hairline flex items-center justify-center">
+              <div class="text-xs text-slate-300/80 flex items-center gap-2">
+                <i class="fa-solid fa-spinner fa-spin text-amber-400"></i>
+                <span>Đang khởi tạo sân khấu bánh 3D...</span>
+              </div>
+            </div>`
+          : `<div class="w-full max-w-[440px] mx-auto">${cakeSvg}</div>`}
       </div>
 
       <div class="relative z-10 pt-1">
@@ -843,7 +862,8 @@ export function renderMemberLiveShellHtml(state) {
           litCount,
           roomStatus,
           windTilt: state.windTilt || 0,
-          revealImageUrl: state.revealImageUrl || ''
+          revealImageUrl: state.revealImageUrl || '',
+          cakeViewMode: state.cakeViewMode || '2d'
         })}
       </div>
 
@@ -1949,10 +1969,10 @@ export function renderProjectorGalleryModalHtml(galleryPhotos = [], isCustomGall
           <div>
             <h3 class="bht-heading-serif text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
               <i class="fa-solid fa-images"></i>
-              <span>Bộ Ảnh Kỷ Niệm 25/12 (${list.length}/12 ảnh)</span>
+              <span>Bộ Ảnh Kỷ Niệm 25/12 (${list.length}/20 ảnh)</span>
             </h3>
             <p class="text-[11px] text-white/60 mt-0.5">
-              Lưu cục bộ trên máy MC (IndexedDB) · Tự nén WebP/JPEG max 1280px · 4 ảnh đầu dùng cho Poster Kỷ Yếu, toàn bộ chiếu theo đợt 4 ảnh trong Thước phim.${totalKb > 0 ? ` (~${totalKb} KB)` : ''}
+              Lưu trên Cloudflare R2 & đồng bộ thứ tự qua Supabase · Giữ nguyên 4 ảnh mặc định, ảnh mới thêm từ vị trí #5 · 4 ảnh đầu lên Poster Kỷ Yếu, toàn bộ chiếu theo lượt 4 ảnh trong Thước phim.${totalKb > 0 ? ` (~${totalKb} KB)` : ''}
             </p>
           </div>
           <button type="button" data-action="projector-toggle-gallery" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer" title="Đóng">

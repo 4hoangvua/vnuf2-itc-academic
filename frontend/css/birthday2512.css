@@ -1533,3 +1533,23 @@ html[data-campaign-theme="birthday-2512"] #modal-birthday-guest-login .bht-card 
     transition: none !important;
   }
 }
+
+/* Khung sân khấu bánh sinh nhật 3D trong phòng Member Live */
+.bday-live-3d-stage {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .bday-live-3d-stage {
+    height: 360px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .bday-live-3d-stage {
+    height: 420px;
+  }
+}

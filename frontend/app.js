@@ -251,8 +251,18 @@ async function bootstrapApp() {
     return getGift().then(g => g.syncCornerFlower()).catch(() => {});
   };
 
+  const syncSnowfallIfNeeded = (campaign) => {
+    const cid = String((campaign && (campaign.campaign_id || campaign.id)) || '').trim().toUpperCase();
+    const hasSnow = Boolean(document.getElementById('bht-snowfall-2512'));
+    if (cid !== 'BIRTHDAY_2512' && !hasSnow) return Promise.resolve();
+    return import('./modules/snowfall2512.js')
+      .then((m) => m && typeof m.syncSnowfall2512 === 'function' && m.syncSnowfall2512(campaign))
+      .catch(() => {});
+  };
+
   store.subscribe('activeCampaign', (campaign) => {
     syncCornerFlowerIfNeeded(campaign);
+    syncSnowfallIfNeeded(campaign);
     syncBirthdayLiveStateOnce(campaign);
   });
 
@@ -265,13 +275,14 @@ async function bootstrapApp() {
           store.setState({ activeCampaign: activeCamp });
           const cid = activeCamp ? String(activeCamp.campaign_id || activeCamp.id || 'NONE').trim().toUpperCase() : 'NONE';
           try { localStorage.setItem('bht_active_campaign', cid); } catch (_) {}
-          return syncCornerFlowerIfNeeded(activeCamp);
+          return Promise.all([syncCornerFlowerIfNeeded(activeCamp), syncSnowfallIfNeeded(activeCamp)]);
         }
         return null;
       })
       .catch(() => {});
   } else {
     syncCornerFlowerIfNeeded(store.getState('activeCampaign'));
+    syncSnowfallIfNeeded(store.getState('activeCampaign'));
     syncBirthdayLiveStateOnce(store.getState('activeCampaign'));
   }
 

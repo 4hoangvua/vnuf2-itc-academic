@@ -72,6 +72,7 @@ const liveState = {
   connectionStatus: 'connected', // 'connected' | 'reconnecting' | 'polling'
   lastStateUpdatedAt: '',
   candleWaveOpen: false,
+  cakeViewMode: null, // '2d' | '3d' (mặc định: mobile 2D, laptop >= 1024px 3D)
   guestSession: null,
   pendingWalkinVerify: null
 };
@@ -153,6 +154,104 @@ let lastHiddenAt = 0;
 let liveOnlineHandler = null;
 let liveOfflineHandler = null;
 let liveVisibilityHandler = null;
+let liveStage3dController = null;
+let isMountingLiveStage3d = false;
+
+function isReducedMotionPreferred() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getDefaultCakeViewMode() {
+  if (isReducedMotionPreferred()) return '2d';
+  if (typeof window !== 'undefined' && window.innerWidth >= 1024) return '3d';
+  return '2d';
+}
+
+function ensureLiveCakeViewMode() {
+  if (liveState.cakeViewMode !== '2d' && liveState.cakeViewMode !== '3d') {
+    liveState.cakeViewMode = getDefaultCakeViewMode();
+  }
+  return liveState.cakeViewMode;
+}
+
+function disposeLiveStage3D() {
+  isMountingLiveStage3d = false;
+  if (liveStage3dController) {
+    try { liveStage3dController.dispose(); } catch (_) {}
+    liveStage3dController = null;
+  }
+}
+
+async function syncLiveCakeStage3D(snap) {
+  if (!liveState.isOpen) return;
+  const mode = ensureLiveCakeViewMode();
+  if (mode !== '3d') {
+    if (liveStage3dController && liveStage3dController.isReady()) {
+      liveStage3dController.setPaused(true);
+      liveStage3dController.detach();
+    }
+    return;
+  }
+
+  const hostEl = document.getElementById('bday-live-3d-stage');
+  if (!hostEl) return;
+
+  if (liveStage3dController && liveStage3dController.isReady()) {
+    liveStage3dController.attachTo(hostEl);
+    liveStage3dController.updateState(snap);
+    liveStage3dController.setCameraPreset('full');
+    liveStage3dController.setPaused(false);
+    return;
+  }
+
+  if (isMountingLiveStage3d) return;
+  isMountingLiveStage3d = true;
+  try {
+    const { createBirthdayStage3D } = await import('./birthday2512Stage3d.js');
+    if (!liveState.isOpen || liveState.cakeViewMode !== '3d') {
+      isMountingLiveStage3d = false;
+      return;
+    }
+
+    const ctrl = createBirthdayStage3D({
+      onContextLost: () => {
+        if (!liveState.isOpen) return;
+        liveState.cakeViewMode = '2d';
+        disposeLiveStage3D();
+        showToast('Trình duyệt tạm ngắt WebGL, đã chuyển sang bánh 2D dự phòng.', 'info');
+        renderCakeAndWallOnly();
+      }
+    });
+
+    const latestHost = document.getElementById('bday-live-3d-stage');
+    if (!latestHost) {
+      isMountingLiveStage3d = false;
+      return;
+    }
+
+    await ctrl.init(latestHost);
+    if (!liveState.isOpen || liveState.cakeViewMode !== '3d') {
+      ctrl.dispose();
+      isMountingLiveStage3d = false;
+      return;
+    }
+
+    liveStage3dController = ctrl;
+    isMountingLiveStage3d = false;
+    const latestSnap = buildRenderSnapshot();
+    ctrl.updateState(latestSnap);
+    ctrl.setCameraPreset('full');
+    ctrl.setPaused(false);
+  } catch (_) {
+    isMountingLiveStage3d = false;
+    if (liveState.isOpen && liveState.cakeViewMode === '3d') {
+      liveState.cakeViewMode = '2d';
+      showToast('Không thể khởi tạo bánh 3D trên thiết bị này, đã chuyển sang 2D.', 'info');
+      renderCakeAndWallOnly();
+    }
+  }
+}
 
 function normalizeMssv(mssv) {
   return String(mssv || '').trim().toUpperCase();
@@ -273,7 +372,8 @@ function buildRenderSnapshot() {
     claimedReward: findExistingLiveClaim(user),
     soundEnabled: isSoundEnabled(),
     connectionStatus: liveState.connectionStatus,
-    candleWaveOpen: liveState.candleWaveOpen
+    candleWaveOpen: liveState.candleWaveOpen,
+    cakeViewMode: ensureLiveCakeViewMode()
   };
 }
 
@@ -294,7 +394,12 @@ function renderFullModal() {
   if (!liveState.isOpen) return;
   const modal = document.getElementById('modal-birthday-2512-live');
   if (!modal) return;
-  modal.innerHTML = renderMemberLiveShellHtml(buildRenderSnapshot());
+  if (liveStage3dController && liveStage3dController.isReady()) {
+    liveStage3dController.detach();
+  }
+  const snap = buildRenderSnapshot();
+  modal.innerHTML = renderMemberLiveShellHtml(snap);
+  syncLiveCakeStage3D(snap);
 }
 
 function renderCakeAndWallOnly() {
@@ -302,13 +407,18 @@ function renderCakeAndWallOnly() {
   const snap = buildRenderSnapshot();
   const cakeSlot = document.getElementById('bday-live-cake-slot');
   if (cakeSlot) {
+    if (liveStage3dController && liveStage3dController.isReady()) {
+      liveStage3dController.detach();
+    }
     cakeSlot.innerHTML = renderMemberCakePanelHtml({
       visibleWishes: snap.visibleWishes,
       litCount: snap.litCount,
       roomStatus: snap.roomStatus,
       windTilt: snap.windTilt,
-      revealImageUrl: snap.revealImageUrl
+      revealImageUrl: snap.revealImageUrl,
+      cakeViewMode: snap.cakeViewMode
     });
+    syncLiveCakeStage3D(snap);
   }
 
   // Không ghi đè stage khi người dùng đang gõ lời chúc hoặc đang nhấn giữ nút thắp/thổi nến
@@ -1153,6 +1263,7 @@ export async function openBirthdayLiveRoom() {
 
   liveState.isOpen = true;
   liveState.openedWishMssv = null;
+  liveState.cakeViewMode = getDefaultCakeViewMode();
   liveState.connectionStatus = 'connected';
   reconnectAttempts = 0;
   lastResyncAt = Date.now();
@@ -1180,6 +1291,8 @@ export async function closeBirthdayLiveRoom(options = {}) {
   liveState.isOpen = false;
   liveState.openedWishMssv = null;
   liveState.candleWaveOpen = false;
+  liveState.cakeViewMode = null;
+  disposeLiveStage3D();
   releaseCandleWakeLock();
   clearCountdownTimer();
   clearLiveReconnectTimers();
@@ -1247,6 +1360,23 @@ export function toggleBirthdaySound() {
   const next = toggleSound();
   renderFullModal();
   showBirthdayLiveNotice(`Âm thanh Phòng Sinh Nhật: ${next ? 'BẬT' : 'TẮT'}`, '', 'info', 2000);
+}
+
+export function setBirthdayCakeMode(mode) {
+  if (!liveState.isOpen) return;
+  const nextMode = String(mode || '').trim().toLowerCase() === '3d' ? '3d' : '2d';
+  if (nextMode === '3d' && isReducedMotionPreferred()) {
+    showToast('Thiết bị đang bật Giảm chuyển động (Reduced Motion), giữ chế độ bánh 2D.', 'info');
+    return;
+  }
+  if (liveState.cakeViewMode === nextMode) return;
+  playSoftClick();
+  liveState.cakeViewMode = nextMode;
+  if (nextMode === '2d' && liveStage3dController && liveStage3dController.isReady()) {
+    liveStage3dController.setPaused(true);
+    liveStage3dController.detach();
+  }
+  renderCakeAndWallOnly();
 }
 
 export function selectBirthdayCandleColor(colorId) {

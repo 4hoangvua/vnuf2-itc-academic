@@ -5,7 +5,7 @@
 // ====================================================================
 
 const MAX_WEBP_BYTES = 10 * 1024 * 1024; // 10 MB / page safety cap
-const KEY_REGEX = /^comics\/[a-z0-9-]+\/tap-\d{2,3}\/\d{2,3}\.webp$/;
+const KEY_REGEX = /^(?:comics\/[a-z0-9-]+\/tap-\d{2,3}\/\d{2,3}\.webp|birthday2512\/[a-z0-9_-]+\.webp)$/;
 const DRIVE_ID_REGEX = /^[-\w]{10,80}$/;
 
 function jsonResponse(body, status = 200) {
@@ -171,6 +171,11 @@ export async function onRequestPost({ request, env }) {
   const key = String(url.searchParams.get('key') || '').trim().replace(/^\/+/, '');
   if (!KEY_REGEX.test(key) || key.includes('..')) {
     return jsonResponse({ success: false, message: `Đường dẫn key R2 không hợp lệ: ${key}` }, 400);
+  }
+
+  if (action === 'delete') {
+    await env.COMICS_BUCKET.delete(key);
+    return jsonResponse({ success: true, deleted: key });
   }
 
   const buf = await request.arrayBuffer();

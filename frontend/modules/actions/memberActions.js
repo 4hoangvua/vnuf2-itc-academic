@@ -111,6 +111,7 @@ export const MEMBER_ACTIONS = {
   'close-birthday-live': () => getBirthdayLive().then(m => m.closeBirthdayLiveRoom()),
   'birthday-refresh-room': (el) => getBirthdayLive().then(m => m.refreshBirthdayLiveRoom(el)),
   'birthday-toggle-sound': () => getBirthdayLive().then(m => m.toggleBirthdaySound()),
+  'birthday-set-cake-mode': (el, ev, ds) => getBirthdayLive().then(m => m.setBirthdayCakeMode(ds.mode)),
   'select-birthday-candle-color': (el, ev, ds) => getBirthdayLive().then(m => m.selectBirthdayCandleColor(ds.color)),
   'open-birthday-envelope': (el, ev, ds) => getBirthdayLive().then(m => m.openBirthdayEnvelope(ds.mssv)),
   'close-birthday-envelope': () => getBirthdayLive().then(m => m.closeBirthdayEnvelope()),
