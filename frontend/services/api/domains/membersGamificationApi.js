@@ -1137,6 +1137,60 @@ export async function handleMembersGamificationSupabase(action, payload, client)
     });
   }
 
+  // 4.29b Lấy & Lưu bộ ảnh kỷ niệm 25/12 (system_configs: birthday_2512_gallery)
+  if (action === 'getBirthdayGallery') {
+    const { data, error } = await client
+      .from('system_configs')
+      .select('config_key, config_value')
+      .eq('config_key', 'birthday_2512_gallery')
+      .maybeSingle();
+    if (error) throw error;
+    const rawVal = data && data.config_value;
+    const photos = Array.isArray(rawVal && rawVal.photos)
+      ? rawVal.photos
+      : (Array.isArray(rawVal) ? rawVal : []);
+    return normalizeSupabaseResponse({ photos });
+  }
+
+  if (action === 'saveBirthdayGallery') {
+    const rawPhotos = Array.isArray(payload && payload.photos) ? payload.photos : [];
+    const safePhotos = rawPhotos
+      .slice(0, 20)
+      .map((item, idx) => ({
+        id: String((item && item.id) || `photo_${Date.now()}_${idx}`),
+        src: String((item && item.src) || '').trim(),
+        caption: String((item && item.caption) || '').slice(0, 80),
+        order: idx,
+        isDefault: Boolean(item && item.isDefault),
+        r2Key: String((item && item.r2Key) || '').trim(),
+        sizeKb: Number(item && item.sizeKb) || 0
+      }))
+      .filter((item) => Boolean(item.src));
+
+    const nextValue = {
+      photos: safePhotos,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await client
+      .from('system_configs')
+      .upsert({
+        config_key: 'birthday_2512_gallery',
+        config_value: nextValue,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'config_key' })
+      .select('config_key, config_value')
+      .single();
+    if (error) throw error;
+
+    const savedVal = (data && data.config_value) || nextValue;
+    return normalizeSupabaseResponse({
+      success: true,
+      message: 'Đã lưu bộ ảnh kỷ niệm 25/12!',
+      data: { photos: Array.isArray(savedVal.photos) ? savedVal.photos : safePhotos }
+    });
+  }
+
   // 4.30 Nhận quà / thưởng Live Sinh Nhật 25/12 (Atomic RPC claim_birthday_reward)
   if (action === 'claimBirthdayReward') {
     const campaignId = String((payload && (payload.campaign_id || payload.campaignId)) || 'BIRTHDAY_2512').trim().toUpperCase();

@@ -32,10 +32,11 @@ import { createBirthdayStage3D } from './birthday2512Stage3d.js';
 import {
   DEFAULT_BIRTHDAY_GALLERY,
   MAX_GALLERY_PHOTOS,
-  loadCustomBirthdayGallery,
-  saveCustomBirthdayGallery,
+  loadBirthdayGallerySynced,
+  saveBirthdayGallerySynced,
   clearCustomBirthdayGallery,
-  compressGalleryImageFile
+  uploadBirthdayPhotoToR2,
+  deleteBirthdayPhotoFromR2
 } from './birthday2512Gallery.js';
 import {
   renderProjectorShellHtml,
@@ -767,13 +768,20 @@ function refreshAdminCampaignsUiIfPresent() {
 // PUBLIC EXPORTS (CALLED BY ADMIN ACTION REGISTRY)
 // ====================================================================
 
+function isGalleryCustomized(photos = []) {
+  if (!Array.isArray(photos) || photos.length !== DEFAULT_BIRTHDAY_GALLERY.length) return true;
+  return photos.some((p, i) => !p || !p.isDefault || String(p.id) !== String(DEFAULT_BIRTHDAY_GALLERY[i].id));
+}
+
 function preloadBirthdayGalleryImages(photos = DEFAULT_BIRTHDAY_GALLERY) {
   if (typeof Image !== 'function') return;
   const list = Array.isArray(photos) && photos.length ? photos : DEFAULT_BIRTHDAY_GALLERY;
   preloadedGalleryImages = list.map((ph) => {
     if (!ph || !ph.src) return null;
     const img = new Image();
-    img.decoding = 'sync';
+    const isExternal = typeof window !== 'undefined' && /^https?:\/\//i.test(ph.src) && !ph.src.startsWith(window.location.origin);
+    if (isExternal) img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     img.src = ph.src;
     if (typeof img.decode === 'function') {
       img.decode().catch(() => {});
@@ -783,14 +791,11 @@ function preloadBirthdayGalleryImages(photos = DEFAULT_BIRTHDAY_GALLERY) {
 }
 
 async function hydrateProjectorGallery() {
-  const custom = await loadCustomBirthdayGallery();
-  if (Array.isArray(custom) && custom.length > 0) {
-    projectorState.galleryPhotos = custom;
-    projectorState.isCustomGallery = true;
-  } else {
-    projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
-    projectorState.isCustomGallery = false;
-  }
+  const photos = await loadBirthdayGallerySynced();
+  projectorState.galleryPhotos = Array.isArray(photos) && photos.length > 0
+    ? photos
+    : [...DEFAULT_BIRTHDAY_GALLERY];
+  projectorState.isCustomGallery = isGalleryCustomized(projectorState.galleryPhotos);
   preloadBirthdayGalleryImages(projectorState.galleryPhotos);
 }
 
@@ -802,7 +807,9 @@ function attachProjectorModalChangeListener(modal) {
 
     if (target.id === 'projector-gallery-file-input' && target.files && target.files.length) {
       const files = Array.from(target.files);
-      const baseList = projectorState.isCustomGallery ? [...projectorState.galleryPhotos] : [];
+      const baseList = Array.isArray(projectorState.galleryPhotos) && projectorState.galleryPhotos.length
+        ? [...projectorState.galleryPhotos]
+        : [...DEFAULT_BIRTHDAY_GALLERY];
       const slotsLeft = Math.max(0, MAX_GALLERY_PHOTOS - baseList.length);
       if (slotsLeft <= 0) {
         showToast(`Đã đạt tối đa ${MAX_GALLERY_PHOTOS} ảnh kỷ niệm. Hãy xóa bớt trước khi thêm mới.`, 'warning');
@@ -810,28 +817,33 @@ function attachProjectorModalChangeListener(modal) {
         return;
       }
       const picked = files.slice(0, slotsLeft);
-      const compressed = [];
+      const uploaded = [];
+      let r2Count = 0;
       for (let i = 0; i < picked.length; i++) {
         try {
-          const item = await compressGalleryImageFile(picked[i]);
-          compressed.push(item);
+          const item = await uploadBirthdayPhotoToR2(picked[i]);
+          if (item && item.storage === 'r2') r2Count++;
+          uploaded.push(item);
         } catch (_) {}
       }
       target.value = '';
-      if (!compressed.length) {
-        showToast('Không nén được ảnh nào. Vui lòng chọn tệp JPG/PNG/WebP hợp lệ.', 'warning');
+      if (!uploaded.length) {
+        showToast('Không xử lý được ảnh nào. Vui lòng chọn tệp JPG/PNG/WebP hợp lệ.', 'warning');
         return;
       }
       try {
-        const saved = await saveCustomBirthdayGallery([...baseList, ...compressed]);
+        const saved = await saveBirthdayGallerySynced([...baseList, ...uploaded]);
         projectorState.galleryPhotos = saved;
-        projectorState.isCustomGallery = saved.length > 0;
+        projectorState.isCustomGallery = isGalleryCustomized(saved);
         preloadBirthdayGalleryImages(saved);
-        const totalKb = compressed.reduce((s, p) => s + (p.sizeKb || 0), 0);
-        showToast(`Đã thêm & nén ${compressed.length} ảnh (~${totalKb} KB, lưu cục bộ máy MC).`, 'success');
+        const totalKb = uploaded.reduce((s, p) => s + (p.sizeKb || 0), 0);
+        const storageLabel = r2Count === uploaded.length
+          ? 'đã lưu Cloudflare R2 & đồng bộ Supabase'
+          : (r2Count > 0 ? `${r2Count} ảnh lên R2, còn lại lưu cục bộ` : 'lưu cục bộ máy MC');
+        showToast(`Đã thêm ${uploaded.length} ảnh từ vị trí #${baseList.length + 1} (~${totalKb} KB, ${storageLabel}).`, 'success');
         renderFullProjector();
       } catch (err) {
-        showToast('Không thể lưu ảnh vào IndexedDB trình duyệt này.', 'error');
+        showToast('Không thể lưu danh sách ảnh kỷ niệm.', 'error');
       }
       return;
     }
@@ -844,9 +856,9 @@ function attachProjectorModalChangeListener(modal) {
       ));
       projectorState.galleryPhotos = nextList;
       try {
-        const saved = await saveCustomBirthdayGallery(nextList);
+        const saved = await saveBirthdayGallerySynced(nextList);
         projectorState.galleryPhotos = saved;
-        projectorState.isCustomGallery = saved.length > 0;
+        projectorState.isCustomGallery = isGalleryCustomized(saved);
       } catch (_) {}
     }
   };
@@ -1618,9 +1630,9 @@ export async function moveProjectorGalleryPhoto(photoId, dir) {
   const [moved] = list.splice(idx, 1);
   list.splice(targetIdx, 0, moved);
   try {
-    const saved = await saveCustomBirthdayGallery(list);
+    const saved = await saveBirthdayGallerySynced(list);
     projectorState.galleryPhotos = saved;
-    projectorState.isCustomGallery = saved.length > 0;
+    projectorState.isCustomGallery = isGalleryCustomized(saved);
   } catch (_) {
     projectorState.galleryPhotos = list;
   }
@@ -1629,29 +1641,45 @@ export async function moveProjectorGalleryPhoto(photoId, dir) {
 }
 
 export async function deleteProjectorGalleryPhoto(photoId) {
+  const targetPhoto = projectorState.galleryPhotos.find((p) => String(p.id) === String(photoId));
+  if (targetPhoto && targetPhoto.r2Key) {
+    deleteBirthdayPhotoFromR2(targetPhoto.r2Key).catch(() => {});
+  }
   const remaining = projectorState.galleryPhotos.filter((p) => String(p.id) !== String(photoId));
   if (!remaining.length) {
     await clearCustomBirthdayGallery();
-    projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
+    const defaults = [...DEFAULT_BIRTHDAY_GALLERY];
+    await saveBirthdayGallerySynced(defaults).catch(() => {});
+    projectorState.galleryPhotos = defaults;
     projectorState.isCustomGallery = false;
-    showToast('Đã xóa hết ảnh tùy chỉnh, tự động dùng lại 4 ảnh mặc định CLB.', 'info');
+    showToast('Đã xóa hết ảnh, tự động khôi phục 4 ảnh mặc định CLB.', 'info');
   } else {
     try {
-      const saved = await saveCustomBirthdayGallery(remaining);
+      const saved = await saveBirthdayGallerySynced(remaining);
       projectorState.galleryPhotos = saved;
-      projectorState.isCustomGallery = true;
+      projectorState.isCustomGallery = isGalleryCustomized(saved);
     } catch (_) {
       projectorState.galleryPhotos = remaining;
     }
   }
+  preloadBirthdayGalleryImages(projectorState.galleryPhotos);
   playSoftClick();
   renderFullProjector();
 }
 
 export async function resetProjectorGalleryToDefault() {
+  const r2Keys = projectorState.galleryPhotos
+    .map((p) => p && p.r2Key)
+    .filter(Boolean);
+  if (r2Keys.length) {
+    Promise.allSettled(r2Keys.map((k) => deleteBirthdayPhotoFromR2(k))).catch(() => {});
+  }
   await clearCustomBirthdayGallery();
-  projectorState.galleryPhotos = [...DEFAULT_BIRTHDAY_GALLERY];
+  const defaults = [...DEFAULT_BIRTHDAY_GALLERY];
+  await saveBirthdayGallerySynced(defaults).catch(() => {});
+  projectorState.galleryPhotos = defaults;
   projectorState.isCustomGallery = false;
+  preloadBirthdayGalleryImages(projectorState.galleryPhotos);
   playSoftClick();
   showToast('Đã khôi phục 4 ảnh kỷ niệm mặc định của CLB.', 'info');
   renderFullProjector();
